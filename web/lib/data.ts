@@ -23,6 +23,8 @@ export type Task = {
   assignee: string | null;
   status: Status;
   due_date: string | null;
+  /** 완료로 바뀐 시각 (DB 트리거가 기록) */
+  done_at: string | null;
 };
 export type WorkLog = {
   id: number;
@@ -38,29 +40,15 @@ export type Viewer =
   | { kind: "unlinked"; email: string }
   | { kind: "member"; email: string; member: string; admin: boolean };
 
-const TZ = "Asia/Seoul";
-
-/** 한국 시간 기준 YYYY-MM-DD */
-export function kstDate(d: Date | string): string {
-  return new Intl.DateTimeFormat("sv-SE", { timeZone: TZ }).format(new Date(d));
-}
-
-export function addDays(ymd: string, days: number): string {
-  const d = new Date(`${ymd}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
-}
-
-export function daysBetween(from: string, to: string): number {
-  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
-}
+export { kstDate, addDays, daysBetween } from "./dashboard";
+import { kstDate } from "./dashboard";
 
 export async function loadDashboard() {
   const supabase = await createClient();
 
   const [membersRes, tasksRes, logsRes, userRes] = await Promise.all([
     supabase.from("members").select("github_id,name,role,user_id,is_admin,left_at").order("role"),
-    supabase.from("tasks").select("id,title,role,assignee,status,due_date").order("id"),
+    supabase.from("tasks").select("id,title,role,assignee,status,due_date,done_at").order("id"),
     supabase.from("work_logs").select("id,task_id,member,hours,note,logged_at").order("logged_at", { ascending: false }),
     supabase.auth.getUser(),
   ]);
