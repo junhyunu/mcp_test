@@ -32,6 +32,7 @@ export function AddTaskForm() {
           <span className="w-16 shrink-0">제목</span>
           <input
             name="title"
+            defaultValue={state?.values?.title}
             required
             maxLength={100}
             placeholder="무엇을 할까요"
@@ -40,7 +41,7 @@ export function AddTaskForm() {
         </label>
         <label className="cell flex items-center gap-3 px-5 py-3">
           <span className="w-16 shrink-0">마감</span>
-          <input name="due_date" type="date" className="num min-w-0 flex-1 bg-transparent text-right outline-none" />
+          <input name="due_date" type="date" defaultValue={state?.values?.due_date} className="num min-w-0 flex-1 bg-transparent text-right outline-none" />
         </label>
         <div className="cell p-3">
           <button disabled={pending} className="pressable t-headline w-full rounded-full bg-blue py-3 text-white disabled:opacity-50">

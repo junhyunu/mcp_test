@@ -6,7 +6,8 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { friendlyError, ROLE_LIST, STATUS_LIST } from "@/lib/ui";
 
-export type FormState = { error?: string; ok?: string } | undefined;
+/** values: 실패했을 때 입력값을 돌려줘서, React 가 폼을 비워도 그 값으로 다시 채운다 */
+export type FormState = { error?: string; ok?: string; values?: Record<string, string> } | undefined;
 
 const NOT_MINE = "내 것만 바꿀 수 있습니다.";
 const str = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
@@ -58,12 +59,13 @@ export async function registerMember(_: FormState, form: FormData): Promise<Form
   const github_id = str(form, "github_id");
   const name = str(form, "name");
   const role = str(form, "role");
-  if (!github_id || !name) return { error: "깃허브 아이디와 이름을 적어 주세요." };
-  if (!(ROLE_LIST as readonly string[]).includes(role)) return { error: "직군을 골라 주세요." };
+  const values = { github_id, name, role };
+  if (!github_id || !name) return { error: "깃허브 아이디와 이름을 적어 주세요.", values };
+  if (!(ROLE_LIST as readonly string[]).includes(role)) return { error: "직군을 골라 주세요.", values };
 
   const supabase = await createClient();
   const { error } = await supabase.rpc("register_member", { p_github_id: github_id, p_name: name, p_role: role });
-  if (error) return { error: friendlyError(error) };
+  if (error) return { error: friendlyError(error), values };
   revalidatePath("/", "layout");
   return { ok: "등록했습니다." };
 }
@@ -73,15 +75,16 @@ export async function registerMember(_: FormState, form: FormData): Promise<Form
 export async function addTask(_: FormState, form: FormData): Promise<FormState> {
   const title = str(form, "title").slice(0, 100);
   const due_date = str(form, "due_date") || null;
-  if (!title) return { error: "할 일 제목을 적어 주세요." };
+  const values = { title, due_date: due_date ?? "" };
+  if (!title) return { error: "할 일 제목을 적어 주세요.", values };
 
   const supabase = await createClient();
   const { data: me } = await supabase.rpc("current_member");
-  if (!me) return { error: "팀원으로 등록한 뒤 할 일을 추가할 수 있습니다." };
+  if (!me) return { error: "팀원으로 등록한 뒤 할 일을 추가할 수 있습니다.", values };
 
   // 직군은 DB 트리거가 담당자 직군으로 채운다
   const { error } = await supabase.from("tasks").insert({ title, due_date, assignee: me });
-  if (error) return { error: friendlyError(error) };
+  if (error) return { error: friendlyError(error), values };
   revalidatePath("/");
   return { ok: "추가했습니다." };
 }

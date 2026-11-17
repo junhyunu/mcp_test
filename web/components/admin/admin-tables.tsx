@@ -130,7 +130,7 @@ export function MembersTable({ members, tasks, logs }: { members: Member[]; task
     <>
       <MemberRow tasks={tasks} logs={logs} />
       {members.map((m) => (
-        <MemberRow key={m.github_id} m={m} tasks={tasks} logs={logs} />
+        <MemberRow key={`${m.github_id}|${m.name}|${m.role}|${m.left}`} m={m} tasks={tasks} logs={logs} />
       ))}
     </>
   );
@@ -201,7 +201,7 @@ export function TasksTable({ tasks, members, logs }: { tasks: Task[]; members: M
     <>
       <TaskRow members={members} logs={logs} />
       {tasks.map((t) => (
-        <TaskRow key={t.id} t={t} members={members} logs={logs} />
+        <TaskRow key={`${t.id}|${t.title}|${t.assignee}|${t.status}|${t.due_date}`} t={t} members={members} logs={logs} />
       ))}
     </>
   );
@@ -274,7 +274,7 @@ export function LogsTable({ logs, tasks, members }: { logs: WorkLog[]; tasks: Ta
     <>
       <LogRow tasks={tasks} members={members} />
       {logs.map((l) => (
-        <LogRow key={l.id} l={l} tasks={tasks} members={members} />
+        <LogRow key={`${l.id}|${l.task_id}|${l.member}|${l.hours}|${l.note}`} l={l} tasks={tasks} members={members} />
       ))}
     </>
   );

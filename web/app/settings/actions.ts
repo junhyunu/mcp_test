@@ -12,12 +12,13 @@ export async function updateMyInfo(_: FormState, form: FormData): Promise<FormSt
   const github_id = String(form.get("github_id") ?? "").trim();
   const name = String(form.get("name") ?? "").trim();
   const role = String(form.get("role") ?? "");
-  if (!github_id || !name) return { error: "깃허브 아이디와 이름을 적어 주세요." };
-  if (!(ROLE_LIST as readonly string[]).includes(role)) return { error: "직군을 골라 주세요." };
+  const values = { github_id, name, role };
+  if (!github_id || !name) return { error: "깃허브 아이디와 이름을 적어 주세요.", values };
+  if (!(ROLE_LIST as readonly string[]).includes(role)) return { error: "직군을 골라 주세요.", values };
 
   const supabase = await createClient();
   const { data: me } = await supabase.rpc("current_member");
-  if (!me) return { error: "팀원으로 등록된 계정이 아닙니다." };
+  if (!me) return { error: "팀원으로 등록된 계정이 아닙니다.", values };
 
   // 아이디를 바꾸면 할 일 · 기록 · 키의 아이디도 DB 가 함께 바꾼다
   const { data, error } = await supabase
@@ -25,8 +26,8 @@ export async function updateMyInfo(_: FormState, form: FormData): Promise<FormSt
     .update({ github_id, name, role })
     .eq("github_id", me)
     .select("github_id");
-  if (error) return { error: friendlyError(error) };
-  if (!data?.length) return { error: "내 정보만 고칠 수 있습니다." };
+  if (error) return { error: friendlyError(error), values };
+  if (!data?.length) return { error: "내 정보만 고칠 수 있습니다.", values };
   revalidatePath("/", "layout");
   return { ok: "저장했습니다." };
 }

@@ -99,7 +99,7 @@ export function TaskList({
                       수정
                     </button>
                     <ConfirmButton
-                      message={deleteMessage(logs.filter((l) => l.task_id === t.id).length)}
+                      message={deleteMessage(logs.filter((l) => l.task_id === t.id), me)}
                       onConfirm={() => deleteTask(t.id)}
                     >
                       삭제
@@ -144,8 +144,13 @@ export function TaskList({
   );
 }
 
-function deleteMessage(logCount: number) {
-  return logCount > 0 ? `이 할 일을 지울까요? 작업 기록 ${logCount}개도 함께 지워집니다.` : "이 할 일을 지울까요?";
+function deleteMessage(taskLogs: WorkLog[], me?: string) {
+  if (taskLogs.some((l) => l.member !== me)) {
+    return "다른 팀원의 작업 기록이 붙은 할 일이라 관리자만 지울 수 있습니다. 그래도 시도할까요?";
+  }
+  return taskLogs.length > 0
+    ? `이 할 일을 지울까요? 작업 기록 ${taskLogs.length}개도 함께 지워집니다.`
+    : "이 할 일을 지울까요?";
 }
 
 // 내 할 일 제목 · 마감 고치기

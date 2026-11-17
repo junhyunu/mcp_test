@@ -16,9 +16,9 @@ export function RegisterForm() {
         등록하면 내 할 일을 추가하고 작업 시간을 기록할 수 있습니다. 나중에 내 정보에서 고칠 수 있어요.
       </p>
       <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_1fr_auto_auto]">
-        <input name="github_id" required maxLength={40} placeholder="깃허브 아이디" autoComplete="username" className={field} />
-        <input name="name" required maxLength={20} placeholder="이름" className={field} />
-        <select name="role" required defaultValue="" className={`${field} appearance-none`}>
+        <input name="github_id" defaultValue={state?.values?.github_id} required maxLength={40} placeholder="깃허브 아이디" autoComplete="username" className={field} />
+        <input name="name" defaultValue={state?.values?.name} required maxLength={20} placeholder="이름" className={field} />
+        <select name="role" required defaultValue={state?.values?.role ?? ""} className={`${field} appearance-none`}>
           <option value="" disabled>
             직군
           </option>

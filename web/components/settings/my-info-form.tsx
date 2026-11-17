@@ -31,15 +31,15 @@ export function MyInfoForm({ me }: { me: Member }) {
         >
           <label className={cell}>
             <span className="w-24 shrink-0">깃허브 아이디</span>
-            <input name="github_id" required maxLength={40} defaultValue={me.github_id} className={field} />
+            <input name="github_id" required maxLength={40} defaultValue={state?.values?.github_id ?? me.github_id} className={field} />
           </label>
           <label className={cell}>
             <span className="w-24 shrink-0">이름</span>
-            <input name="name" required maxLength={20} defaultValue={me.name} className={field} />
+            <input name="name" required maxLength={20} defaultValue={state?.values?.name ?? me.name} className={field} />
           </label>
           <label className={cell}>
             <span className="w-24 shrink-0">직군</span>
-            <select name="role" defaultValue={me.role} className={`${field} appearance-none`}>
+            <select name="role" defaultValue={state?.values?.role ?? me.role} className={`${field} appearance-none`}>
               {ROLE_LIST.map((r) => (
                 <option key={r} value={r}>
                   {r}

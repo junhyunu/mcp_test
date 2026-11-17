@@ -13,7 +13,8 @@ const fmt = (iso: string | null) =>
 
 export function KeyManager({ keys }: { keys: ApiKey[] }) {
   const [state, action, pending] = useActionState<KeyState, FormData>(createKey, undefined);
-  const [copied, setCopied] = useState(false);
+  const [copiedKey, setCopiedKey] = useState<string>();
+  const copied = Boolean(state?.key) && copiedKey === state?.key;
 
   return (
     <div className="space-y-9">
@@ -57,7 +58,7 @@ export function KeyManager({ keys }: { keys: ApiKey[] }) {
             type="button"
             onClick={async () => {
               await navigator.clipboard.writeText(state.key!);
-              setCopied(true);
+              setCopiedKey(state.key);
             }}
             className="pressable t-subhead rounded-full bg-fill px-4 py-1.5 font-semibold text-blue"
           >
