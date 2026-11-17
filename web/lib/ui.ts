@@ -2,16 +2,17 @@
 export const STATUS_LIST = ["할 일", "진행 중", "완료"] as const;
 export type StatusName = (typeof STATUS_LIST)[number];
 
+/** 상태 점 · 막대 · 행 왼쪽 띠 색 */
 export const STATUS_DOT: Record<StatusName, string> = {
-  "할 일": "bg-gray3",
-  "진행 중": "bg-orange",
-  완료: "bg-green",
+  "할 일": "bg-text-3",
+  "진행 중": "bg-st-doing",
+  완료: "bg-st-done",
 };
 
 export const STATUS_TEXT: Record<StatusName, string> = {
-  "할 일": "text-label-2",
-  "진행 중": "text-orange",
-  완료: "text-green",
+  "할 일": "text-text-2",
+  "진행 중": "text-st-doing",
+  완료: "text-st-done",
 };
 
 // 직군별 아바타 색 (iOS 시스템 컬러)
@@ -38,3 +39,9 @@ export function friendlyError(e: { code?: string; message: string }): string {
   if (e.code === "42501") return "권한이 없습니다.";
   return e.message;
 }
+
+/** 2026-11-20 → 11/20 */
+export const shortDate = (ymd: string) => `${Number(ymd.slice(5, 7))}/${Number(ymd.slice(8, 10))}`;
+
+/** 4 → #04 */
+export const taskNo = (id: number) => `#${String(id).padStart(2, "0")}`;

@@ -1,0 +1,59 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+
+// 버튼을 누르면 뜨는 작은 창. 내용은 close() 를 받아 저장 성공 때 닫는다.
+// <dialog> 기본 동작: Esc 로 닫힘, 바깥은 조작 불가, 열면 첫 입력칸(autoFocus)에 포커스.
+export function Dialog({
+  trigger,
+  triggerClassName = "btn-primary",
+  title,
+  children,
+}: {
+  trigger: React.ReactNode;
+  triggerClassName?: string;
+  title: string;
+  children: (close: () => void) => React.ReactNode;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [open, setOpen] = useState(false);
+  const close = useCallback(() => setOpen(false), []);
+
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    if (open && !d.open) d.showModal();
+    if (!open && d.open) d.close();
+  }, [open]);
+
+  return (
+    <>
+      <button type="button" className={triggerClassName} onClick={() => setOpen(true)}>
+        {trigger}
+      </button>
+      <dialog
+        ref={ref}
+        className="sheet"
+        aria-label={title}
+        onClose={close}
+        onClick={(e) => {
+          if (e.target === e.currentTarget) close(); // 바깥(배경) 누르면 닫힘
+        }}
+      >
+        {open && (
+          <>
+            <div className="flex items-center justify-between border-b border-panel-line px-4 py-3">
+              <h2 className="text-[14px] font-semibold">{title}</h2>
+              <button type="button" onClick={close} aria-label="닫기" className="btn-ghost h-7 min-h-7 w-7 px-0 text-text-2">
+                <svg aria-hidden viewBox="0 0 12 12" width="10" height="10" stroke="currentColor" strokeWidth="1.6">
+                  <path d="M2 2l8 8M10 2l-8 8" strokeLinecap="round" />
+                </svg>
+              </button>
+            </div>
+            <div className="p-4">{children(close)}</div>
+          </>
+        )}
+      </dialog>
+    </>
+  );
+}
