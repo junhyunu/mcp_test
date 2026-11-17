@@ -8,7 +8,7 @@ export function ConfirmButton({
   message,
   onConfirm,
   children,
-  className = "t-footnote font-semibold text-red",
+  className = "text-[12px] font-semibold text-danger hover:underline",
 }: {
   message: string;
   onConfirm: () => Promise<FormState>;
@@ -23,7 +23,7 @@ export function ConfirmButton({
       <button
         type="button"
         disabled={pending}
-        className={`pressable disabled:opacity-50 ${className}`}
+        className={`disabled:opacity-50 ${className}`}
         onClick={() => {
           if (!window.confirm(message)) return;
           setError(undefined);
@@ -36,7 +36,7 @@ export function ConfirmButton({
         {pending ? "처리 중" : children}
       </button>
       {error && (
-        <span role="alert" className="t-caption mt-1 max-w-56 text-right text-red">
+        <span role="alert" className="mt-1 max-w-56 text-right text-[12px] text-danger">
           {error}
         </span>
       )}
