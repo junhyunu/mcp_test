@@ -1,0 +1,63 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+import { friendlyError, ROLE_LIST } from "@/lib/ui";
+import type { FormState } from "@/app/actions";
+
+// ---------- 내 정보 ----------
+
+export async function updateMyInfo(_: FormState, form: FormData): Promise<FormState> {
+  const github_id = String(form.get("github_id") ?? "").trim();
+  const name = String(form.get("name") ?? "").trim();
+  const role = String(form.get("role") ?? "");
+  if (!github_id || !name) return { error: "깃허브 아이디와 이름을 적어 주세요." };
+  if (!(ROLE_LIST as readonly string[]).includes(role)) return { error: "직군을 골라 주세요." };
+
+  const supabase = await createClient();
+  const { data: me } = await supabase.rpc("current_member");
+  if (!me) return { error: "팀원으로 등록된 계정이 아닙니다." };
+
+  // 아이디를 바꾸면 할 일 · 기록 · 키의 아이디도 DB 가 함께 바꾼다
+  const { data, error } = await supabase
+    .from("members")
+    .update({ github_id, name, role })
+    .eq("github_id", me)
+    .select("github_id");
+  if (error) return { error: friendlyError(error) };
+  if (!data?.length) return { error: "내 정보만 고칠 수 있습니다." };
+  revalidatePath("/", "layout");
+  return { ok: "저장했습니다." };
+}
+
+/** 팀 탈퇴: 계정 연결만 끊고 할 일 · 기록은 남긴다. 키는 모두 폐기 */
+export async function leaveTeam(): Promise<FormState> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("leave_team");
+  if (error) return { error: friendlyError(error) };
+  revalidatePath("/", "layout");
+  redirect("/");
+}
+
+// ---------- Claude 연결 키 ----------
+
+export type KeyState = (FormState & { key?: string }) | undefined;
+
+/** 새 키 발급. 원문은 이 응답에서 한 번만 돌려주고 어디에도 저장 · 기록하지 않는다 */
+export async function createKey(_: KeyState, form: FormData): Promise<KeyState> {
+  const label = String(form.get("label") ?? "").trim().slice(0, 40) || "Claude";
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("create_api_key", { p_label: label });
+  if (error) return { error: friendlyError(error) };
+  revalidatePath("/settings/keys");
+  return { ok: "키를 만들었습니다. 지금 복사해 두세요. 이 화면을 벗어나면 다시 볼 수 없습니다.", key: data as string };
+}
+
+export async function revokeKey(id: number): Promise<FormState> {
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("revoke_api_key", { p_id: id });
+  if (error) return { error: friendlyError(error) };
+  revalidatePath("/settings/keys");
+  return { ok: "폐기했습니다." };
+}
