@@ -4,6 +4,7 @@ import { useActionState, useEffect, useRef } from "react";
 import type { Task } from "@/lib/data";
 import { addTask, logWork, type FormState } from "@/app/actions";
 import { Dialog } from "@/components/dash/dialog";
+import { taskNo } from "@/lib/ui";
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -85,7 +86,7 @@ export function LogWorkForm({ close, tasks, me }: { close: () => void; tasks: Ta
             <optgroup label="내 할 일">
               {mine.map((t) => (
                 <option key={t.id} value={t.id}>
-                  #{t.id} {t.title}
+                  {taskNo(t.id)} {t.title}
                 </option>
               ))}
             </optgroup>
@@ -94,7 +95,7 @@ export function LogWorkForm({ close, tasks, me }: { close: () => void; tasks: Ta
             <optgroup label="다른 할 일">
               {others.map((t) => (
                 <option key={t.id} value={t.id}>
-                  #{t.id} {t.title}
+                  {taskNo(t.id)} {t.title}
                 </option>
               ))}
             </optgroup>

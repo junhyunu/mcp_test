@@ -18,11 +18,15 @@ export function Dialog({
   const ref = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
+  const downOnBackdrop = useRef(false);
 
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
-    if (open && !d.open) d.showModal();
+    if (open && !d.open) {
+      d.showModal();
+      d.querySelector<HTMLElement>("input, select, textarea")?.focus();
+    }
     if (!open && d.open) d.close();
   }, [open]);
 
@@ -36,8 +40,11 @@ export function Dialog({
         className="sheet"
         aria-label={title}
         onClose={close}
+        onMouseDown={(e) => {
+          downOnBackdrop.current = e.target === e.currentTarget;
+        }}
         onClick={(e) => {
-          if (e.target === e.currentTarget) close(); // 바깥(배경) 누르면 닫힘
+          if (downOnBackdrop.current && e.target === e.currentTarget) close(); // 바깥(배경) 누르면 닫힘
         }}
       >
         {open && (

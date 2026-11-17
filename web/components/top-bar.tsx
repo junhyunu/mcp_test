@@ -33,12 +33,21 @@ export function TopBar({ viewer, me }: { viewer: Viewer; me?: Member }) {
             </Link>
           ) : (
             <>
-              <Link
-                href="/settings"
-                className="hidden h-8 items-center rounded px-2 text-[13px] text-text-2 hover:bg-panel-hover hover:text-text sm:flex"
-              >
-                {me ? me.name : viewer.email}
-              </Link>
+              {me ? (
+                <Link
+                  href="/settings"
+                  aria-label={`내 정보: ${me.name}`}
+                  className="flex h-8 max-w-[10ch] items-center gap-1.5 rounded px-2 text-[13px] text-text-2 hover:bg-panel-hover hover:text-text sm:max-w-none"
+                >
+                  <svg aria-hidden viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.5" className="shrink-0">
+                    <circle cx="8" cy="5.5" r="2.75" />
+                    <path d="M2.75 14c.6-2.6 2.7-4 5.25-4s4.65 1.4 5.25 4" strokeLinecap="round" />
+                  </svg>
+                  <span className="truncate">{me.name}</span>
+                </Link>
+              ) : (
+                <span className="hidden max-w-[24ch] truncate px-2 text-[13px] text-text-2 sm:block">{viewer.email}</span>
+              )}
               <form action={signOut}>
                 <button className="btn-ghost h-8 min-h-8 px-2.5 text-text-2">로그아웃</button>
               </form>

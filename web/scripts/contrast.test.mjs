@@ -26,8 +26,8 @@ export function ratio(a, b) {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-const TEXT = ["text", "text-2", "accent", "st-doing", "st-done", "danger"];
-const SURFACES = ["panel", "bg"];
+const TEXT = ["text", "text-2", "text-3", "accent", "st-doing", "st-done", "danger"];
+const SURFACES = ["panel", "bg", "fill"];
 
 for (const [mode, selector] of [
   ["light", ':root[data-theme="light"]'],
@@ -43,4 +43,17 @@ for (const [mode, selector] of [
       }
     }
   });
+
+  // 파란 버튼(.btn-primary) 흰 글자
+  test(`white_on_accent_button_${mode}`, () => {
+    const t = tokens(selector);
+    assert.ok(t["accent-bg"], `${mode}: --accent-bg 없음`);
+    const r = ratio("#ffffff", t["accent-bg"]);
+    assert.ok(r >= 4.5, `${mode}: #fff on --accent-bg ${t["accent-bg"]} = ${r.toFixed(2)} (< 4.5)`);
+  });
 }
+
+// 자동 다크(@media 안)와 수동 다크([data-theme="dark"])가 같은 값인지
+test("auto_dark_matches_manual_dark", () => {
+  assert.deepEqual(tokens(':root:not([data-theme="light"])'), tokens(':root[data-theme="dark"]'));
+});

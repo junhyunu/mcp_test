@@ -16,10 +16,11 @@
   --panel-hover: #f5f6f8;
   --text: #14171c;
   --text-2: #56616d;
-  --text-3: #8b95a1;
+  --text-3: #5f6a76;
   --accent: #0060c9;
+  --accent-bg: #0060c9;
   --st-doing: #a34c00;
-  --st-done: #1a7a33;
+  --st-done: #167030;
   --danger: #c8001a;
   --fill: #e6e9ed;
   --fill-2: #dde1e6;
@@ -35,8 +36,9 @@
   --panel-hover: #1a1e24;
   --text: #e6e8eb;
   --text-2: #8a94a1;
-  --text-3: #5d6672;
+  --text-3: #848e9b;
   --accent: #3d9bff;
+  --accent-bg: #1c6fd8;
   --st-doing: #ff9f0a;
   --st-done: #30d158;
   --danger: #ff5a4f;
@@ -55,8 +57,9 @@
     --panel-hover: #1a1e24;
     --text: #e6e8eb;
     --text-2: #8a94a1;
-    --text-3: #5d6672;
+    --text-3: #848e9b;
     --accent: #3d9bff;
+    --accent-bg: #1c6fd8;
     --st-doing: #ff9f0a;
     --st-done: #30d158;
     --danger: #ff5a4f;
@@ -76,6 +79,7 @@
   --color-text-2: var(--text-2);
   --color-text-3: var(--text-3);
   --color-accent: var(--accent);
+  --color-accent-bg: var(--accent-bg);
   --color-st-doing: var(--st-doing);
   --color-st-done: var(--st-done);
   --color-danger: var(--danger);
@@ -151,11 +155,11 @@ body {
   transition: background-color 150ms ease-out, box-shadow 150ms ease-out, opacity 150ms ease-out;
 }
 .btn-primary {
-  background: var(--accent);
+  background: var(--accent-bg);
   color: #fff;
 }
 .btn-primary:hover {
-  background: color-mix(in srgb, var(--accent) 88%, #000);
+  background: color-mix(in srgb, var(--accent-bg) 88%, #000);
 }
 .btn-ghost {
   color: var(--accent);

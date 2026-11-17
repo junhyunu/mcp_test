@@ -106,7 +106,7 @@ export function Heatmap({ rows, me, today }: { rows: MemberRow[]; me?: string; t
           많음
         </span>
       }
-      className="lg:col-span-7"
+      className="md:col-span-2 lg:col-span-7"
       bodyClassName="scroll-thin max-h-[300px]"
     >
       {rows.length === 0 ? (
@@ -151,7 +151,7 @@ const time = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", month: "
 
 export function RecentFeed({ logs, tasks, members, me }: { logs: WorkLog[]; tasks: Task[]; members: Member[]; me?: string }) {
   return (
-    <Panel id="recent" label="최근 기록" className="lg:col-span-4" bodyClassName="scroll-thin max-h-[420px]">
+    <Panel id="recent" label="최근 기록" className="md:col-span-2 lg:col-span-4" bodyClassName="scroll-thin max-h-[420px]">
       {logs.length === 0 ? (
         <Empty>아직 기록이 없습니다.</Empty>
       ) : (

@@ -51,6 +51,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
           <KpiDue tasks={tasks} members={members} today={today} me={me?.github_id} />
           <Heatmap rows={memberRows(members, tasks, logs, today)} me={me?.github_id} today={today} />
           <TeamTasks
+            key={due === "7" ? "due7" : "all"}
             tasks={tasks}
             members={members}
             logs={logs}
