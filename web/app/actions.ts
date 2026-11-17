@@ -4,17 +4,19 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { friendlyError, ROLE_LIST, STATUS_LIST } from "@/lib/ui";
 
 export type FormState = { error?: string; ok?: string } | undefined;
 
-const STATUSES = ["할 일", "진행 중", "완료"];
+const NOT_MINE = "내 것만 바꿀 수 있습니다.";
+const str = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
 
 // ---------- 로그인 · 가입 · 로그아웃 ----------
 
 export async function signIn(_: FormState, form: FormData): Promise<FormState> {
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword({
-    email: String(form.get("email") ?? "").trim(),
+    email: str(form, "email"),
     password: String(form.get("password") ?? ""),
   });
   if (error) {
@@ -35,7 +37,7 @@ export async function signUp(_: FormState, form: FormData): Promise<FormState> {
   const origin = (await headers()).get("origin") ?? "";
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signUp({
-    email: String(form.get("email") ?? "").trim(),
+    email: str(form, "email"),
     password,
     options: { emailRedirectTo: `${origin}/auth/callback` },
   });
@@ -50,46 +52,124 @@ export async function signOut() {
   redirect("/");
 }
 
-// ---------- 팀원 연결 ----------
+// ---------- 내 정보 등록 ----------
 
-export async function claimMember(_: FormState, form: FormData): Promise<FormState> {
+export async function registerMember(_: FormState, form: FormData): Promise<FormState> {
+  const github_id = str(form, "github_id");
+  const name = str(form, "name");
+  const role = str(form, "role");
+  if (!github_id || !name) return { error: "깃허브 아이디와 이름을 적어 주세요." };
+  if (!(ROLE_LIST as readonly string[]).includes(role)) return { error: "직군을 골라 주세요." };
+
   const supabase = await createClient();
-  const { error } = await supabase.rpc("claim_member", {
-    p_github_id: String(form.get("github_id") ?? ""),
-  });
-  if (error) return { error: error.message };
-  revalidatePath("/");
-  return { ok: "연결했습니다." };
+  const { error } = await supabase.rpc("register_member", { p_github_id: github_id, p_name: name, p_role: role });
+  if (error) return { error: friendlyError(error) };
+  revalidatePath("/", "layout");
+  return { ok: "등록했습니다." };
 }
 
-// ---------- 작업 기록 · 상태 변경 ----------
+// ---------- 할 일 ----------
+
+export async function addTask(_: FormState, form: FormData): Promise<FormState> {
+  const title = str(form, "title").slice(0, 100);
+  const due_date = str(form, "due_date") || null;
+  if (!title) return { error: "할 일 제목을 적어 주세요." };
+
+  const supabase = await createClient();
+  const { data: me } = await supabase.rpc("current_member");
+  if (!me) return { error: "팀원으로 등록한 뒤 할 일을 추가할 수 있습니다." };
+
+  // 직군은 DB 트리거가 담당자 직군으로 채운다
+  const { error } = await supabase.from("tasks").insert({ title, due_date, assignee: me });
+  if (error) return { error: friendlyError(error) };
+  revalidatePath("/");
+  return { ok: "추가했습니다." };
+}
+
+export async function updateTask(
+  id: number,
+  patch: { title?: string; due_date?: string | null; status?: string },
+): Promise<FormState> {
+  const clean: Record<string, string | null> = {};
+  if (patch.title !== undefined) {
+    const t = patch.title.trim().slice(0, 100);
+    if (!t) return { error: "할 일 제목을 적어 주세요." };
+    clean.title = t;
+  }
+  if (patch.due_date !== undefined) clean.due_date = patch.due_date || null;
+  if (patch.status !== undefined) {
+    if (!(STATUS_LIST as readonly string[]).includes(patch.status)) return { error: "알 수 없는 상태입니다." };
+    clean.status = patch.status;
+  }
+  if (Object.keys(clean).length === 0) return { ok: "바뀐 내용이 없습니다." };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("tasks").update(clean).eq("id", id).select("id");
+  if (error) return { error: friendlyError(error) };
+  if (!data?.length) return { error: NOT_MINE };
+  revalidatePath("/");
+  return { ok: "바꿨습니다." };
+}
+
+export async function deleteTask(id: number): Promise<FormState> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("tasks").delete().eq("id", id).select("id");
+  if (error) return { error: friendlyError(error) };
+  if (!data?.length) {
+    return { error: "내 할 일만 지울 수 있습니다. 다른 팀원의 기록이 붙은 할 일은 관리자만 지울 수 있어요." };
+  }
+  revalidatePath("/");
+  return { ok: "지웠습니다." };
+}
+
+// ---------- 작업 기록 ----------
 
 export async function logWork(_: FormState, form: FormData): Promise<FormState> {
   const supabase = await createClient();
   const { data: me } = await supabase.rpc("current_member");
-  if (!me) return { error: "팀원과 연결된 계정만 기록할 수 있습니다." };
+  if (!me) return { error: "팀원으로 등록한 뒤 기록할 수 있습니다." };
 
   const taskId = Number(form.get("task_id"));
   const hours = Number(form.get("hours"));
   if (!Number.isInteger(taskId) || taskId <= 0) return { error: "할 일을 골라 주세요." };
   if (!(hours > 0 && hours <= 24)) return { error: "작업 시간은 0보다 크고 24 이하로 적어 주세요." };
 
-  const note = String(form.get("note") ?? "").trim().slice(0, 200) || null;
+  const note = str(form, "note").slice(0, 200) || null;
   const { error } = await supabase
     .from("work_logs")
     .insert({ task_id: taskId, member: me, hours: Math.round(hours * 10) / 10, note });
-  if (error) return { error: `기록하지 못했습니다: ${error.message}` };
+  if (error) return { error: `기록하지 못했습니다: ${friendlyError(error)}` };
 
   revalidatePath("/");
   return { ok: `${hours}시간을 기록했습니다.` };
 }
 
-export async function updateStatus(taskId: number, status: string): Promise<FormState> {
-  if (!STATUSES.includes(status)) return { error: "알 수 없는 상태입니다." };
+export async function updateLog(
+  id: number,
+  patch: { hours?: number; note?: string | null; task_id?: number },
+): Promise<FormState> {
+  const clean: Record<string, number | string | null> = {};
+  if (patch.hours !== undefined) {
+    if (!(patch.hours > 0 && patch.hours <= 24)) return { error: "작업 시간은 0보다 크고 24 이하로 적어 주세요." };
+    clean.hours = Math.round(patch.hours * 10) / 10;
+  }
+  if (patch.note !== undefined) clean.note = patch.note?.trim().slice(0, 200) || null;
+  if (patch.task_id !== undefined) clean.task_id = patch.task_id;
+  if (Object.keys(clean).length === 0) return { ok: "바뀐 내용이 없습니다." };
+
   const supabase = await createClient();
-  const { data, error } = await supabase.from("tasks").update({ status }).eq("id", taskId).select("id");
-  if (error) return { error: error.message };
-  if (!data?.length) return { error: "팀원과 연결된 계정만 상태를 바꿀 수 있습니다." };
+  const { data, error } = await supabase.from("work_logs").update(clean).eq("id", id).select("id");
+  if (error) return { error: friendlyError(error) };
+  if (!data?.length) return { error: NOT_MINE };
   revalidatePath("/");
   return { ok: "바꿨습니다." };
+}
+
+export async function deleteLog(id: number): Promise<FormState> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("work_logs").delete().eq("id", id).select("id");
+  if (error) return { error: friendlyError(error) };
+  if (!data?.length) return { error: NOT_MINE };
+  revalidatePath("/");
+  return { ok: "지웠습니다." };
 }

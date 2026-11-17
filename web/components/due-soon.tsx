@@ -1,9 +1,10 @@
 import { daysBetween, type Member, type Task } from "@/lib/data";
+import { displayName } from "@/lib/ui";
 import { Section } from "@/components/section";
 
 // 7일 안에 마감인 미완료 일 (이미 지난 일 포함)
 export function DueSoon({ tasks, members, today }: { tasks: Task[]; members: Member[]; today: string }) {
-  const name = (id: string | null) => members.find((m) => m.github_id === id)?.name ?? "담당자 없음";
+  const name = (id: string | null) => displayName(members.find((m) => m.github_id === id));
   const items = tasks
     .filter((t) => t.status !== "완료" && t.due_date && daysBetween(today, t.due_date) <= 7)
     .sort((a, b) => (a.due_date! < b.due_date! ? -1 : 1));

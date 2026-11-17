@@ -1,8 +1,19 @@
 import type { Member, Task, WorkLog } from "@/lib/data";
-import { ROLE_TINT } from "@/lib/ui";
+import { displayName, ROLE_TINT } from "@/lib/ui";
 import { Section } from "@/components/section";
+import { LogActions } from "@/components/log-actions";
 
-export function RecentLogs({ logs, tasks, members }: { logs: WorkLog[]; tasks: Task[]; members: Member[] }) {
+export function RecentLogs({
+  logs,
+  tasks,
+  members,
+  me,
+}: {
+  logs: WorkLog[];
+  tasks: Task[];
+  members: Member[];
+  me?: string;
+}) {
   const fmt = new Intl.DateTimeFormat("ko-KR", {
     timeZone: "Asia/Seoul",
     month: "numeric",
@@ -23,7 +34,7 @@ export function RecentLogs({ logs, tasks, members }: { logs: WorkLog[]; tasks: T
               <span className={`mt-1.5 size-2 shrink-0 rounded-full ${ROLE_TINT[m?.role ?? ""] ?? "bg-gray3"}`} />
               <div className="min-w-0 flex-1">
                 <p className="flex items-baseline justify-between gap-2">
-                  <span className="t-headline truncate">{m?.name ?? l.member}</span>
+                  <span className="t-headline truncate">{displayName(m, l.member)}</span>
                   <span className="num t-headline shrink-0">{l.hours}h</span>
                 </p>
                 <p className="t-subhead truncate text-label-2">
@@ -31,6 +42,7 @@ export function RecentLogs({ logs, tasks, members }: { logs: WorkLog[]; tasks: T
                 </p>
                 {l.note && <p className="t-subhead text-label-2">{l.note}</p>}
                 <p className="t-caption mt-0.5 text-label-3">{fmt.format(new Date(l.logged_at))}</p>
+                {l.member === me && <LogActions log={l} />}
               </div>
             </div>
           );

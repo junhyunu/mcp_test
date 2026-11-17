@@ -59,6 +59,7 @@ export function MemberBoard({
           <div className="min-w-0 flex-1 sm:w-32 sm:flex-none">
             <p className="t-headline truncate">
               {r.name}
+              {r.left && <span className="t-caption ml-1.5 text-label-3">탈퇴</span>}
               {r.github_id === me && <span className="t-caption ml-1.5 font-semibold text-blue">나</span>}
             </p>
             <p className="t-footnote num truncate text-label-2">

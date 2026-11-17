@@ -21,3 +21,20 @@ export const ROLE_TINT: Record<string, string> = {
   PO: "bg-[#30b0c7]",     // systemTeal
   마케팅: "bg-[#ff9500]", // systemOrange
 };
+
+export const ROLE_LIST = ["개발", "디자인", "PO", "마케팅"] as const;
+
+/** 이름 뒤에 탈퇴 표시 */
+export function displayName(m: { name: string; left: boolean } | undefined, fallback = "담당자 없음"): string {
+  if (!m) return fallback;
+  return m.left ? `${m.name} (탈퇴)` : m.name;
+}
+
+/** Postgres 오류를 화면 문구로 */
+export function friendlyError(e: { code?: string; message: string }): string {
+  if (e.code === "23505") return "이미 쓰는 아이디입니다.";
+  if (e.code === "23514") return "빈 칸이나 허용되지 않는 값이 있습니다.";
+  if (e.code === "23503") return "연결된 항목이 없습니다. 새로고침 후 다시 해 주세요.";
+  if (e.code === "42501") return "권한이 없습니다.";
+  return e.message;
+}
