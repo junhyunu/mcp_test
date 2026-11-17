@@ -55,7 +55,7 @@ export default async function SettingsPage() {
               </svg>
             </Link>
 
-            <Panel id="danger" label="팀 탈퇴" className="shadow-[inset_0_0_0_1px_var(--danger)]">
+            <Panel id="danger" label="팀 탈퇴" className="border-danger">
               <div className="flex flex-col gap-3 p-4">
                 <p className="text-[13px] text-text-2">
                   계정 연결이 끊기고 Claude 연결 키가 폐기됩니다. 내 할 일과 작업 기록은 팀 현황에 남고, 지우는 건 관리자가 합니다.

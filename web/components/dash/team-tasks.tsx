@@ -4,9 +4,8 @@ import { useState } from "react";
 import type { Member, Task, WorkLog } from "@/lib/data";
 import { daysBetween } from "@/lib/dashboard";
 import { displayName, shortDate, STATUS_DOT, STATUS_LIST, STATUS_TEXT, taskNo, type StatusName } from "@/lib/ui";
-import { deleteTask } from "@/app/actions";
 import { Panel } from "@/components/dash/panel";
-import { ConfirmButton } from "@/components/confirm-button";
+import { TaskRowActions } from "@/components/dash/row-actions";
 import { StatusSelect } from "@/components/dash/task-row";
 
 type Filter = "전체" | StatusName | "마감 7일";
@@ -69,7 +68,7 @@ export function TeamTasks({
             <th scope="col" className="w-16 border-b border-panel-line px-2 py-2 font-semibold">직군</th>
             <th scope="col" className="w-28 border-b border-panel-line px-2 py-2 font-semibold">담당</th>
             <th scope="col" className="w-16 border-b border-panel-line px-2 py-2 font-semibold">마감</th>
-            <th scope="col" className="w-28 border-b border-panel-line px-3 py-2 text-right font-semibold">상태</th>
+            <th scope="col" className="w-44 border-b border-panel-line px-3 py-2 text-right font-semibold">상태</th>
           </tr>
         </thead>
         <tbody>
@@ -83,30 +82,14 @@ export function TeamTasks({
             visible.map((t) => {
               const mine = !!me && t.assignee === me;
               const overdue = t.due_date && t.status !== "완료" && t.due_date < today;
-              const taskLogs = logs.filter((l) => l.task_id === t.id);
               return (
-                <tr key={`${t.id}|${t.status}|${t.title}`} className="row-hover border-b border-panel-line last:border-b-0">
+                <tr key={`${t.id}|${t.status}|${t.title}|${t.due_date}`} className="group/row row-hover border-b border-panel-line last:border-b-0">
                   <td className="num whitespace-nowrap px-3 py-2 text-[12px] text-text-3">
                     <span className={`mr-2 inline-block size-1.5 rounded-full align-middle ${STATUS_DOT[t.status]}`} aria-hidden />
                     {taskNo(t.id)}
                   </td>
-                  <td className="max-w-0 px-2 py-2">
+                  <td className="max-w-0 px-2 py-2.5">
                     <p className="truncate">{t.title}</p>
-                    {mine && (
-                      <ConfirmButton
-                        message={
-                          taskLogs.some((l) => l.member !== me)
-                            ? "다른 팀원의 작업 기록이 붙은 할 일이라 관리자만 지울 수 있습니다. 그래도 시도할까요?"
-                            : taskLogs.length
-                              ? `이 할 일을 지울까요? 작업 기록 ${taskLogs.length}개도 함께 지워집니다.`
-                              : "이 할 일을 지울까요?"
-                        }
-                        onConfirm={() => deleteTask(t.id)}
-                        className="text-[11px] font-medium text-danger hover:underline"
-                      >
-                        삭제
-                      </ConfirmButton>
-                    )}
                   </td>
                   <td className="px-2 py-2 text-text-2">{t.role}</td>
                   <td className="truncate px-2 py-2">
@@ -117,7 +100,10 @@ export function TeamTasks({
                   </td>
                   <td className="px-3 py-2 text-right">
                     {mine ? (
-                      <StatusSelect task={t} />
+                      <span className="inline-flex items-center justify-end gap-1">
+                        <TaskRowActions task={t} logs={logs} me={me!} />
+                        <StatusSelect task={t} />
+                      </span>
                     ) : (
                       <span className={`text-[12px] font-semibold ${STATUS_TEXT[t.status]}`}>{t.status}</span>
                     )}

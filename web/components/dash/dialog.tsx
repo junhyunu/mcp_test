@@ -6,11 +6,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 // <dialog> 기본 동작: Esc 로 닫힘, 바깥은 조작 불가, 열면 첫 입력칸(autoFocus)에 포커스.
 export function Dialog({
   trigger,
+  triggerLabel,
   triggerClassName = "btn-primary",
   title,
   children,
 }: {
   trigger: React.ReactNode;
+  /** 아이콘만 있는 버튼의 이름 (화면 읽기 · 마우스 올림 설명) */
+  triggerLabel?: string;
   triggerClassName?: string;
   title: string;
   children: (close: () => void) => React.ReactNode;
@@ -32,7 +35,7 @@ export function Dialog({
 
   return (
     <>
-      <button type="button" className={triggerClassName} onClick={() => setOpen(true)}>
+      <button type="button" className={triggerClassName} aria-label={triggerLabel} title={triggerLabel} onClick={() => setOpen(true)}>
         {trigger}
       </button>
       <dialog

@@ -1,8 +1,8 @@
 import { loadDashboard } from "@/lib/data";
-import { hoursInWeek, memberRows, myToday } from "@/lib/dashboard";
+import { hoursInWeek, myToday } from "@/lib/dashboard";
 import { TopBar } from "@/components/top-bar";
 import { MyToday, MyTodayPlaceholder } from "@/components/dash/my-today";
-import { Heatmap, KpiDue, KpiProgress, RecentFeed } from "@/components/dash/team-panels";
+import { KpiDue, KpiProgress, RecentFeed } from "@/components/dash/team-panels";
 import { TeamTasks } from "@/components/dash/team-tasks";
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ due?: string }> }) {
@@ -49,7 +49,6 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
           </div>
           <KpiProgress tasks={tasks} />
           <KpiDue tasks={tasks} members={members} today={today} me={me?.github_id} />
-          <Heatmap rows={memberRows(members, tasks, logs, today)} me={me?.github_id} today={today} />
           <TeamTasks
             key={due === "7" ? "due7" : "all"}
             tasks={tasks}

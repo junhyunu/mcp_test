@@ -1,14 +1,11 @@
 import Link from "next/link";
 import type { Member, Task, WorkLog } from "@/lib/data";
 import { RegisterForm } from "@/components/register-form";
-import { LogActions } from "@/components/log-actions";
 import { Panel } from "@/components/dash/panel";
 import { AddTaskDialog, LogWorkDialog } from "@/components/dash/forms";
 import { kstDate } from "@/lib/dashboard";
 import { MyTaskRow } from "@/components/dash/task-row";
 import { shortDate, taskNo } from "@/lib/ui";
-
-const time = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" });
 
 // 나 중심 대시보드의 주인공 패널
 export function MyToday({
@@ -28,7 +25,6 @@ export function MyToday({
   logs: WorkLog[];
   today: string;
 }) {
-  const myLogs = logs.filter((l) => l.member === me.github_id).slice(0, 3);
   const doing = open.filter((t) => t.status === "진행 중").length;
 
   return (
@@ -63,7 +59,7 @@ export function MyToday({
         <LogWorkDialog tasks={tasks} me={me.github_id} className="btn-primary flex-1" />
       </div>
 
-      <div className="scroll-thin max-h-[340px] min-h-0 flex-1">
+      <div className="scroll-thin max-h-[460px] min-h-0 flex-1">
         {open.length === 0 ? (
           <p className="px-3 py-6 text-center text-[13px] text-text-2">남은 할 일이 없습니다. 위의 &lsquo;할 일 추가&rsquo;로 시작하세요.</p>
         ) : (
@@ -92,28 +88,6 @@ export function MyToday({
         )}
       </div>
 
-      <div className="border-t border-panel-line">
-        <p className="label px-3 pt-2.5">내 최근 기록</p>
-        {myLogs.length === 0 ? (
-          <p className="px-3 pb-3 pt-1 text-[13px] text-text-2">아직 기록이 없습니다.</p>
-        ) : (
-          <ul className="pb-1">
-            {myLogs.map((l) => (
-              <li key={`${l.id}|${l.hours}|${l.note}`} className="px-3 py-1.5">
-                <p className="flex items-baseline gap-2 text-[13px]">
-                  <span className="num font-semibold">{l.hours}h</span>
-                  <span className="min-w-0 flex-1 truncate text-text-2">
-                    {tasks.find((t) => t.id === l.task_id)?.title}
-                    {l.note && ` — ${l.note}`}
-                  </span>
-                  <span className="num shrink-0 text-[11px] text-text-3">{time.format(new Date(l.logged_at))}</span>
-                </p>
-                <LogActions log={l} />
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
     </Panel>
   );
 }

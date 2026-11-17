@@ -8,11 +8,14 @@ export function ConfirmButton({
   message,
   onConfirm,
   children,
+  label,
   className = "text-[12px] font-semibold text-danger hover:underline",
 }: {
   message: string;
   onConfirm: () => Promise<FormState>;
   children: React.ReactNode;
+  /** 아이콘만 있는 버튼의 이름 */
+  label?: string;
   className?: string;
 }) {
   const [pending, startTransition] = useTransition();
@@ -23,6 +26,8 @@ export function ConfirmButton({
       <button
         type="button"
         disabled={pending}
+        aria-label={label}
+        title={label}
         className={`disabled:opacity-50 ${className}`}
         onClick={() => {
           if (!window.confirm(message)) return;
