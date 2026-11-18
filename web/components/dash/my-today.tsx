@@ -8,6 +8,9 @@ import { MyTaskRow } from "@/components/dash/task-row";
 import { shortDate, taskNo } from "@/lib/ui";
 
 // 나 중심 대시보드의 주인공 패널
+// 숫자 칸 사이 짧은 세로선 (칸 높이의 가운데 절반만)
+const SEP = "relative before:absolute before:left-0 before:top-1/4 before:h-1/2 before:w-px before:bg-line-3";
+
 export function MyToday({
   me,
   open,
@@ -39,11 +42,11 @@ export function MyToday({
           <p className="kpi">{open.length - doing}</p>
           <p className="text-[12px] text-text-2">할 일</p>
         </div>
-        <div className="px-3 py-3">
+        <div className={`px-3 py-3 ${SEP}`}>
           <p className="kpi text-st-doing">{doing}</p>
           <p className="text-[12px] text-text-2">진행 중</p>
         </div>
-        <div className="px-3 py-3">
+        <div className={`px-3 py-3 ${SEP}`}>
           <p className="kpi text-st-done">{doneThisWeek.length}</p>
           <p className="text-[12px] text-text-2">이번 주 완료</p>
         </div>
