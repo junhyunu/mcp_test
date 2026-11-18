@@ -5,6 +5,7 @@
  * 애플 시스템(글꼴 · 시스템 컬러 계열 · 다크 모드 규칙) 위에 팔란티어식 촘촘한 패널.
  * 모드: <html data-theme="light|dark">, 없으면 OS 설정을 따른다 (layout.tsx 의 인라인 스크립트가 설정).
  * 대비 검사: node --test scripts/contrast.test.mjs
+ * 구분선 3단계: --panel-line(틀: 패널 · 표 머리글) > --line-2(구역) > --line-3(줄)
  */
 
 :root,
@@ -13,6 +14,9 @@
   --bg: #eef0f3;
   --panel: #ffffff;
   --panel-line: #d5d9df;
+  --line-2: #e2e5e9; /* 구역 구분 */
+  --line-3: #eceef1; /* 줄 구분 */
+  --panel-head: #f5f6f8; /* 패널 제목 줄 */
   --panel-hover: #f5f6f8;
   --text: #14171c;
   --text-2: #56616d;
@@ -33,6 +37,9 @@
   --bg: #0b0d10;
   --panel: #14171c;
   --panel-line: #262b33;
+  --line-2: #20242b;
+  --line-3: #1b1f25;
+  --panel-head: #181b21;
   --panel-hover: #1a1e24;
   --text: #e6e8eb;
   --text-2: #8a94a1;
@@ -54,6 +61,9 @@
     --bg: #0b0d10;
     --panel: #14171c;
     --panel-line: #262b33;
+    --line-2: #20242b;
+    --line-3: #1b1f25;
+    --panel-head: #181b21;
     --panel-hover: #1a1e24;
     --text: #e6e8eb;
     --text-2: #8a94a1;
@@ -74,6 +84,9 @@
   --color-bg: var(--bg);
   --color-panel: var(--panel);
   --color-panel-line: var(--panel-line);
+  --color-line-2: var(--line-2);
+  --color-line-3: var(--line-3);
+  --color-panel-head: var(--panel-head);
   --color-panel-hover: var(--panel-hover);
   --color-text: var(--text);
   --color-text-2: var(--text-2);
@@ -212,6 +225,23 @@ select.input:disabled {
 /* 표 · 목록 행 */
 .row-hover:hover {
   background: var(--panel-hover);
+}
+
+/* 목록 줄 구분선(3단계, 가장 옅게): 글자 시작점에서부터 그린다. 시작점은 --inset 으로 */
+.row-line {
+  position: relative;
+}
+.row-line::after {
+  content: "";
+  position: absolute;
+  left: var(--inset, 12px);
+  right: 0;
+  bottom: 0;
+  border-bottom: 1px solid var(--line-3);
+  pointer-events: none;
+}
+.row-line:last-child::after {
+  display: none;
 }
 
 /* 패널 안 스크롤 */

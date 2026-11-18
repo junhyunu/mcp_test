@@ -34,22 +34,22 @@ export function MyToday({
       bodyClassName="flex flex-col"
     >
       {/* 내 할 일 숫자 (할 일 → 진행 중 → 완료): 이 화면에서 가장 큰 글자 */}
-      <div className="grid grid-cols-3 border-b border-panel-line">
+      <div className="grid grid-cols-3 border-b border-line-2">
         <div className="px-3 py-3">
           <p className="kpi">{open.length - doing}</p>
           <p className="text-[12px] text-text-2">할 일</p>
         </div>
-        <div className="border-l border-panel-line px-3 py-3">
+        <div className="border-l border-line-3 px-3 py-3">
           <p className="kpi text-st-doing">{doing}</p>
           <p className="text-[12px] text-text-2">진행 중</p>
         </div>
-        <div className="border-l border-panel-line px-3 py-3">
+        <div className="border-l border-line-3 px-3 py-3">
           <p className="kpi text-st-done">{doneThisWeek.length}</p>
           <p className="text-[12px] text-text-2">이번 주 완료</p>
         </div>
       </div>
 
-      <div className="flex gap-2 border-b border-panel-line px-3 py-2.5">
+      <div className="flex gap-2 border-b border-line-2 px-3 py-2.5">
         <AddTaskDialog className="btn-ghost flex-1" />
         <LogWorkDialog tasks={tasks} me={me.github_id} className="btn-primary flex-1" />
       </div>
@@ -66,7 +66,7 @@ export function MyToday({
         )}
 
         {doneThisWeek.length > 0 && (
-          <details className="border-t border-panel-line">
+          <details className="border-t border-line-2">
             <summary className="cursor-pointer list-none px-3 py-2 text-[12px] font-medium text-text-2 hover:text-text">
               이번 주 완료 <span className="num">{doneThisWeek.length}</span>개 ▸
             </summary>

@@ -16,7 +16,7 @@ export function Panel({
 }) {
   return (
     <section aria-labelledby={id} className={`panel flex min-w-0 flex-col ${className}`}>
-      <div className="flex min-h-10 items-center justify-between gap-3 border-b border-panel-line px-3">
+      <div className="flex min-h-10 items-center justify-between gap-3 bg-panel-head px-3">
         <h2 id={id} className="label">
           {label}
         </h2>

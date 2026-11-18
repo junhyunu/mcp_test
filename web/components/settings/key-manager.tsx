@@ -146,7 +146,7 @@ export function KeyManager({ keys }: { keys: ApiKey[] }) {
             </thead>
             <tbody>
               {keys.map((k) => (
-                <tr key={k.id} className="row-hover border-b border-panel-line last:border-b-0">
+                <tr key={k.id} className="row-hover border-b border-line-3 last:border-b-0">
                   <td className={`px-3 py-2 ${k.revoked_at ? "text-text-3 line-through" : ""}`}>{k.label}</td>
                   <td className="num px-2 py-2 text-[12px] text-text-2">{fmt(k.created_at)}</td>
                   <td className="num px-2 py-2 text-[12px] text-text-2">{fmt(k.last_used_at)}</td>

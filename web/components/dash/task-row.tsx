@@ -59,7 +59,7 @@ export function MyTaskRow({ task, logs, me, today }: { task: Task; logs: WorkLog
   const overdue = task.due_date && task.status !== "완료" && task.due_date < today;
 
   return (
-    <li className="group/row row-hover relative flex items-center gap-2 border-b border-panel-line py-2 pl-4 pr-3 last:border-b-0">
+    <li className="group/row row-hover row-line flex items-center gap-2 py-2 pl-4 pr-3 [--inset:16px]">
       <span aria-hidden className={`absolute inset-y-1.5 left-0 w-[3px] rounded-r ${STATUS_DOT[task.status]}`} />
       <span className="num w-8 shrink-0 text-[12px] text-text-3">{taskNo(task.id)}</span>
       <div className="min-w-0 flex-1">

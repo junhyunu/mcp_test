@@ -32,7 +32,7 @@ export function KpiProgress({ tasks }: { tasks: Task[] }) {
           </div>
         ))}
       </dl>
-      <ul className="mt-3 space-y-1.5 border-t border-panel-line pt-2.5" aria-label="직군별 진행률">
+      <ul className="mt-3 space-y-1.5 border-t border-line-2 pt-2.5" aria-label="직군별 진행률">
         {ROLE_LIST.map((role) => {
           const r = teamCounts(tasks.filter((t) => t.role === role));
           return (
@@ -66,9 +66,9 @@ export function KpiDue({ tasks, members, today, me }: { tasks: Task[]; members: 
       {d.items.length === 0 ? (
         <Empty>7일 안에 마감인 일이 없습니다.</Empty>
       ) : (
-        <ul className="mt-2 border-t border-panel-line">
+        <ul className="mt-2 border-t border-line-2">
           {d.items.map((t) => (
-            <li key={t.id} className="flex items-center gap-3 border-b border-panel-line px-3 py-1.5 text-[13px] last:border-b-0">
+            <li key={t.id} className="row-line flex items-center gap-3 px-3 py-1.5 text-[13px]">
               <span className={`num w-12 shrink-0 text-[12px] font-semibold ${t.left < 0 ? "text-danger" : t.left <= 2 ? "text-st-doing" : "text-text-2"}`}>
                 {t.left < 0 ? "지남" : t.left === 0 ? "오늘" : `D-${t.left}`}
               </span>
@@ -81,7 +81,7 @@ export function KpiDue({ tasks, members, today, me }: { tasks: Task[]; members: 
         </ul>
       )}
       {d.more > 0 && (
-        <Link href="/?due=7#team-tasks" className="border-t border-panel-line px-3 py-2 text-[12px] font-medium text-accent hover:underline">
+        <Link href="/?due=7#team-tasks" className="border-t border-line-2 px-3 py-2 text-[12px] font-medium text-accent hover:underline">
           외 <span className="num">{d.more}</span>개 더 보기
         </Link>
       )}
@@ -114,7 +114,7 @@ export function RecentFeed({
           {logs.map((l) => {
             const t = tasks.find((x) => x.id === l.task_id);
             return (
-              <li key={`${l.id}|${l.note}`} className="group/row row-hover flex gap-2 border-b border-panel-line px-3 py-2 last:border-b-0">
+              <li key={`${l.id}|${l.note}`} className="group/row row-hover row-line flex gap-2 px-3 py-2">
                 <div className="min-w-0 flex-1">
                   <p className="text-[13px] font-medium">{displayName(members.find((m) => m.github_id === l.member), l.member)}</p>
                   <p className="truncate text-[12px] text-text-2">{t ? `${taskNo(t.id)} ${t.title}` : "지워진 할 일"}</p>

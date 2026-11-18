@@ -37,7 +37,7 @@ export default async function SettingsPage() {
                   ["완료", mine.done],
                   ["작업 기록", logCount],
                 ].map(([k, v], i) => (
-                  <div key={k} className={`px-3 py-3 ${i ? "border-l border-panel-line" : ""}`}>
+                  <div key={k} className={`px-3 py-3 ${i ? "border-l border-line-3" : ""}`}>
                     <dd className="num text-[22px] font-semibold">{v}</dd>
                     <dt className="text-[12px] text-text-2">{k}</dt>
                   </div>

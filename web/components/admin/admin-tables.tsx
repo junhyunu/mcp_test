@@ -91,7 +91,7 @@ function Actions({
   );
 }
 
-const rowCls = (isNew: boolean) => `border-b border-panel-line ${isNew ? "bg-fill/50" : "row-hover"}`;
+const rowCls = (isNew: boolean) => `border-b border-line-3 ${isNew ? "bg-fill/50" : "row-hover"}`;
 
 // ---------- 팀원 ----------
 

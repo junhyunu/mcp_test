@@ -83,7 +83,7 @@ export function TeamTasks({
               const mine = !!me && t.assignee === me;
               const overdue = t.due_date && t.status !== "완료" && t.due_date < today;
               return (
-                <tr key={`${t.id}|${t.status}|${t.title}|${t.due_date}`} className="group/row row-hover border-b border-panel-line last:border-b-0">
+                <tr key={`${t.id}|${t.status}|${t.title}|${t.due_date}`} className="group/row row-hover border-b border-line-3 last:border-b-0">
                   <td className="num whitespace-nowrap px-3 py-2 text-[12px] text-text-3">
                     <span className={`mr-2 inline-block size-1.5 rounded-full align-middle ${STATUS_DOT[t.status]}`} aria-hidden />
                     {taskNo(t.id)}

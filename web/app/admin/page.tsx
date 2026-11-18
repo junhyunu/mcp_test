@@ -37,7 +37,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
 
         <dl className="panel mb-2 grid grid-cols-2 sm:grid-cols-4">
           {kpis.map(([k, v], i) => (
-            <div key={k} className={`px-4 py-3 ${i ? "sm:border-l sm:border-panel-line" : ""}`}>
+            <div key={k} className={`px-4 py-3 ${i ? "sm:border-l sm:border-line-3" : ""}`}>
               <dd className="kpi text-[24px] leading-7">{v}</dd>
               <dt className="text-[12px] text-text-2">{k}</dt>
             </div>
