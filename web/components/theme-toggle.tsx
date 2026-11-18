@@ -63,7 +63,7 @@ export function ThemeToggle() {
           </>
         )}
       </svg>
-      <span className="text-[12px] font-medium">{NAME[mode]}</span>
+      <span className="hidden text-[12px] font-medium sm:inline">{NAME[mode]}</span>
     </button>
   );
 }

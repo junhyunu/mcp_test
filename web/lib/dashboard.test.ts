@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Task } from "./data";
-import { dueSoon, myToday, teamCounts, weekStartKst } from "./dashboard.ts";
+import { dueSoon, myToday, shortTime, teamCounts, weekStartKst } from "./dashboard.ts";
 
 const task = (p: Partial<Task> & { id: number }): Task => ({
   title: `할 일 ${p.id}`,
@@ -70,4 +70,12 @@ test("team_counts", () => {
     task({ id: 3, status: "할 일", assignee: "you" }),
   ];
   assert.deepEqual(teamCounts(tasks), { total: 3, done: 1, doing: 1, todo: 1, pct: 33.3 });
+});
+
+test("short_time_kst", () => {
+  const today = "2026-11-18";
+  assert.match(shortTime("2026-11-18T05:41:00Z", today), /^오후 2:41$/); // KST 오늘 14:41
+  assert.equal(shortTime("2026-11-17T14:59:00Z", today), "어제"); // KST 17일 23:59
+  assert.equal(shortTime("2026-11-17T15:01:00Z", today).includes("오전"), true); // KST 18일 00:01 → 오늘
+  assert.equal(shortTime("2026-11-06T03:00:00Z", today), "11/6");
 });

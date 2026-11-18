@@ -20,6 +20,16 @@ export function daysBetween(from: string, to: string): number {
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY);
 }
 
+const clock = new Intl.DateTimeFormat("ko-KR", { timeZone: TZ, hour: "numeric", minute: "2-digit" });
+
+/** 기록 시각을 짧게: 오늘 "오후 2:41" · 어제 "어제" · 그 전 "11/16" (한국 시간) */
+export function shortTime(iso: string, today: string): string {
+  const ymd = kstDate(iso);
+  if (ymd === today) return clock.format(new Date(iso));
+  if (ymd === addDays(today, -1)) return "어제";
+  return `${Number(ymd.slice(5, 7))}/${Number(ymd.slice(8, 10))}`;
+}
+
 /** 그 주 월요일 (한국 달력 기준) */
 export function weekStartKst(today: string): string {
   const dow = new Date(`${today}T00:00:00Z`).getUTCDay(); // 0=일

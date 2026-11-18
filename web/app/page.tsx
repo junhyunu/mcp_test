@@ -57,7 +57,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
             today={today}
             initialFilter={due === "7" ? "마감 7일" : "전체"}
           />
-          <RecentFeed logs={logs.slice(0, 8)} tasks={tasks} members={members} me={me?.github_id} />
+          <RecentFeed logs={logs.slice(0, 8)} tasks={tasks} members={members} me={me?.github_id} today={today} />
         </div>
       </main>
     </>

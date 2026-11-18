@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Member, Viewer } from "@/lib/data";
 import { signOut } from "@/app/actions";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { UserMenu } from "@/components/user-menu";
 
 // 모든 화면 공통 상단 바
 export function TopBar({ viewer, me }: { viewer: Viewer; me?: Member }) {
@@ -10,7 +11,7 @@ export function TopBar({ viewer, me }: { viewer: Viewer; me?: Member }) {
   return (
     <header className="nav-material sticky top-0 z-20 border-b border-panel-line">
       <div className="mx-auto flex h-12 max-w-[1440px] items-center gap-3 px-4 sm:px-6">
-        <Link href="/" className="flex items-center gap-2 text-[15px] font-semibold tracking-tight">
+        <Link href="/" className="flex shrink-0 items-center gap-2 text-[15px] font-semibold tracking-tight">
           <svg aria-hidden viewBox="0 0 16 16" width="16" height="16" className="text-accent">
             <rect x="1" y="1" width="6" height="6" rx="1" fill="currentColor" />
             <rect x="9" y="1" width="6" height="6" rx="1" fill="currentColor" opacity=".55" />
@@ -20,9 +21,10 @@ export function TopBar({ viewer, me }: { viewer: Viewer; me?: Member }) {
           dayLine
         </Link>
 
-        <nav aria-label="주요 메뉴" className="ml-auto flex items-center gap-2">
+        <nav aria-label="주요 메뉴" className="ml-auto flex min-w-0 items-center gap-1.5 sm:gap-2">
+          {/* 좁은 화면에서는 관리자 · 내 정보 · 로그아웃을 이름 메뉴(UserMenu)로 모은다 */}
           {isAdmin && (
-            <Link href="/admin" className="btn-ghost h-8 min-h-8 px-2.5">
+            <Link href="/admin" className={`btn-ghost h-8 min-h-8 px-2.5 ${me ? "hidden sm:inline-flex" : ""}`}>
               관리자
             </Link>
           )}
@@ -37,7 +39,7 @@ export function TopBar({ viewer, me }: { viewer: Viewer; me?: Member }) {
                 <Link
                   href="/settings"
                   aria-label={`내 정보: ${me.name}`}
-                  className="flex h-8 max-w-[10ch] items-center gap-1.5 rounded px-2 text-[13px] text-text-2 hover:bg-panel-hover hover:text-text sm:max-w-none"
+                  className="hidden h-8 items-center gap-1.5 rounded px-2 text-[13px] text-text-2 hover:bg-panel-hover hover:text-text sm:flex"
                 >
                   <svg aria-hidden viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.5" className="shrink-0">
                     <circle cx="8" cy="5.5" r="2.75" />
@@ -48,7 +50,8 @@ export function TopBar({ viewer, me }: { viewer: Viewer; me?: Member }) {
               ) : (
                 <span className="hidden max-w-[24ch] truncate px-2 text-[13px] text-text-2 sm:block">{viewer.email}</span>
               )}
-              <form action={signOut}>
+              {me && <UserMenu name={me.name} isAdmin={isAdmin} />}
+              <form action={signOut} className={me ? "hidden sm:block" : ""}>
                 <button className="btn-ghost h-8 min-h-8 px-2.5 text-text-2">로그아웃</button>
               </form>
             </>
