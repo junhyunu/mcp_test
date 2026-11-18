@@ -34,16 +34,16 @@ export function MyToday({
       bodyClassName="flex flex-col"
     >
       {/* 내 할 일 숫자 (할 일 → 진행 중 → 완료): 이 화면에서 가장 큰 글자 */}
-      <div className="grid grid-cols-3 border-b border-line-2">
+      <div className="grid grid-cols-3">
         <div className="px-3 py-3">
           <p className="kpi">{open.length - doing}</p>
           <p className="text-[12px] text-text-2">할 일</p>
         </div>
-        <div className="border-l border-line-3 px-3 py-3">
+        <div className="px-3 py-3">
           <p className="kpi text-st-doing">{doing}</p>
           <p className="text-[12px] text-text-2">진행 중</p>
         </div>
-        <div className="border-l border-line-3 px-3 py-3">
+        <div className="px-3 py-3">
           <p className="kpi text-st-done">{doneThisWeek.length}</p>
           <p className="text-[12px] text-text-2">이번 주 완료</p>
         </div>
