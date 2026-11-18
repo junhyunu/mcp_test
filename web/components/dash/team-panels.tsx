@@ -115,17 +115,18 @@ export function RecentFeed({
             const t = tasks.find((x) => x.id === l.task_id);
             return (
               <li key={`${l.id}|${l.note}`} className="group/row row-hover flex gap-2 border-b border-panel-line px-3 py-2 last:border-b-0">
-                <div className="flex min-w-0 flex-1 items-end gap-2">
-                  <div className="min-w-0 flex-1">
-                    <p className="text-[13px] font-medium">{displayName(members.find((m) => m.github_id === l.member), l.member)}</p>
-                    <p className="truncate text-[12px] text-text-2">{t ? `${taskNo(t.id)} ${t.title}` : "지워진 할 일"}</p>
-                    {l.note && <p className="text-[12px] text-text-2">{l.note}</p>}
-                  </div>
-                  <time dateTime={l.logged_at} title={time.format(new Date(l.logged_at))} className="num shrink-0 text-[11px] text-text-3">
+                <div className="min-w-0 flex-1">
+                  <p className="text-[13px] font-medium">{displayName(members.find((m) => m.github_id === l.member), l.member)}</p>
+                  <p className="truncate text-[12px] text-text-2">{t ? `${taskNo(t.id)} ${t.title}` : "지워진 할 일"}</p>
+                  {l.note && <p className="text-[12px] text-text-2">{l.note}</p>}
+                </div>
+                {/* 오른쪽: 위에 수정 · 삭제, 아래에 시간 */}
+                <div className="flex shrink-0 flex-col items-end justify-between gap-1">
+                  {l.member === me && <LogRowActions log={l} />}
+                  <time dateTime={l.logged_at} title={time.format(new Date(l.logged_at))} className="num mt-auto text-[11px] text-text-3">
                     {shortTime(l.logged_at, today)}
                   </time>
                 </div>
-                {l.member === me && <LogRowActions log={l} />}
               </li>
             );
           })}
