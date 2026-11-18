@@ -141,6 +141,23 @@ export async function logWork(_: FormState, form: FormData): Promise<FormState> 
     .insert({ task_id: taskId, member: me, note });
   if (error) return { error: `기록하지 못했습니다: ${friendlyError(error)}` };
 
+  // 내 할 일이면 상태도 맞춘다: 체크하면 완료, 아니면 '할 일' → '진행 중'
+  const markDone = form.get("done") === "on";
+  if (markDone) {
+    const { data, error: doneError } = await supabase
+      .from("tasks")
+      .update({ status: "완료" })
+      .eq("id", taskId)
+      .eq("assignee", me)
+      .select("id");
+    revalidatePath("/");
+    if (doneError || !data?.length) {
+      return { error: "기록은 남겼지만 완료로 바꾸지 못했습니다. 할 일 표에서 상태를 바꿔 주세요." };
+    }
+    return { ok: "기록하고 완료로 바꿨습니다." };
+  }
+  await supabase.from("tasks").update({ status: "진행 중" }).eq("id", taskId).eq("assignee", me).eq("status", "할 일");
+
   revalidatePath("/");
   return { ok: "기록했습니다." };
 }

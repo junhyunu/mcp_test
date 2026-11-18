@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useRef } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import type { Task } from "@/lib/data";
 import { addTask, logWork, type FormState } from "@/app/actions";
 import { Dialog } from "@/components/dash/dialog";
@@ -74,11 +74,25 @@ export function LogWorkForm({ close, tasks, me }: { close: () => void; tasks: Ta
   const open = tasks.filter((t) => t.status !== "완료");
   const mine = open.filter((t) => t.assignee === me);
   const others = open.filter((t) => t.assignee !== me);
+  const [taskId, setTaskId] = useState("");
+  const [done, setDone] = useState(false);
+  // 상태는 내 할 일만 바꿀 수 있다
+  const picked = mine.find((t) => String(t.id) === taskId);
 
   return (
     <form ref={form} action={action} className="flex flex-col gap-3">
       <Field label="할 일">
-        <select name="task_id" required defaultValue="" autoFocus className="input">
+        <select
+          name="task_id"
+          required
+          value={taskId}
+          onChange={(e) => {
+            setTaskId(e.target.value);
+            setDone(false);
+          }}
+          autoFocus
+          className="input"
+        >
           <option value="" disabled>
             고르세요
           </option>
@@ -105,6 +119,23 @@ export function LogWorkForm({ close, tasks, me }: { close: () => void; tasks: Ta
       <Field label="메모 (선택)">
         <input name="note" maxLength={200} placeholder="무엇을 했나요" className="input" />
       </Field>
+      {picked && (
+        <div className="flex flex-col gap-1">
+          <label className="flex w-fit cursor-pointer items-center gap-2 text-[13px]">
+            <input
+              type="checkbox"
+              name="done"
+              checked={done}
+              onChange={(e) => setDone(e.target.checked)}
+              className="size-4 accent-[var(--accent)]"
+            />
+            이 할 일 완료로 바꾸기
+          </label>
+          {!done && picked.status === "할 일" && (
+            <p className="pl-6 text-[12px] text-text-2">체크하지 않으면 &lsquo;진행 중&rsquo;으로 바뀌어요.</p>
+          )}
+        </div>
+      )}
       {open.length === 0 && <p className="text-[12px] text-text-2">기록할 할 일이 없습니다. 먼저 할 일을 추가하세요.</p>}
       <Message state={state} />
       <div className="flex justify-end gap-2">
