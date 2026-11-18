@@ -59,17 +59,27 @@ Claude 에게 "오늘 로그인 화면 3시간 했어, 기록해 줘"라고 하�
 > 도구 이름은 영어 — Claude API 가 도구 이름에 영문 · 숫자 · `_` · `-` 만 허용해서. 한국어 이름은 `title` 과 설명에.
 
 ## 실행 방법
-1. `pip install mcp`
-2. 환경변수 (키는 레포에 넣지 않기) — Windows PowerShell:
-   ```
-   setx SUPABASE_URL "https://<프로젝트ID>.supabase.co"
-   setx SUPABASE_ANON_KEY "<publishable 키>"
-   setx SPACELOG_KEY "<팀 현황 > 내 정보 > Claude 연결 키에서 발급한 키>"
-   ```
-   → VS Code 완전히 껐다 켜기
+1. `pip install mcp` (Mac: `pip3 install mcp`)
+2. 환경변수 (키는 레포에 넣지 않기)
+   - **Windows** — PowerShell:
+     ```
+     setx SUPABASE_URL "https://<프로젝트ID>.supabase.co"
+     setx SUPABASE_ANON_KEY "<publishable 키>"
+     setx SPACELOG_KEY "<팀 현황 > 내 정보 > Claude 연결 키에서 발급한 키>"
+     ```
+     → VS Code 완전히 껐다 켜기
+   - **Mac** — 터미널 (Mac 에는 보통 `python` 이 없고 `python3` 만 있어서 `SPACELOG_PYTHON` 도 넣는다):
+     ```
+     echo 'export SUPABASE_URL="https://<프로젝트ID>.supabase.co"' >> ~/.zshrc
+     echo 'export SUPABASE_ANON_KEY="<publishable 키>"' >> ~/.zshrc
+     echo 'export SPACELOG_KEY="<팀 현황 > 내 정보 > Claude 연결 키에서 발급한 키>"' >> ~/.zshrc
+     echo 'export SPACELOG_PYTHON="python3"' >> ~/.zshrc
+     ```
+     → VS Code 를 Cmd+Q 로 완전히 종료했다 켜기
+   - `.mcp.json` 은 `SPACELOG_PYTHON` 이 없으면 `python` 으로 서버를 켠다
 3. 이 폴더에서 `claude` → team · mylog 서버 허용 → `/mcp` 에서 connected 확인
-4. 시험: `npx @modelcontextprotocol/inspector python mcp/mylog_server.py`
-5. mylog 테스트: `python mcp/test_mylog_server.py -v`
+4. 시험: `npx @modelcontextprotocol/inspector python mcp/mylog_server.py` (Mac 은 `python3`)
+5. mylog 테스트: `python mcp/test_mylog_server.py -v` (Mac 은 `python3`)
 
 ## 안전장치
 - team 서버는 HTTP **GET 만** 사용

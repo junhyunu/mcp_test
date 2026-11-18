@@ -1,7 +1,7 @@
 {
   "mcpServers": {
     "team": {
-      "command": "python",
+      "command": "${SPACELOG_PYTHON:-python}",
       "args": ["mcp/team_server.py"],
       "env": {
         "SUPABASE_URL": "${SUPABASE_URL}",
@@ -9,7 +9,7 @@
       }
     },
     "mylog": {
-      "command": "python",
+      "command": "${SPACELOG_PYTHON:-python}",
       "args": ["mcp/mylog_server.py"],
       "env": {
         "SUPABASE_URL": "${SUPABASE_URL}",

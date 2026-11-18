@@ -47,7 +47,8 @@ export type KeyState = (FormState & { key?: string }) | undefined;
 
 /** 새 키 발급. 원문은 이 응답에서 한 번만 돌려주고 어디에도 저장 · 기록하지 않는다 */
 export async function createKey(_: KeyState, form: FormData): Promise<KeyState> {
-  const label = String(form.get("label") ?? "").trim().slice(0, 40) || "Claude";
+  const label = String(form.get("label") ?? "").trim().slice(0, 40);
+  if (!label) return { error: "키 이름을 적어 주세요. 예: 집 노트북" };
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("create_api_key", { p_label: label });
   if (error) return { error: friendlyError(error) };

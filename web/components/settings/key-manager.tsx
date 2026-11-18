@@ -11,11 +11,39 @@ const fmt = (iso: string | null) =>
     ? new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(iso))
     : "—";
 
+type Os = "win" | "mac";
+
+const SETUP: Record<Os, { tab: string; where: string; cmd: string; after: string }> = {
+  win: {
+    tab: "Windows",
+    where: "PowerShell 에서 등록:",
+    cmd: 'setx SPACELOG_KEY "복사한 키"',
+    after: "그다음 VS Code 를 완전히 껐다 켜면",
+  },
+  mac: {
+    tab: "Mac",
+    where: "터미널에서 등록:",
+    cmd: `echo 'export SPACELOG_KEY="복사한 키"' >> ~/.zshrc`,
+    after: "그다음 VS Code 를 Cmd+Q 로 완전히 종료했다 켜면",
+  },
+};
+
+/** 새 키 안내는 키를 만든 뒤(브라우저에서)만 보이므로 서버 렌더와 어긋나지 않는다 */
+const guessOs = (): Os => (typeof navigator !== "undefined" && /Mac/i.test(navigator.userAgent) ? "mac" : "win");
+
 export function KeyManager({ keys }: { keys: ApiKey[] }) {
-  const [state, action, pending] = useActionState<KeyState, FormData>(createKey, undefined);
+  const [label, setLabel] = useState("");
+  const [state, action, pending] = useActionState<KeyState, FormData>(async (prev, form) => {
+    const next = await createKey(prev, form);
+    if (next?.key) setLabel("");
+    return next;
+  }, undefined);
   const [copiedKey, setCopiedKey] = useState<string>();
+  const [pickedOs, setPickedOs] = useState<Os>();
+  const os = pickedOs ?? guessOs();
   const copied = Boolean(state?.key) && copiedKey === state?.key;
   const live = keys.filter((k) => !k.revoked_at).length;
+  const canCreate = label.trim().length > 0 && !pending;
 
   return (
     <div className="grid grid-cols-1 gap-2 md:grid-cols-[320px_1fr] md:items-start">
@@ -24,7 +52,15 @@ export function KeyManager({ keys }: { keys: ApiKey[] }) {
           <form action={action} className="flex flex-col gap-3 p-4">
             <label className="flex flex-col gap-1.5">
               <span className="text-[12px] font-medium text-text-2">키 이름</span>
-              <input name="label" maxLength={40} placeholder="예: 집 노트북" className="input" />
+              <input
+                name="label"
+                value={label}
+                onChange={(e) => setLabel(e.target.value)}
+                required
+                maxLength={40}
+                placeholder="예: 집 노트북"
+                className="input"
+              />
               <span className="text-[12px] text-text-3">PC 마다 하나씩 만들면 잃어버린 PC 의 키만 폐기할 수 있어요.</span>
             </label>
             {state?.error && (
@@ -32,7 +68,7 @@ export function KeyManager({ keys }: { keys: ApiKey[] }) {
                 {state.error}
               </p>
             )}
-            <button disabled={pending} className="btn-primary">
+            <button disabled={!canCreate} className="btn-primary">
               {pending ? "만드는 중" : "키 만들기"}
             </button>
           </form>
@@ -54,10 +90,42 @@ export function KeyManager({ keys }: { keys: ApiKey[] }) {
             >
               {copied ? "복사했어요" : "키 복사"}
             </button>
-            <div className="mt-3 space-y-1.5 text-[12px] text-text-2">
-              <p>PowerShell 에서 등록:</p>
-              <code className="num block rounded bg-fill px-3 py-2 text-[12px] text-text">setx SPACELOG_KEY &quot;복사한 키&quot;</code>
-              <p>그다음 VS Code 를 완전히 껐다 켜면 Claude 가 mylog 도구로 내 기록을 대신 남길 수 있어요.</p>
+            <div className="mt-4">
+              <div role="tablist" aria-label="내 PC 종류" className="flex gap-1 border-b border-panel-line">
+                {(Object.keys(SETUP) as Os[]).map((o) => (
+                  <button
+                    key={o}
+                    type="button"
+                    role="tab"
+                    id={`setup-tab-${o}`}
+                    aria-selected={os === o}
+                    aria-controls="setup-panel"
+                    tabIndex={os === o ? 0 : -1}
+                    onClick={() => setPickedOs(o)}
+                    onKeyDown={(e) => {
+                      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+                      const other: Os = o === "win" ? "mac" : "win";
+                      setPickedOs(other);
+                      document.getElementById(`setup-tab-${other}`)?.focus();
+                    }}
+                    className={`-mb-px border-b-2 px-3 py-1.5 text-[12px] font-semibold ${
+                      os === o ? "border-accent text-accent" : "border-transparent text-text-2 hover:text-text"
+                    }`}
+                  >
+                    {SETUP[o].tab}
+                  </button>
+                ))}
+              </div>
+              <div
+                role="tabpanel"
+                id="setup-panel"
+                aria-labelledby={`setup-tab-${os}`}
+                className="mt-3 space-y-1.5 text-[12px] text-text-2"
+              >
+                <p>{SETUP[os].where}</p>
+                <code className="num block break-all rounded bg-fill px-3 py-2 text-[12px] text-text">{SETUP[os].cmd}</code>
+                <p>{SETUP[os].after} Claude 가 mylog 도구로 내 기록을 대신 남길 수 있어요.</p>
+              </div>
             </div>
           </section>
         )}
