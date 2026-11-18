@@ -12,7 +12,6 @@ export function MyToday({
   me,
   open,
   doneThisWeek,
-  weekHours,
   tasks,
   logs,
   today,
@@ -20,7 +19,6 @@ export function MyToday({
   me: Member;
   open: Task[];
   doneThisWeek: Task[];
-  weekHours: number;
   tasks: Task[];
   logs: WorkLog[];
   today: string;
@@ -35,22 +33,19 @@ export function MyToday({
       className="border-t-2 border-t-accent lg:row-span-2"
       bodyClassName="flex flex-col"
     >
-      {/* 이번 주 숫자: 이 화면에서 가장 큰 글자 */}
+      {/* 내 할 일 숫자 (할 일 → 진행 중 → 완료): 이 화면에서 가장 큰 글자 */}
       <div className="grid grid-cols-3 border-b border-panel-line">
         <div className="px-3 py-3">
-          <p className="kpi">
-            {weekHours}
-            <span className="ml-0.5 text-[15px] text-text-2">h</span>
-          </p>
-          <p className="text-[12px] text-text-2">이번 주 내 시간</p>
+          <p className="kpi">{open.length - doing}</p>
+          <p className="text-[12px] text-text-2">할 일</p>
         </div>
         <div className="border-l border-panel-line px-3 py-3">
           <p className="kpi text-st-doing">{doing}</p>
           <p className="text-[12px] text-text-2">진행 중</p>
         </div>
         <div className="border-l border-panel-line px-3 py-3">
-          <p className="kpi">{open.length - doing}</p>
-          <p className="text-[12px] text-text-2">할 일</p>
+          <p className="kpi text-st-done">{doneThisWeek.length}</p>
+          <p className="text-[12px] text-text-2">이번 주 완료</p>
         </div>
       </div>
 
@@ -99,7 +94,7 @@ export function MyTodayPlaceholder({ kind }: { kind: "guest" | "unlinked" }) {
       {kind === "guest" ? (
         <div className="flex h-full flex-col justify-center gap-3 py-8">
           <p className="text-[18px] font-semibold">로그인하면 내 할 일이 여기 보여요</p>
-          <p className="text-[13px] text-text-2">내 할 일 · 이번 주 작업 시간 · 최근 기록을 한곳에서 관리합니다. 팀 현황은 로그인 없이도 볼 수 있어요.</p>
+          <p className="text-[13px] text-text-2">내 할 일 · 진행 중 · 이번 주 완료를 한곳에서 관리합니다. 팀 현황은 로그인 없이도 볼 수 있어요.</p>
           <Link href="/login" className="btn-primary w-fit">
             로그인
           </Link>

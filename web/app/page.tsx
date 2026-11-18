@@ -1,5 +1,5 @@
 import { loadDashboard } from "@/lib/data";
-import { hoursInWeek, myToday } from "@/lib/dashboard";
+import { myToday } from "@/lib/dashboard";
 import { TopBar } from "@/components/top-bar";
 import { MyToday, MyTodayPlaceholder } from "@/components/dash/my-today";
 import { KpiDue, KpiProgress, RecentFeed } from "@/components/dash/team-panels";
@@ -38,7 +38,6 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ d
                 me={me}
                 open={mine.open}
                 doneThisWeek={mine.doneThisWeek}
-                weekHours={hoursInWeek(logs, me.github_id, today)}
                 tasks={tasks}
                 logs={logs}
                 today={today}
