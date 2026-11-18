@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from "react";
 
 type Mode = "auto" | "light" | "dark";
-const KEY = "spacelog-theme";
+const KEY = "dayline-theme";
 const NEXT: Record<Mode, Mode> = { auto: "light", light: "dark", dark: "auto" };
 const NAME: Record<Mode, string> = { auto: "자동", light: "라이트", dark: "다크" };
 

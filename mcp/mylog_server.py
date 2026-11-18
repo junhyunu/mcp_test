@@ -1,11 +1,11 @@
-"""spaceLog 내 기록 MCP 서버 (mylog).
+"""dayLine 내 기록 MCP 서버 (mylog).
 
 Claude 가 '나'로서 내 할 일 · 작업 기록을 추가 · 수정 · 삭제한다.
 팀 현황 페이지(내 정보 > Claude 연결 키)에서 발급한 개인 키로 DB 함수(mylog_*)를 부르고,
 DB 가 키 주인의 것만 다루게 막는다. 남의 것은 건드릴 수 없다.
 
 실행: python mcp/mylog_server.py   (stdio 방식, 멈춰 있으면 정상)
-필요한 환경변수: SUPABASE_URL, SUPABASE_ANON_KEY, SPACELOG_KEY(개인 키)
+필요한 환경변수: SUPABASE_URL, SUPABASE_ANON_KEY, DAYLINE_KEY(개인 키)
 """
 
 import os
@@ -22,13 +22,13 @@ DELETE = ToolAnnotations(readOnlyHint=False, destructiveHint=True, openWorldHint
 APPROVAL = '실행 전에 사용자에게 내용을 보여 주고 "만들어" 승인을 받은 뒤 호출하세요.'
 NO_KEY = (
     "Claude 연결 키가 없습니다. 팀 현황 페이지 > 내 정보 > Claude 연결 키에서 발급해 "
-    "SPACELOG_KEY 환경변수에 등록하세요."
+    "DAYLINE_KEY 환경변수에 등록하세요."
 )
 
 server = MCPServer(
     name="mylog",
     instructions=(
-        "spaceLog 팀 현황에 '나'의 할 일과 작업 기록을 남기는 도구입니다. 본인 것만 다룰 수 있습니다. "
+        "dayLine 팀 현황에 '나'의 할 일과 작업 기록을 남기는 도구입니다. 본인 것만 다룰 수 있습니다. "
         "사용자가 한 일을 말하면 my_tasks 로 내 할 일을 보고 가장 맞는 할 일 · 시간 · 메모 초안을 만들어 보여 주고, "
         '"만들어" 승인 후에만 쓰기 도구를 호출하세요. 맞는 할 일이 없으면 새 할 일 추가를 제안하세요.'
     ),
@@ -41,7 +41,7 @@ def _client() -> httpx.Client:
 
 def _rpc(name: str, **args: Any) -> Any:
     """DB 함수 public.<name> 을 부른다. 키는 p_key 로만 보내고 에러 문구에는 넣지 않는다."""
-    key = os.environ.get("SPACELOG_KEY", "").strip()
+    key = os.environ.get("DAYLINE_KEY", "").strip()
     if not key:
         raise RuntimeError(NO_KEY)
     url = os.environ.get("SUPABASE_URL", "").rstrip("/")

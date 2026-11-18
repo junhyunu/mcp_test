@@ -17,13 +17,13 @@ const SETUP: Record<Os, { tab: string; where: string; cmd: string; after: string
   win: {
     tab: "Windows",
     where: "PowerShell 에서 등록:",
-    cmd: 'setx SPACELOG_KEY "복사한 키"',
+    cmd: 'setx DAYLINE_KEY "복사한 키"',
     after: "그다음 VS Code 를 완전히 껐다 켜면",
   },
   mac: {
     tab: "Mac",
     where: "터미널에서 등록:",
-    cmd: `echo 'export SPACELOG_KEY="복사한 키"' >> ~/.zshrc`,
+    cmd: `echo 'export DAYLINE_KEY="복사한 키"' >> ~/.zshrc`,
     after: "그다음 VS Code 를 Cmd+Q 로 완전히 종료했다 켜면",
   },
 };

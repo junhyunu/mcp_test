@@ -17,7 +17,7 @@ export function TopBar({ viewer, me }: { viewer: Viewer; me?: Member }) {
             <rect x="1" y="9" width="6" height="6" rx="1" fill="currentColor" opacity=".55" />
             <rect x="9" y="9" width="6" height="6" rx="1" fill="currentColor" opacity=".3" />
           </svg>
-          spaceLog
+          dayLine
         </Link>
 
         <nav aria-label="주요 메뉴" className="ml-auto flex items-center gap-2">

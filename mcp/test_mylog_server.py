@@ -15,7 +15,7 @@ import httpx
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import mylog_server  # noqa: E402
 
-ENV = {"SUPABASE_URL": "https://example.supabase.co", "SUPABASE_ANON_KEY": "anon-test", "SPACELOG_KEY": "slk_test"}
+ENV = {"SUPABASE_URL": "https://example.supabase.co", "SUPABASE_ANON_KEY": "anon-test", "DAYLINE_KEY": "dlk_test"}
 
 
 class MylogServerTest(unittest.TestCase):
@@ -43,11 +43,11 @@ class MylogServerTest(unittest.TestCase):
         return json.loads(self.requests[-1].content)
 
     def test_missing_key_message(self):
-        with mock.patch.dict(os.environ, {"SPACELOG_KEY": ""}):
+        with mock.patch.dict(os.environ, {"DAYLINE_KEY": ""}):
             with self.assertRaises(RuntimeError) as ctx:
                 mylog_server.whoami()
         self.assertIn("Claude 연결 키가 없습니다", str(ctx.exception))
-        self.assertIn("SPACELOG_KEY", str(ctx.exception))
+        self.assertIn("DAYLINE_KEY", str(ctx.exception))
         self.assertEqual(self.requests, [])
 
     def test_log_work_payload(self):
@@ -55,14 +55,14 @@ class MylogServerTest(unittest.TestCase):
         req = self.requests[-1]
         self.assertEqual(req.method, "POST")
         self.assertEqual(req.url.path, "/rest/v1/rpc/mylog_log_work")
-        self.assertEqual(self.body(), {"p_key": "slk_test", "p_task_id": 3, "p_hours": 1.5, "p_note": "메모"})
+        self.assertEqual(self.body(), {"p_key": "dlk_test", "p_task_id": 3, "p_hours": 1.5, "p_note": "메모"})
         self.assertEqual(req.headers["apikey"], "anon-test")
 
     def test_update_task_blanks_become_null(self):
         mylog_server.update_task(5, status="완료")
         self.assertEqual(
             self.body(),
-            {"p_key": "slk_test", "p_id": 5, "p_title": None, "p_due": None, "p_status": "완료"},
+            {"p_key": "dlk_test", "p_id": 5, "p_title": None, "p_due": None, "p_status": "완료"},
         )
 
     def test_bad_key_message(self):
@@ -75,7 +75,7 @@ class MylogServerTest(unittest.TestCase):
         self.reply = httpx.Response(500, text="boom")
         with self.assertRaises(RuntimeError) as ctx:
             mylog_server.whoami()
-        self.assertNotIn("slk_test", str(ctx.exception))
+        self.assertNotIn("dlk_test", str(ctx.exception))
 
 
 if __name__ == "__main__":

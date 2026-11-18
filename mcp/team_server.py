@@ -1,4 +1,4 @@
-"""spaceLog 팀 현황 MCP 서버 (읽기 전용).
+"""dayLine 팀 현황 MCP 서버 (읽기 전용).
 
 Supabase DB(members · tasks · work_logs)와 docs/*.md 를 읽어서
 누가 어떤 일을 맡았고, 얼마나 했는지 알려 준다.
@@ -27,7 +27,7 @@ READ_ONLY = ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldH
 server = MCPServer(
     name="team",
     instructions=(
-        "spaceLog 팀의 할 일 · 진행률 · 팀원별 작업량 · 기획 문서를 조회하는 읽기 전용 도구입니다. "
+        "dayLine 팀의 할 일 · 진행률 · 팀원별 작업량 · 기획 문서를 조회하는 읽기 전용 도구입니다. "
         "데이터를 바꾸는 도구는 없습니다. 결과에 없는 내용은 지어내지 마세요."
     ),
 )
@@ -59,7 +59,7 @@ def _today() -> date:
 
 @server.tool(title="할일_보기", annotations=READ_ONLY)
 def list_tasks(assignee: str = "", status: str = "") -> list[dict]:
-    """[할일_보기] spaceLog 팀의 할 일 목록을 보여 줍니다.
+    """[할일_보기] dayLine 팀의 할 일 목록을 보여 줍니다.
 
     - assignee: 담당자 깃허브 아이디 (예: dev-minjun). 비우면 전체.
     - status: '할 일' / '진행 중' / '완료' 중 하나. 비우면 전체.

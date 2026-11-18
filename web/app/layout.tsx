@@ -2,8 +2,8 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "spaceLog 팀 현황",
-  description: "spaceLog 팀이 누가 어떤 일을 맡아 얼마나 했는지 보는 곳",
+  title: "dayLine 팀 현황",
+  description: "dayLine 팀이 누가 어떤 일을 맡아 얼마나 했는지 보는 곳",
 };
 
 export const viewport: Viewport = {
@@ -14,7 +14,8 @@ export const viewport: Viewport = {
 };
 
 // 첫 화면을 그리기 전에 저장된 모드를 적용해 반대 색이 번쩍이지 않게 한다
-const THEME_SCRIPT = `try{var t=localStorage.getItem("spacelog-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}`;
+// (예전 이름 spacelog-theme 에 저장된 값은 dayline-theme 로 옮긴다)
+const THEME_SCRIPT = `try{var s=localStorage,o=s.getItem("spacelog-theme");if(o!==null){if(s.getItem("dayline-theme")===null)s.setItem("dayline-theme",o);s.removeItem("spacelog-theme")}var t=s.getItem("dayline-theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}`;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

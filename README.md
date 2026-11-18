@@ -1,4 +1,4 @@
-# spaceLog · 팀 현황
+# dayLine · 팀 현황
 
 팀원이 각자 로그인해 자기 정보 · 할 일 · 작업 시간을 관리하는 팀 현황 웹앱과,
 Claude 가 팀 현황을 읽고(team) 내 기록을 대신 남기는(mylog) MCP 서버.
@@ -65,18 +65,18 @@ Claude 에게 "오늘 로그인 화면 3시간 했어, 기록해 줘"라고 하�
      ```
      setx SUPABASE_URL "https://<프로젝트ID>.supabase.co"
      setx SUPABASE_ANON_KEY "<publishable 키>"
-     setx SPACELOG_KEY "<팀 현황 > 내 정보 > Claude 연결 키에서 발급한 키>"
+     setx DAYLINE_KEY "<팀 현황 > 내 정보 > Claude 연결 키에서 발급한 키>"
      ```
      → VS Code 완전히 껐다 켜기
-   - **Mac** — 터미널 (Mac 에는 보통 `python` 이 없고 `python3` 만 있어서 `SPACELOG_PYTHON` 도 넣는다):
+   - **Mac** — 터미널 (Mac 에는 보통 `python` 이 없고 `python3` 만 있어서 `DAYLINE_PYTHON` 도 넣는다):
      ```
      echo 'export SUPABASE_URL="https://<프로젝트ID>.supabase.co"' >> ~/.zshrc
      echo 'export SUPABASE_ANON_KEY="<publishable 키>"' >> ~/.zshrc
-     echo 'export SPACELOG_KEY="<팀 현황 > 내 정보 > Claude 연결 키에서 발급한 키>"' >> ~/.zshrc
-     echo 'export SPACELOG_PYTHON="python3"' >> ~/.zshrc
+     echo 'export DAYLINE_KEY="<팀 현황 > 내 정보 > Claude 연결 키에서 발급한 키>"' >> ~/.zshrc
+     echo 'export DAYLINE_PYTHON="python3"' >> ~/.zshrc
      ```
      → VS Code 를 Cmd+Q 로 완전히 종료했다 켜기
-   - `.mcp.json` 은 `SPACELOG_PYTHON` 이 없으면 `python` 으로 서버를 켠다
+   - `.mcp.json` 은 `DAYLINE_PYTHON` 이 없으면 `python` 으로 서버를 켠다
 3. 이 폴더에서 `claude` → team · mylog 서버 허용 → `/mcp` 에서 connected 확인
 4. 시험: `npx @modelcontextprotocol/inspector python mcp/mylog_server.py` (Mac 은 `python3`)
 5. mylog 테스트: `python mcp/test_mylog_server.py -v` (Mac 은 `python3`)
