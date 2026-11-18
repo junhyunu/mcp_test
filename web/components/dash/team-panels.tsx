@@ -102,11 +102,10 @@ export function RecentFeed({ logs, tasks, members, me }: { logs: WorkLog[]; task
           {logs.map((l) => {
             const t = tasks.find((x) => x.id === l.task_id);
             return (
-              <li key={`${l.id}|${l.hours}|${l.note}`} className="group/row row-hover flex gap-2 border-b border-panel-line px-3 py-2 last:border-b-0">
+              <li key={`${l.id}|${l.note}`} className="group/row row-hover flex gap-2 border-b border-panel-line px-3 py-2 last:border-b-0">
                 <div className="min-w-0 flex-1">
                   <p className="flex items-baseline gap-2 text-[13px]">
                     <span className="font-medium">{displayName(members.find((m) => m.github_id === l.member), l.member)}</span>
-                    <span className="num font-semibold">{l.hours}h</span>
                     <span className="num ml-auto shrink-0 text-[11px] text-text-3">{time.format(new Date(l.logged_at))}</span>
                   </p>
                   <p className="truncate text-[12px] text-text-2">{t ? `${taskNo(t.id)} ${t.title}` : "지워진 할 일"}</p>

@@ -16,7 +16,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
             <h1 id="login-title" className="text-[18px] font-semibold">
               dayLine 팀 현황
             </h1>
-            <p className="mt-1 text-[13px] text-text-2">로그인하면 내 할 일과 작업 시간을 직접 관리할 수 있어요.</p>
+            <p className="mt-1 text-[13px] text-text-2">로그인하면 내 할 일과 작업 기록을 직접 관리할 수 있어요.</p>
           </div>
           {error === "confirm" && (
             <p className="border-b border-panel-line px-5 py-3 text-[13px] text-danger" role="alert">

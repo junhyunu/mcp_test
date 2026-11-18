@@ -24,7 +24,6 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
     ["탈퇴", members.filter((m) => m.left).length],
     ["할 일", tasks.length],
     ["작업 기록", logs.length],
-    ["누적 시간", `${Math.round(logs.reduce((s, l) => s + l.hours, 0) * 10) / 10}h`],
   ] as const;
 
   return (
@@ -36,7 +35,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Promis
           <p className="text-[13px] text-text-2">모든 팀원의 정보 · 할 일 · 작업 기록을 추가 · 수정 · 삭제합니다. 관리자 지정은 Supabase 대시보드에서 합니다.</p>
         </header>
 
-        <dl className="panel mb-2 grid grid-cols-2 sm:grid-cols-5">
+        <dl className="panel mb-2 grid grid-cols-2 sm:grid-cols-4">
           {kpis.map(([k, v], i) => (
             <div key={k} className={`px-4 py-3 ${i ? "sm:border-l sm:border-panel-line" : ""}`}>
               <dd className="kpi text-[24px] leading-7">{v}</dd>

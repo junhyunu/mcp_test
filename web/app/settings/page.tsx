@@ -13,7 +13,7 @@ export default async function SettingsPage() {
   if (!me) redirect("/");
 
   const mine = teamCounts(tasks.filter((t) => t.assignee === me.github_id));
-  const hours = Math.round(logs.filter((l) => l.member === me.github_id).reduce((s, l) => s + l.hours, 0) * 10) / 10;
+  const logCount = logs.filter((l) => l.member === me.github_id).length;
 
   return (
     <>
@@ -35,7 +35,7 @@ export default async function SettingsPage() {
                 {[
                   ["맡은 일", mine.total],
                   ["완료", mine.done],
-                  ["누적 시간", `${hours}h`],
+                  ["작업 기록", logCount],
                 ].map(([k, v], i) => (
                   <div key={k} className={`px-3 py-3 ${i ? "border-l border-panel-line" : ""}`}>
                     <dd className="num text-[22px] font-semibold">{v}</dd>

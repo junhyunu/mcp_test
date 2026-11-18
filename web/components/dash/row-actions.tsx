@@ -131,20 +131,15 @@ function EditLogForm({ log, close }: { log: WorkLog; close: () => void }) {
         const f = new FormData(e.currentTarget);
         startTransition(async () => {
           setError(undefined);
-          const res = await updateLog(log.id, { hours: Number(f.get("hours")), note: String(f.get("note") ?? "") });
+          const res = await updateLog(log.id, { note: String(f.get("note") ?? "") });
           if (res?.error) setError(res.error);
           else close();
         });
       }}
     >
-      <div className="grid grid-cols-[110px_1fr] gap-3">
-        <Field label="시간">
-          <input name="hours" type="number" inputMode="decimal" step="0.5" min="0.5" max="24" required defaultValue={log.hours} className="input num" />
-        </Field>
-        <Field label="메모">
-          <input name="note" maxLength={200} defaultValue={log.note ?? ""} className="input" />
-        </Field>
-      </div>
+      <Field label="메모">
+        <input name="note" maxLength={200} defaultValue={log.note ?? ""} className="input" />
+      </Field>
       <SaveRow pending={pending} error={error} close={close} />
     </form>
   );

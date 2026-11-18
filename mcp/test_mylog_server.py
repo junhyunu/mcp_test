@@ -51,11 +51,11 @@ class MylogServerTest(unittest.TestCase):
         self.assertEqual(self.requests, [])
 
     def test_log_work_payload(self):
-        mylog_server.log_work(3, 1.5, "메모")
+        mylog_server.log_work(3, "메모")
         req = self.requests[-1]
         self.assertEqual(req.method, "POST")
         self.assertEqual(req.url.path, "/rest/v1/rpc/mylog_log_work")
-        self.assertEqual(self.body(), {"p_key": "dlk_test", "p_task_id": 3, "p_hours": 1.5, "p_note": "메모"})
+        self.assertEqual(self.body(), {"p_key": "dlk_test", "p_task_id": 3, "p_note": "메모"})
         self.assertEqual(req.headers["apikey"], "anon-test")
 
     def test_update_task_blanks_become_null(self):

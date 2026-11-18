@@ -30,7 +30,6 @@ export type WorkLog = {
   id: number;
   task_id: number;
   member: string;
-  hours: number;
   note: string | null;
   logged_at: string;
 };
@@ -49,7 +48,7 @@ export async function loadDashboard() {
   const [membersRes, tasksRes, logsRes, userRes] = await Promise.all([
     supabase.from("members").select("github_id,name,role,user_id,is_admin,left_at").order("role"),
     supabase.from("tasks").select("id,title,role,assignee,status,due_date,done_at").order("id"),
-    supabase.from("work_logs").select("id,task_id,member,hours,note,logged_at").order("logged_at", { ascending: false }),
+    supabase.from("work_logs").select("id,task_id,member,note,logged_at").order("logged_at", { ascending: false }),
     supabase.auth.getUser(),
   ]);
 
@@ -79,7 +78,7 @@ export async function loadDashboard() {
   return {
     members,
     tasks: (tasksRes.data ?? []) as Task[],
-    logs: ((logsRes.data ?? []) as WorkLog[]).map((l) => ({ ...l, hours: Number(l.hours) })),
+    logs: (logsRes.data ?? []) as WorkLog[],
     viewer,
     today: kstDate(new Date()),
   };

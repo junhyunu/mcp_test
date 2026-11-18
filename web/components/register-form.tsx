@@ -13,7 +13,7 @@ export function RegisterForm() {
       <div>
         <p className="text-[18px] font-semibold">팀원으로 등록하세요</p>
         <p className="mt-1 text-[13px] text-text-2">
-          등록하면 내 할 일을 추가하고 작업 시간을 기록할 수 있습니다. 나중에 내 정보에서 고칠 수 있어요.
+          등록하면 내 할 일을 추가하고 작업을 기록할 수 있습니다. 나중에 내 정보에서 고칠 수 있어요.
         </p>
       </div>
       <label className="flex flex-col gap-1.5">

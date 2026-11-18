@@ -67,7 +67,7 @@ export function AddTaskForm({ close }: { close: () => void }) {
   );
 }
 
-// 작업 시간 기록
+// 작업 기록
 export function LogWorkForm({ close, tasks, me }: { close: () => void; tasks: Task[]; me: string }) {
   const [state, action, pending] = useActionState<FormState, FormData>(logWork, undefined);
   const form = useCloseOnOk(state, close);
@@ -102,14 +102,9 @@ export function LogWorkForm({ close, tasks, me }: { close: () => void; tasks: Ta
           )}
         </select>
       </Field>
-      <div className="grid grid-cols-[110px_1fr] gap-3">
-        <Field label="시간">
-          <input name="hours" type="number" inputMode="decimal" step="0.5" min="0.5" max="24" required placeholder="1.5" className="input num" />
-        </Field>
-        <Field label="메모 (선택)">
-          <input name="note" maxLength={200} placeholder="무엇을 했나요" className="input" />
-        </Field>
-      </div>
+      <Field label="메모 (선택)">
+        <input name="note" maxLength={200} placeholder="무엇을 했나요" className="input" />
+      </Field>
       {open.length === 0 && <p className="text-[12px] text-text-2">기록할 할 일이 없습니다. 먼저 할 일을 추가하세요.</p>}
       <Message state={state} />
       <div className="flex justify-end gap-2">

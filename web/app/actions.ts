@@ -133,29 +133,23 @@ export async function logWork(_: FormState, form: FormData): Promise<FormState> 
   if (!me) return { error: "팀원으로 등록한 뒤 기록할 수 있습니다." };
 
   const taskId = Number(form.get("task_id"));
-  const hours = Number(form.get("hours"));
   if (!Number.isInteger(taskId) || taskId <= 0) return { error: "할 일을 골라 주세요." };
-  if (!(hours > 0 && hours <= 24)) return { error: "작업 시간은 0보다 크고 24 이하로 적어 주세요." };
 
   const note = str(form, "note").slice(0, 200) || null;
   const { error } = await supabase
     .from("work_logs")
-    .insert({ task_id: taskId, member: me, hours: Math.round(hours * 10) / 10, note });
+    .insert({ task_id: taskId, member: me, note });
   if (error) return { error: `기록하지 못했습니다: ${friendlyError(error)}` };
 
   revalidatePath("/");
-  return { ok: `${hours}시간을 기록했습니다.` };
+  return { ok: "기록했습니다." };
 }
 
 export async function updateLog(
   id: number,
-  patch: { hours?: number; note?: string | null; task_id?: number },
+  patch: { note?: string | null; task_id?: number },
 ): Promise<FormState> {
   const clean: Record<string, number | string | null> = {};
-  if (patch.hours !== undefined) {
-    if (!(patch.hours > 0 && patch.hours <= 24)) return { error: "작업 시간은 0보다 크고 24 이하로 적어 주세요." };
-    clean.hours = Math.round(patch.hours * 10) / 10;
-  }
   if (patch.note !== undefined) clean.note = patch.note?.trim().slice(0, 200) || null;
   if (patch.task_id !== undefined) clean.task_id = patch.task_id;
   if (Object.keys(clean).length === 0) return { ok: "바뀐 내용이 없습니다." };

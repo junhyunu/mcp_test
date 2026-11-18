@@ -29,7 +29,7 @@ server = MCPServer(
     name="mylog",
     instructions=(
         "dayLine 팀 현황에 '나'의 할 일과 작업 기록을 남기는 도구입니다. 본인 것만 다룰 수 있습니다. "
-        "사용자가 한 일을 말하면 my_tasks 로 내 할 일을 보고 가장 맞는 할 일 · 시간 · 메모 초안을 만들어 보여 주고, "
+        "사용자가 한 일을 말하면 my_tasks 로 내 할 일을 보고 가장 맞는 할 일 · 메모 초안을 만들어 보여 주고, "
         '"만들어" 승인 후에만 쓰기 도구를 호출하세요. 맞는 할 일이 없으면 새 할 일 추가를 제안하세요.'
     ),
 )
@@ -85,7 +85,7 @@ def my_tasks() -> list[dict]:
 
 @server.tool(title="내_기록", annotations=READ)
 def my_logs(days: int = 7) -> list[dict]:
-    """[내_기록] 최근 N일(기본 7) 내 작업 기록 (번호 · 할 일 · 시간 · 메모 · 시각)."""
+    """[내_기록] 최근 N일(기본 7) 내 작업 기록 (번호 · 할 일 · 메모 · 시각)."""
     return _rpc("mylog_logs", p_days=days)
 
 
@@ -127,24 +127,23 @@ def delete_task(task_id: int) -> dict:
 # ---------- 작업 기록 ----------
 
 @server.tool(title="작업_기록", annotations=WRITE)
-def log_work(task_id: int, hours: float, note: str = "") -> dict:
-    """[작업_기록] 작업 시간을 내 이름으로 기록합니다. hours 는 0 초과 24 이하, note 는 200자까지.
+def log_work(task_id: int, note: str = "") -> dict:
+    """[작업_기록] 할 일에 작업 기록을 내 이름으로 남깁니다. note(무엇을 했는지)는 200자까지.
 
     실행 전에 사용자에게 내용을 보여 주고 "만들어" 승인을 받은 뒤 호출하세요.
     """
-    return _rpc("mylog_log_work", p_task_id=task_id, p_hours=hours, p_note=_blank_to_none(note))
+    return _rpc("mylog_log_work", p_task_id=task_id, p_note=_blank_to_none(note))
 
 
 @server.tool(title="기록_수정", annotations=WRITE)
-def update_log(log_id: int, hours: float = 0, note: str = "", task_id: int = 0) -> dict:
-    """[기록_수정] 내 작업 기록의 시간 · 메모 · 할 일을 바꿉니다. 0 · 빈 값은 그대로 둡니다.
+def update_log(log_id: int, note: str = "", task_id: int = 0) -> dict:
+    """[기록_수정] 내 작업 기록의 메모 · 할 일을 바꿉니다. 0 · 빈 값은 그대로 둡니다.
 
     실행 전에 사용자에게 내용을 보여 주고 "만들어" 승인을 받은 뒤 호출하세요.
     """
     return _rpc(
         "mylog_update_log",
         p_id=log_id,
-        p_hours=_blank_to_none(hours),
         p_note=_blank_to_none(note),
         p_task_id=_blank_to_none(task_id),
     )

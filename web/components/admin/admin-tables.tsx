@@ -221,8 +221,8 @@ export function TasksTable({ tasks, members, logs }: { tasks: Task[]; members: M
 // ---------- 작업 기록 ----------
 
 function LogRow({ l, tasks, members }: { l?: WorkLog; tasks: Task[]; members: Member[] }) {
-  const empty = { task_id: 0, member: "", hours: 1, note: "" };
-  const [v, setV] = useState(l ? { task_id: l.task_id, member: l.member, hours: l.hours, note: l.note ?? "" } : empty);
+  const empty = { task_id: 0, member: "", note: "" };
+  const [v, setV] = useState(l ? { task_id: l.task_id, member: l.member, note: l.note ?? "" } : empty);
 
   return (
     <tr className={rowCls(!l)}>
@@ -251,9 +251,6 @@ function LogRow({ l, tasks, members }: { l?: WorkLog; tasks: Task[]; members: Me
           ))}
         </select>
       </td>
-      <td className={`${td} w-20`}>
-        <input aria-label="시간" type="number" step="0.5" min="0.5" max="24" value={v.hours} onChange={(e) => setV({ ...v, hours: Number(e.target.value) })} className={`${cellInput} num`} />
-      </td>
       <td className={td}>
         <input aria-label="메모" placeholder="메모" value={v.note} maxLength={200} onChange={(e) => setV({ ...v, note: e.target.value })} className={cellInput} />
       </td>
@@ -270,10 +267,10 @@ function LogRow({ l, tasks, members }: { l?: WorkLog; tasks: Task[]; members: Me
 
 export function LogsTable({ logs, tasks, members }: { logs: WorkLog[]; tasks: Task[]; members: Member[] }) {
   return (
-    <Table head={["팀원", "할 일", "시간", "메모", "동작"]}>
+    <Table head={["팀원", "할 일", "메모", "동작"]}>
       <LogRow tasks={tasks} members={members} />
       {logs.map((l) => (
-        <LogRow key={`${l.id}|${l.task_id}|${l.member}|${l.hours}|${l.note}`} l={l} tasks={tasks} members={members} />
+        <LogRow key={`${l.id}|${l.task_id}|${l.member}|${l.note}`} l={l} tasks={tasks} members={members} />
       ))}
     </Table>
   );

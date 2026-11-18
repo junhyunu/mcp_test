@@ -1,6 +1,6 @@
 # dayLine · 팀 현황
 
-팀원이 각자 로그인해 자기 정보 · 할 일 · 작업 시간을 관리하는 팀 현황 웹앱과,
+팀원이 각자 로그인해 자기 정보 · 할 일 · 작업 기록을 관리하는 팀 현황 웹앱과,
 Claude 가 팀 현황을 읽고(team) 내 기록을 대신 남기는(mylog) MCP 서버.
 
 ## 구조
@@ -17,7 +17,7 @@ Supabase DB              ← members · tasks · work_logs · api_keys
 
 ## 웹앱 (web/)
 - 누구나: 진행률 · 팀원별 작업량(14일) · 곧 마감 · 할 일 · 최근 기록 보기
-- 로그인 → **팀원 등록**(깃허브 아이디 · 이름 · 직군) → 내 할 일 추가 · 수정 · 삭제, 작업 시간 기록 · 수정 · 삭제
+- 로그인 → **팀원 등록**(깃허브 아이디 · 이름 · 직군) → 내 할 일 추가 · 수정 · 삭제, 작업 기록 · 수정 · 삭제
 - `/settings`: 내 정보 수정, 팀 탈퇴 (계정 연결만 끊고 데이터는 남음)
 - `/settings/keys`: Claude 연결 키 발급 · 폐기
 - `/admin`: 관리자만. 모든 팀원 · 할 일 · 작업 기록 추가 · 수정 · 삭제
@@ -43,7 +43,7 @@ Supabase DB              ← members · tasks · work_logs · api_keys
 |---|---|
 | 할일_보기 (`list_tasks`) | 담당자 · 상태로 할 일 거르기 |
 | 진행률 (`progress`) | 직군별 · 전체 완료율 |
-| 팀원_현황 (`member_status`) | 사람별 맡은 일 · 완료 · 작업 시간 · 마지막 활동 |
+| 팀원_현황 (`member_status`) | 사람별 맡은 일 · 완료 · 작업 기록 수 · 마지막 활동 |
 | 마감_임박 (`due_soon`) | N일 안 마감인 미완료 일 |
 | 문서_찾기 (`search_docs`) | docs/*.md 키워드 검색 |
 
@@ -52,9 +52,9 @@ Supabase DB              ← members · tasks · work_logs · api_keys
 |---|---|
 | `whoami` · `my_tasks` · `my_logs` | 키 주인 · 내 할 일 · 최근 내 기록 보기 |
 | `add_task` · `update_task` · `delete_task` | 내 할 일 추가 · 수정 · 삭제 |
-| `log_work` · `update_log` · `delete_log` | 작업 시간 기록 · 수정 · 삭제 |
+| `log_work` · `update_log` · `delete_log` | 작업 기록 · 수정 · 삭제 |
 
-Claude 에게 "오늘 로그인 화면 3시간 했어, 기록해 줘"라고 하면 초안을 보여 주고, "만들어" 하면 등록한다.
+Claude 에게 "오늘 로그인 화면 작업했어, 기록해 줘"라고 하면 초안을 보여 주고, "만들어" 하면 등록한다.
 
 > 도구 이름은 영어 — Claude API 가 도구 이름에 영문 · 숫자 · `_` · `-` 만 허용해서. 한국어 이름은 `title` 과 설명에.
 

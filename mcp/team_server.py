@@ -107,14 +107,14 @@ def progress() -> dict:
 
 @server.tool(title="팀원_현황", annotations=READ_ONLY)
 def member_status(days: int = 0) -> list[dict]:
-    """[팀원_현황] 팀원별로 맡은 일 수 · 완료 수 · 작업 시간 합계 · 작업 기록 횟수 · 마지막 활동일을 보여 줍니다.
+    """[팀원_현황] 팀원별로 맡은 일 수 · 완료 수 · 작업 기록 수 · 마지막 활동일을 보여 줍니다.
 
     - days: 최근 며칠 동안의 작업 기록만 셀지 (예: 7 = 최근 일주일). 0 이면 전체 기간.
-    맡은 일 · 완료 수는 기간과 상관없이 현재 기준입니다. 작업 시간 순으로 정렬합니다.
+    맡은 일 · 완료 수는 기간과 상관없이 현재 기준입니다. 작업 기록 수가 많은 순으로 정렬합니다.
     """
     members = _select("members", {"select": "github_id,name,role"})
     tasks = _select("tasks", {"select": "assignee,status"})
-    log_params = {"select": "member,hours,logged_at"}
+    log_params = {"select": "member,logged_at"}
     if days > 0:
         since = datetime.now(KST) - timedelta(days=days)
         log_params["logged_at"] = f"gte.{since.isoformat()}"
@@ -131,11 +131,10 @@ def member_status(days: int = 0) -> list[dict]:
             "맡은 일": len(mine),
             "완료": sum(t["status"] == "완료" for t in mine),
             "진행 중": sum(t["status"] == "진행 중" for t in mine),
-            "작업 시간(h)": round(sum(float(l["hours"]) for l in my_logs), 1),
             "작업 기록 수": len(my_logs),
             "마지막 활동": last[:10] if last else None,
         })
-    return sorted(result, key=lambda r: r["작업 시간(h)"], reverse=True)
+    return sorted(result, key=lambda r: r["작업 기록 수"], reverse=True)
 
 
 # ---------- 도구 4: 마감 임박 ----------

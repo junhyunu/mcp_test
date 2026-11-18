@@ -86,15 +86,13 @@ export async function adminDeleteTask(id: number): Promise<FormState> {
 
 export async function adminSaveLog(
   id: number | null,
-  v: { task_id: number; member: string; hours: number; note: string },
+  v: { task_id: number; member: string; note: string },
 ): Promise<FormState> {
   if (!Number.isInteger(v.task_id) || v.task_id <= 0) return { error: "할 일을 골라 주세요." };
   if (!v.member) return { error: "팀원을 골라 주세요." };
-  if (!(v.hours > 0 && v.hours <= 24)) return { error: "작업 시간은 0보다 크고 24 이하로 적어 주세요." };
   const row = {
     task_id: v.task_id,
     member: v.member,
-    hours: Math.round(v.hours * 10) / 10,
     note: v.note.trim().slice(0, 200) || null,
   };
   const supabase = await adminClient();
