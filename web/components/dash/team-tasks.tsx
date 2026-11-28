@@ -58,7 +58,7 @@ export function TeamTasks({
           ))}
         </div>
       }
-      bodyClassName="scroll-thin max-h-[420px] overflow-x-auto"
+      bodyClassName="scroll-thin max-h-[420px] overflow-x-auto lg:max-h-[max(420px,calc(100dvh-160px))]"
     >
       <table className="w-full min-w-[560px] border-collapse text-[13px]">
         <thead className="sticky top-0 bg-panel">

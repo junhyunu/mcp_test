@@ -1,9 +1,8 @@
 import Link from "next/link";
-import type { Member, Task, WorkLog } from "@/lib/data";
-import { dueSoon, shortTime, teamCounts } from "@/lib/dashboard";
-import { displayName, ROLE_LIST, taskNo } from "@/lib/ui";
+import type { Member, Task } from "@/lib/data";
+import { dueSoon, teamCounts } from "@/lib/dashboard";
+import { displayName, ROLE_LIST } from "@/lib/ui";
 import { Empty, Panel } from "@/components/dash/panel";
-import { LogRowActions } from "@/components/dash/row-actions";
 
 // ---------- 팀 진행률 ----------
 export function KpiProgress({ tasks }: { tasks: Task[] }) {
@@ -84,53 +83,6 @@ export function KpiDue({ tasks, members, today, me }: { tasks: Task[]; members: 
         <Link href="/?due=7#team-tasks" className="border-t border-line-2 px-3 py-2 text-[12px] font-medium text-accent hover:underline">
           외 <span className="num">{d.more}</span>개 더 보기
         </Link>
-      )}
-    </Panel>
-  );
-}
-
-// ---------- 최근 기록 (팀 전체) ----------
-const time = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" });
-
-export function RecentFeed({
-  logs,
-  tasks,
-  members,
-  me,
-  today,
-}: {
-  logs: WorkLog[];
-  tasks: Task[];
-  members: Member[];
-  me?: string;
-  today: string;
-}) {
-  return (
-    <Panel id="recent" label="최근 기록" className="md:col-span-2 lg:col-span-4" bodyClassName="scroll-thin max-h-[420px]">
-      {logs.length === 0 ? (
-        <Empty>아직 기록이 없습니다.</Empty>
-      ) : (
-        <ol>
-          {logs.map((l) => {
-            const t = tasks.find((x) => x.id === l.task_id);
-            return (
-              <li key={`${l.id}|${l.note}`} className="group/row row-hover row-line flex gap-2 px-3 py-2">
-                <div className="min-w-0 flex-1">
-                  <p className="text-[13px] font-medium">{displayName(members.find((m) => m.github_id === l.member), l.member)}</p>
-                  <p className="truncate text-[12px] text-text-2">{t ? `${taskNo(t.id)} ${t.title}` : "지워진 할 일"}</p>
-                  {l.note && <p className="text-[12px] text-text-2">{l.note}</p>}
-                </div>
-                {/* 오른쪽: 위에 수정 · 삭제, 아래에 시간 */}
-                <div className="flex shrink-0 flex-col items-end justify-between gap-1">
-                  {l.member === me && <LogRowActions log={l} />}
-                  <time dateTime={l.logged_at} title={time.format(new Date(l.logged_at))} className="num mt-auto text-[11px] text-text-3">
-                    {shortTime(l.logged_at, today)}
-                  </time>
-                </div>
-              </li>
-            );
-          })}
-        </ol>
       )}
     </Panel>
   );
