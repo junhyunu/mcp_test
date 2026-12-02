@@ -37,6 +37,7 @@ STATUSES = ("할 일", "진행 중", "완료")
 READ_ONLY = ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False)
 
 # 이 서버가 부를 수 있는 DB 함수. 모두 DB 에서 읽기 전용이다.
+LINE_MAX = 200  # search_docs 가 돌려주는 한 줄의 최대 글자 수
 READ_RPCS = frozenset({"mylog_projects", "team_tasks", "team_members", "team_logs"})
 
 server = MCPServer(
@@ -76,15 +77,15 @@ def list_tasks(assignee: str = "", status: str = "", project: str = "") -> dict:
     """[할일_보기] 지금 프로젝트의 할 일 목록을 보여 줍니다.
 
     - assignee: 담당자 깃허브 아이디 (예: dev-minjun). 비우면 전체.
-    - status: '할 일' / '진행 중' / '완료' 중 하나. 비우면 전체.
+    - status: '할 일' / '진행 중' / '완료' 중 하나. 비우면 전체. 그 밖의 값이면 오류.
     - project: 프로젝트 주소(slug). 사용자가 다른 프로젝트를 말했을 때만 넘기세요.
     반환: {project: {slug, name}, result: [할 일 번호 no · 할 일 · 직군 · 담당자 · 상태 · 마감]}.
     맞는 게 없으면 result 는 빈 목록.
     """
-    slug = session.resolve(project, _cwd())
     who, state = assignee.strip(), status.strip()
-    if state and state not in STATUSES:
-        return session.wrap(slug, [])  # 없는 상태값이면 에러 대신 빈 목록
+    if state and state not in STATUSES:  # 빈 목록은 '할 일 없음'으로 읽히므로 오류로 알린다 (DB 부르기 전에)
+        raise ValueError(f"status 는 {' / '.join(STATUSES)} 중 하나여야 합니다. 받은 값: {state!r}")
+    slug = session.resolve(project, _cwd())
     rows = [
         r for r in _read("team_tasks", slug)
         if (not who or r["assignee"] == who) and (not state or r["status"] == state)
@@ -196,7 +197,8 @@ def search_docs(keyword: str) -> list[dict]:
 
     - keyword: 찾을 단어 (대소문자 무시).
     docs 폴더는 지금 폴더에서 위로 찾은 .dayline.json 옆의 docs/, 설정 파일이 없으면 dayLine 레포의 docs/ 입니다.
-    반환: 파일 이름 · 줄 번호 · 그 줄 내용 (최대 30개).
+    반환: 파일 이름 · 줄 번호 · 그 줄 내용 (최대 30개, 한 줄은 200자까지).
+    UTF-8 이 아닌 글자는 깨진 채로 찾고, 읽을 수 없는 파일은 건너뜁니다.
     """
     kw = keyword.strip().lower()
     docs_dir = _docs_dir()
@@ -204,9 +206,16 @@ def search_docs(keyword: str) -> list[dict]:
         return []
     hits = []
     for path in sorted(docs_dir.glob("*.md")):
-        for no, line in enumerate(path.read_text(encoding="utf-8-sig").splitlines(), start=1):
+        try:
+            text = path.read_text(encoding="utf-8-sig", errors="replace")  # CP949 등이 섞여도 멈추지 않게
+        except OSError:  # 잠긴 · 읽을 수 없는 파일은 건너뛴다
+            continue
+        for no, line in enumerate(text.splitlines(), start=1):
             if kw in line.lower():
-                hits.append({"파일": path.name, "줄": no, "내용": line.strip()})
+                content = line.strip()
+                if len(content) > LINE_MAX:
+                    content = content[:LINE_MAX] + "…"
+                hits.append({"파일": path.name, "줄": no, "내용": content})
                 if len(hits) >= 30:
                     return hits
     return hits

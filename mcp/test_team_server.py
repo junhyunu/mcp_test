@@ -134,6 +134,17 @@ class TeamServerTest(unittest.TestCase):
         self.assertEqual(hits, [{"파일": "a.md", "줄": 2, "내용": "바나나 회의"}])
         self.assertEqual(self.requests, [])
 
+    def test_search_docs_survives_non_utf8_and_caps_line(self):
+        (self.cwd / project.CONFIG_NAME).write_text('{ "project": "dayline" }', encoding="utf-8")
+        docs = self.cwd / "docs"
+        docs.mkdir()
+        (docs / "a_cp949.md").write_bytes("바나나 회의록\n".encode("cp949"))  # UTF-8 이 아님
+        (docs / "b.md").write_text("바나나 " + "가" * 500 + "\n", encoding="utf-8")
+        hits = team_server.search_docs("바나나")
+        self.assertEqual([h["파일"] for h in hits], ["b.md"])  # 깨진 파일 때문에 멈추지 않는다
+        self.assertEqual(len(hits[0]["내용"]), team_server.LINE_MAX + 1)
+        self.assertTrue(hits[0]["내용"].endswith("…"))
+
     def test_search_docs_falls_back_to_repo(self):
         self.assertIsNone(project.find_config(self.cwd))  # 임시 폴더 위에 설정 파일이 없어야 의미가 있다
         hits = team_server.search_docs("dayLine")
@@ -151,7 +162,13 @@ class TeamServerTest(unittest.TestCase):
         out = team_server.list_tasks(status="할 일", project="dayline")
         self.assertEqual([t["no"] for t in out["result"]], [3, 4])
         self.assertEqual(out["result"][1]["담당자"], "(미배정)")
-        self.assertEqual(team_server.list_tasks(status="없는 상태", project="dayline")["result"], [])
+
+    def test_list_tasks_bad_status_is_error(self):
+        with self.assertRaises(ValueError) as ctx:
+            team_server.list_tasks(status="끝남", project="dayline")
+        for valid in team_server.STATUSES:
+            self.assertIn(valid, str(ctx.exception))
+        self.assertEqual(self.requests, [])  # 프로젝트 정하기 · DB 호출 전에 멈춘다
 
     def test_member_status_counts_and_left_flag(self):
         self.data["team_members"] = [
