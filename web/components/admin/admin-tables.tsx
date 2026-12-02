@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useId, useState, useTransition } from "react";
 import type { FormState } from "@/app/actions";
 import { STATUS_LIST, taskNo } from "@/lib/ui";
 import { adminDeleteLog, adminDeleteTask, adminSaveLog, adminSaveTask } from "@/app/p/[slug]/admin/actions";
@@ -49,13 +49,23 @@ function PersonSelect({ label, value, onChange, people, placeholder }: { label: 
 }
 
 /** 줄 끝 결과 문구 */
-function RowMessage({ msg }: { msg: FormState }) {
+function RowMessage({ msg, id }: { msg: FormState; id?: string }) {
+  // 특정 칸 때문이면 칸 이름을 앞에 붙인다 (그 칸은 aria-describedby 로 이 문구를 가리킨다)
+  const field = msg?.field === "due_date" ? "마감: " : "";
   return (
     <p
+      id={id}
       role={msg?.error ? "alert" : "status"}
       className={msg?.error || msg?.ok ? "col-span-full text-[12px] break-keep lg:text-right" : "sr-only"}
     >
-      {msg?.error ? <span className="text-danger">{msg.error}</span> : msg?.ok ? <span className="text-text-2">✓ {msg.ok}</span> : null}
+      {msg?.error ? (
+        <span className="text-danger">
+          {field}
+          {msg.error}
+        </span>
+      ) : msg?.ok ? (
+        <span className="text-text-2">✓ {msg.ok}</span>
+      ) : null}
     </p>
   );
 }
@@ -182,6 +192,8 @@ function TaskRow({
   const [msg, setMsg] = useState<FormState>();
   const [pending, startTransition] = useTransition();
   const dirty = (Object.keys(base) as (keyof TaskV)[]).some((k) => v[k].trim() !== base[k].trim());
+  const msgId = useId();
+  const dueInvalid = Boolean(msg?.error) && msg?.field === "due_date";
   const set = (patch: Partial<TaskV>) => {
     setV({ ...v, ...patch });
     setMsg(undefined);
@@ -228,7 +240,14 @@ function TaskRow({
           </select>
         </Cell>
         <Cell label="마감" className="col-span-2 sm:col-span-1">
-          <input type="date" value={v.due_date} onChange={(e) => set({ due_date: e.target.value })} className={`${ctrl} num`} />
+          <input
+            type="date"
+            value={v.due_date}
+            onChange={(e) => set({ due_date: e.target.value })}
+            aria-invalid={dueInvalid || undefined}
+            aria-describedby={dueInvalid ? msgId : undefined}
+            className={`${ctrl} num ${dueInvalid ? "shadow-[inset_0_0_0_1.5px_var(--danger)]" : ""}`}
+          />
         </Cell>
         <div className="col-span-2 flex items-center justify-end gap-2 sm:col-span-3 lg:col-span-1">
           <SaveButton isNew={!t} pending={pending} disabled={!dirty || !v.title.trim() || (!t && !v.assignee)} />
@@ -238,7 +257,7 @@ function TaskRow({
             </button>
           )}
         </div>
-        <RowMessage msg={msg} />
+        <RowMessage msg={msg} id={msgId} />
       </form>
     </li>
   );

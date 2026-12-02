@@ -74,6 +74,8 @@ export function friendlyError(e: { code?: string; message: string }): string {
     if (e.message.includes("projects_description_check")) return DB_MESSAGES["설명은 120자까지 적을 수 있습니다"];
     return "빈 칸이나 허용되지 않는 값이 있어요.";
   }
+  // 날짜 칸에 없는 날짜 · 잘못된 모양 (화면 · 액션이 먼저 거르지만 혹시 DB 까지 가면)
+  if (e.code === "22008" || e.code === "22007") return "없는 날짜예요. 다시 골라 주세요.";
   if (e.code === "23503") return "연결된 항목이 없어요. 새로고침한 뒤 다시 해 주세요.";
   if (e.code === "42501") return "권한이 없어요.";
   return e.message;

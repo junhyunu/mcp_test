@@ -10,12 +10,13 @@ export function ClaudeConnect({ slug, hasKey }: { slug: string; hasKey: boolean 
       <p className="text-[13px]">이 파일을 코드 폴더 맨 위에 두면 Claude 가 이 프로젝트에 기록해요.</p>
 
       <figure className="overflow-hidden rounded-md border border-panel-line">
-        <figcaption className="flex min-h-11 items-center justify-between gap-2 border-b border-line-2 bg-panel-head pl-3 pr-1 sm:min-h-10">
+        <figcaption className="flex min-h-11 items-center justify-between gap-2 border-b border-line-2 bg-panel-head pl-3 pr-1">
           <span className="num text-[12px] text-text-2">.dayline.json</span>
           <CopyButton
             text={json}
             label="복사"
-            className="btn-ghost h-11 min-h-11 shadow-none sm:h-9 sm:min-h-9"
+            name=".dayline.json 복사"
+            className="btn-ghost h-11 min-h-11 shadow-none sm:h-10 sm:min-h-10"
           />
         </figcaption>
         <pre className="num px-3 py-2.5 text-[13px] leading-5 whitespace-pre-wrap [overflow-wrap:anywhere] select-all" dir="ltr">

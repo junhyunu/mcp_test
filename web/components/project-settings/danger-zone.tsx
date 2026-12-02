@@ -202,7 +202,7 @@ function DeleteBody({
           aria-describedby={`${id}-hint`}
           className={`input min-w-0 text-[14px] ${tall}`}
         />
-        <p id={`${id}-hint`} className={`text-[12px] ${differs || serverError ? "text-danger" : "text-text-2"}`} aria-live="polite">
+        <p id={`${id}-hint`} className={`text-[12px] ${differs || serverError ? "text-danger" : "text-text-2"}`}>
           {serverError
             ? serverError
             : differs
@@ -211,6 +211,10 @@ function DeleteBody({
                 ? "이름이 맞아요. 삭제하면 되돌릴 수 없어요."
                 : "위 이름을 똑같이 적으면 삭제 버튼이 켜져요."}
         </p>
+        {/* 화면 읽기 알림은 상태가 "다름" · "일치"로 바뀔 때만 (글자를 칠 때마다 읽지 않게). 같은 상태에서는 글자가 그대로라 다시 읽히지 않는다 */}
+        <span aria-live="polite" className="sr-only">
+          {serverError ? serverError : differs ? "이름이 달라요." : match ? "이름이 맞아요. 삭제 버튼이 켜졌어요." : ""}
+        </span>
       </div>
 
       <div className="flex justify-end gap-2">

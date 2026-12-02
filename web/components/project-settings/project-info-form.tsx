@@ -39,7 +39,7 @@ function AddressField({ url }: { url: string }) {
           aria-describedby={`${id}-hint`}
           className={`input num min-w-0 flex-1 bg-panel-head text-[13px] text-text-2 ${tall}`}
         />
-        <CopyButton text={url} label="복사" selectTarget={ref} />
+        <CopyButton text={url} label="복사" name="주소 복사" selectTarget={ref} />
       </div>
       <p id={`${id}-hint`} className="text-[12px] text-text-2">
         주소는 프로젝트를 만들 때 정해서 바꿀 수 없어요.

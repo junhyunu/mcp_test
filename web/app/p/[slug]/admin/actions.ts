@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { friendlyError, STATUS_LIST } from "@/lib/ui";
 import { isValidSlug } from "@/lib/slug";
 import type { FormState } from "@/app/actions";
+import { BAD_DATE, isRealDate } from "@/lib/admin-input";
 
 // 프로젝트 관리 화면(관리자 전용)의 쓰기. 첫 인자는 항상 slug 이고, 프로젝트 id 는 화면에서 받지 않는다.
 // adminClient 가 slug → 프로젝트를 RLS 가 걸린 select 로 찾고 is_project_admin 으로 관리자인지 본 뒤,
@@ -13,7 +14,6 @@ import type { FormState } from "@/app/actions";
 const DENIED: FormState = { error: "관리자만 할 수 있어요. 새로고침해 주세요." };
 const MISSING: FormState = { error: "대상을 찾지 못했어요. 새로고침한 뒤 다시 해 주세요." };
 const isId = (n: unknown): n is number => typeof n === "number" && Number.isInteger(n) && n > 0;
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 async function adminClient(slug: string) {
   if (typeof slug !== "string" || !isValidSlug(slug)) return null;
@@ -60,7 +60,7 @@ export async function adminSaveTask(slug: string, id: number | null, v: TaskInpu
   const due = String(v?.due_date ?? "");
   if (!title) return { error: "할 일 제목을 적어 주세요." };
   if (!(STATUS_LIST as readonly string[]).includes(status)) return { error: "상태를 골라 주세요." };
-  if (due && !DATE.test(due)) return { error: "마감일을 다시 골라 주세요." };
+  if (due && !isRealDate(due)) return { error: BAD_DATE, field: "due_date" };
   if (id !== null && !isId(id)) return MISSING;
   if (id === null && !assignee) return { error: "담당자를 골라 주세요." };
 
@@ -84,7 +84,10 @@ export async function adminSaveTask(slug: string, id: number | null, v: TaskInpu
       ? supabase.from("tasks").insert({ ...row, project_id: projectId }).select("id")
       : supabase.from("tasks").update(row).eq("id", id).eq("project_id", projectId).select("id");
   const { data, error } = await q;
-  if (error) return { error: friendlyError(error) };
+  if (error) {
+    const badDate = error.code === "22008" || error.code === "22007";
+    return { error: friendlyError(error), field: badDate ? "due_date" : undefined };
+  }
   if (!data?.length) return MISSING;
   return done(slug, id === null ? "할 일을 추가했어요." : "저장했어요.");
 }

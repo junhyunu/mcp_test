@@ -9,12 +9,15 @@ import { useEffect, useRef, useState } from "react";
 export function CopyButton({
   text,
   label = "복사",
+  name,
   selectTarget,
   className = "btn-ghost h-11 min-h-11 sm:h-10 sm:min-h-10",
 }: {
   text: string;
   /** 버튼 글자 (화면 읽기 프로그램에는 무엇을 복사하는지까지 aria-label 로) */
   label?: string;
+  /** 화면 읽기용 버튼 이름. 한 화면에 복사 버튼이 여럿이면 무엇을 복사하는지까지 (예: "주소 복사"). 보이는 글자를 포함해야 한다 */
+  name?: string;
   /** 복사에 실패했을 때 선택해 줄 입력 칸 */
   selectTarget?: React.RefObject<HTMLInputElement | null>;
   className?: string;
@@ -47,7 +50,7 @@ export function CopyButton({
 
   return (
     <>
-      <button type="button" onClick={copy} className={`${className} min-w-[88px]`}>
+      <button type="button" onClick={copy} aria-label={name} className={`${className} min-w-[88px]`}>
         {state === "copied" ? (
           <>
             <svg aria-hidden viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" className="shrink-0 text-st-done">
@@ -69,7 +72,11 @@ export function CopyButton({
       </button>
       {/* 버튼 글자가 바뀌는 것만으로는 읽히지 않을 수 있어 알림 자리를 따로 둔다 */}
       <span aria-live="polite" className="sr-only">
-        {state === "copied" ? "복사했어요" : state === "manual" ? "자동으로 복사하지 못했어요. 주소를 선택해 두었으니 직접 복사해 주세요." : ""}
+        {state === "copied" ? "복사했어요" : state === "manual"
+            ? selectTarget
+              ? "자동으로 복사하지 못했어요. 주소를 선택해 두었으니 직접 복사해 주세요."
+              : "자동으로 복사하지 못했어요. 내용을 직접 선택해 복사해 주세요."
+            : ""}
       </span>
     </>
   );
