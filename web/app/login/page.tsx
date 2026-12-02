@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { loadViewer } from "@/lib/data";
 import { safeNext } from "@/lib/next-path";
@@ -19,7 +20,22 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   return (
     <>
       <TopBar viewer={viewer} hideLogin />
-      <AuthCard id="login-title" title="dayLine 에 로그인" description="로그인하면 내 프로젝트의 할 일과 작업 기록을 관리할 수 있어요.">
+      <AuthCard
+        id="login-title"
+        title="dayLine 에 로그인"
+        description="로그인하면 내 프로젝트의 할 일과 작업 기록을 관리할 수 있어요."
+        footer={
+          <nav aria-label="약관" className="mt-3 flex items-center justify-center text-[12px] text-text-2">
+            <Link href="/privacy" className="inline-flex min-h-11 items-center rounded px-2 hover:text-text sm:min-h-10">
+              개인정보처리방침
+            </Link>
+            <span aria-hidden>·</span>
+            <Link href="/terms" className="inline-flex min-h-11 items-center rounded px-2 hover:text-text sm:min-h-10">
+              서비스 약관
+            </Link>
+          </nav>
+        }
+      >
         <LoginForm next={next} initialMode={mode === "signup" ? "up" : "in"} error={loginErrorKey(error)} />
       </AuthCard>
     </>

@@ -4,11 +4,14 @@ export function AuthCard({
   title,
   description,
   children,
+  footer,
 }: {
   id: string;
   title: string;
   description: React.ReactNode;
   children: React.ReactNode;
+  /** 카드 아래 작은 글씨 (예: 약관 링크) */
+  footer?: React.ReactNode;
 }) {
   return (
     <main className="mx-auto flex min-h-[calc(100dvh-57px)] max-w-[400px] flex-col justify-center px-4 py-10">
@@ -21,6 +24,7 @@ export function AuthCard({
         </div>
         {children}
       </section>
+      {footer}
     </main>
   );
 }

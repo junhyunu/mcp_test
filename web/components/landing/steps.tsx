@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Logo } from "@/components/landing/preview";
 import { StartButton } from "@/components/landing/hero";
 import { REVEAL } from "@/components/landing/reveal-class";
@@ -63,11 +64,20 @@ export function LandingFooter() {
       <div className="mx-auto flex max-w-[1120px] flex-wrap items-center gap-x-4 gap-y-1 px-4 py-4 text-[13px] text-text-2 sm:h-[72px] sm:px-8 sm:py-0">
         <Logo className="text-[14px]" />
         <span>팀의 할 일과 작업 기록</span>
+        <nav aria-label="약관" className="flex items-center sm:ml-auto">
+          <Link href="/privacy" className="-ml-2 inline-flex min-h-11 items-center rounded px-2 transition-colors duration-150 hover:text-text sm:min-h-10">
+            개인정보처리방침
+          </Link>
+          <span aria-hidden>·</span>
+          <Link href="/terms" className="inline-flex min-h-11 items-center rounded px-2 transition-colors duration-150 hover:text-text sm:min-h-10">
+            서비스 약관
+          </Link>
+        </nav>
         <a
           href={REPO}
           target="_blank"
           rel="noopener noreferrer"
-          className="-mr-2 inline-flex min-h-11 items-center gap-1.5 rounded px-2 transition-colors duration-150 hover:text-text sm:ml-auto sm:min-h-10"
+          className="-mr-2 inline-flex min-h-11 items-center gap-1.5 rounded px-2 transition-colors duration-150 hover:text-text sm:min-h-10"
         >
           <svg aria-hidden viewBox="0 0 16 16" width="16" height="16" fill="currentColor">
             <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38v-1.33c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.71 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8z" />
