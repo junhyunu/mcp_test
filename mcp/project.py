@@ -34,20 +34,31 @@ def is_slug(value: str) -> bool:
     return bool(SLUG_RE.match(value))
 
 
+def _shown(value: str) -> str:
+    """오류 문구에 붙일 '받은 값'. 키(dlk_…)를 잘못 넣었을 수 있으면 값을 보여 주지 않는다."""
+    if value.lower().startswith("dlk_"):
+        return " (받은 값은 Claude 연결 키처럼 보여 표시하지 않습니다)"
+    return f" 받은 값: {value!r}"
+
+
 def find_config(start: Path) -> Path | None:
     """start 폴더부터 위로 올라가며 .dayline.json 을 찾는다."""
     start = Path(start).resolve()
     for folder in (start, *start.parents):
         candidate = folder / CONFIG_NAME
-        if candidate.is_file():
+        if candidate.exists():  # 파일이 아니면 read_config 가 ConfigError 로 멈춘다
             return candidate
     return None
 
 
 def read_config(path: Path) -> str:
     """.dayline.json 의 project 값을 읽는다. 잘못돼 있으면 ConfigError."""
+    if not path.is_file():
+        raise ConfigError(f"{path}: 파일이 아닙니다. {CONFIG_NAME} 은 파일이어야 합니다.")
     try:
         text = path.read_text(encoding="utf-8-sig")
+    except UnicodeDecodeError:
+        raise ConfigError(f"{path}: UTF-8 로 저장하세요.") from None
     except OSError as e:
         raise ConfigError(f"{path}: 파일을 읽을 수 없습니다 ({e.strerror or e}).") from None
     try:
@@ -58,7 +69,7 @@ def read_config(path: Path) -> str:
     if not isinstance(value, str) or not value:
         raise ConfigError(f'{path}: "project" 값이 없습니다. 예: {{ "project": "dayline" }}')
     if not is_slug(value):
-        raise ConfigError(f"{path}: {BAD_SLUG}. 받은 값: {value!r}")
+        raise ConfigError(f"{path}: {BAD_SLUG}.{_shown(value)}")
     return value
 
 
@@ -80,12 +91,13 @@ def resolve_with_source(
     list_projects: Callable[[], list[dict]],
 ) -> tuple[str, str]:
     """(slug, 출처) 를 돌려준다. 출처는 argument | file | env | only."""
-    explicit = (explicit or "").strip().lower()
+    explicit = (explicit or "").strip()
     if explicit:
         if is_slug(explicit):
             return explicit, "argument"
-        # 사람이 말한 이름일 수 있으니 목록을 보여 주고 고르게 한다
-        raise ProjectUnknown(unknown_message(list_projects(), f"'{explicit}' 은 프로젝트 주소가 아닙니다. "))
+        # 사람이 말한 이름일 수 있으니 목록을 보여 주고 고르게 한다 (대문자도 바꾸지 않고 묻는다)
+        shown = "받은 값" if explicit.lower().startswith("dlk_") else f"'{explicit}'"
+        raise ProjectUnknown(unknown_message(list_projects(), f"{shown} 은 프로젝트 주소가 아닙니다. "))
 
     config = find_config(cwd)
     if config is not None:
@@ -94,7 +106,7 @@ def resolve_with_source(
     from_env = (env.get(ENV_NAME) or "").strip()
     if from_env:
         if not is_slug(from_env):
-            raise ConfigError(f"환경변수 {ENV_NAME}: {BAD_SLUG}. 받은 값: {from_env!r}")
+            raise ConfigError(f"환경변수 {ENV_NAME}: {BAD_SLUG}.{_shown(from_env)}")
         return from_env, "env"
 
     projects = list_projects()

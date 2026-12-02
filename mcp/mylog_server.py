@@ -70,8 +70,11 @@ def _list_projects(fresh: bool = False) -> list[dict]:
 
 
 def _resolve(project: str) -> str:
-    """어느 프로젝트인지 정한다. 못 정하면 ProjectUnknown / ConfigError (DB 쓰기 전에)."""
-    return proj.resolve(project, _cwd(), os.environ, _list_projects)
+    """어느 프로젝트인지 정한다. 못 정하면 ProjectUnknown / ConfigError (DB 쓰기 전에).
+
+    '하나뿐이면 그것' 판단은 캐시가 아닌 새 목록으로 한다 (막 참여한 프로젝트를 놓치지 않게).
+    """
+    return proj.resolve(project, _cwd(), os.environ, lambda: _list_projects(fresh=True))
 
 
 def _find(slug: str, items: list[dict]) -> dict | None:
@@ -79,8 +82,14 @@ def _find(slug: str, items: list[dict]) -> dict | None:
 
 
 def _info(slug: str) -> dict:
-    """결과에 붙일 {slug, name}. 목록에 없으면 한 번 새로 받아 본다."""
-    found = _find(slug, _list_projects()) or _find(slug, _list_projects(fresh=True))
+    """결과에 붙일 {slug, name}. 목록에 없으면 한 번 새로 받아 본다.
+
+    쓰기가 끝난 뒤에 부르므로 실패해도 오류를 내지 않는다(이미 기록됐는데 실패로 보여 다시 쓰지 않게).
+    """
+    try:
+        found = _find(slug, _list_projects()) or _find(slug, _list_projects(fresh=True))
+    except Exception:  # 이름은 표시용일 뿐이다
+        found = None
     return {"slug": slug, "name": found.get("name") if found else slug}
 
 

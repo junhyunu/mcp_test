@@ -33,12 +33,15 @@ class MylogServerTest(unittest.TestCase):
         self.requests: list[httpx.Request] = []
         self.reply = httpx.Response(200, json={"ok": True})
         self.projects = list(PROJECTS)
+        self.projects_down = False
         self._tmp = tempfile.TemporaryDirectory()
         self.cwd = Path(self._tmp.name)
 
         def handler(request: httpx.Request) -> httpx.Response:
             self.requests.append(request)
             if request.url.path.endswith("/mylog_projects"):
+                if self.projects_down:
+                    return httpx.Response(503, text="down")
                 return httpx.Response(200, json=self.projects)
             return self.reply
 
@@ -129,6 +132,23 @@ class MylogServerTest(unittest.TestCase):
             mylog_server.add_task("새 일")
         self.assertEqual(str(ctx.exception), "없거나 내 프로젝트가 아닙니다")
         self.assertEqual(self.body_of("mylog_add_task")["p_project"], "other")
+
+    def test_write_succeeds_even_if_name_lookup_fails(self):
+        self.projects_down = True
+        self.reply = httpx.Response(200, json={"id": 9, "task_no": 3, "note": "x", "logged_at": "2026-12-02"})
+        out = mylog_server.log_work(task_no=3, note="x", project="dayline")
+        self.assertEqual(self.rpc_names().count("mylog_log_work"), 1)
+        self.assertEqual(out["project"], {"slug": "dayline", "name": "dayline"})
+        self.assertEqual(out["result"]["id"], 9)
+
+    def test_only_project_decision_ignores_stale_cache(self):
+        self.projects = PROJECTS[:1]
+        mylog_server.my_tasks()  # 캐시에 프로젝트 1개
+        self.projects = list(PROJECTS)  # 그 사이 두 번째 프로젝트에 참여
+        before = len(self.requests)
+        with self.assertRaises(project.ProjectUnknown):
+            mylog_server.add_task("새 일")
+        self.assertEqual(self.rpc_names()[before:], ["mylog_projects"])
 
     def test_projects_list_is_cached(self):
         mylog_server.my_tasks(project="dayline")

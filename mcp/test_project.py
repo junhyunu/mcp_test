@@ -1,6 +1,6 @@
 """프로젝트 정하기(project.py) 테스트 (표준 unittest, 네트워크 없음).
 
-실행: python -m unittest mcp/test_project.py -v
+실행: python -m unittest discover -s mcp -p "test_project.py" -v
 """
 
 import json
@@ -116,10 +116,46 @@ class ResolveTest(unittest.TestCase):
 
     def test_explicit_is_trimmed_lowercase_checked(self):
         self.assertEqual(self.resolve(" dayline "), "dayline")
+        for typed in ("DayLine", "Day Line"):
+            with self.subTest(typed=typed):
+                with self.assertRaises(project.ProjectUnknown) as ctx:
+                    self.resolve(typed, env={"DAYLINE_PROJECT": "ccc"}, items=TWO[:1])
+                text = str(ctx.exception)
+                self.assertIn(f"'{typed}'", text)  # 사용자가 쓴 그대로 보여 준다
+                self.assertIn("dayline (데이라인)", text)
+
+    def test_non_utf8_config_stops(self):
+        path = self.tmp / project.CONFIG_NAME
+        path.write_text('{ "project": "dayline" }', encoding="utf-16")  # PowerShell 5.1 의 > 기본값
+        with self.assertRaises(project.ConfigError) as ctx:
+            self.resolve(env={"DAYLINE_PROJECT": "ccc"})
+        self.assertIn("UTF-8 로 저장하세요", str(ctx.exception))
+        self.assertIn(str(path), str(ctx.exception))
+
+    def test_config_directory_stops(self):
+        path = self.tmp / project.CONFIG_NAME
+        path.mkdir()
+        with self.assertRaises(project.ConfigError) as ctx:
+            self.resolve(env={"DAYLINE_PROJECT": "ccc"})
+        self.assertIn(str(path), str(ctx.exception))
+        self.assertEqual(self.calls, 0)
+
+    def test_key_like_value_never_echoed(self):
+        secret = "dlk_SECRETvalue123"
+        with self.assertRaises(project.ConfigError) as ctx:
+            self.resolve(env={"DAYLINE_PROJECT": secret})
+        self.assertIn("DAYLINE_PROJECT", str(ctx.exception))
+        self.assertNotIn(secret, str(ctx.exception))
+        self.assertNotIn("dlk_", str(ctx.exception))
+
+        self.write_config(self.tmp, json.dumps({"project": secret}))
+        with self.assertRaises(project.ConfigError) as ctx:
+            self.resolve()
+        self.assertNotIn("dlk_", str(ctx.exception))
+
         with self.assertRaises(project.ProjectUnknown) as ctx:
-            self.resolve("Day Line", env={"DAYLINE_PROJECT": "ccc"}, items=TWO[:1])
-        self.assertIn("dayline", str(ctx.exception))
-        self.assertIn("데이라인", str(ctx.exception))
+            project.resolve(secret, self.tmp / "nowhere", {}, self.lister(TWO))
+        self.assertNotIn("dlk_", str(ctx.exception))
 
 
 if __name__ == "__main__":
