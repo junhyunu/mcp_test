@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { dbMessage, friendlyError, ROLE_LIST } from "@/lib/ui";
+import { friendlyError, ROLE_LIST } from "@/lib/ui";
+import { githubIdError, nameError, profileErrorField } from "@/lib/profile";
 import { loginPath, safeNext } from "@/lib/next-path";
 import { originFrom } from "@/lib/origin";
 import {
@@ -217,30 +218,21 @@ export async function signOut() {
 
 // ---------- 내 정보 등록 ----------
 
-/** register_member 가 내는 오류 문구 → 그 오류를 보일 칸 */
-const REGISTER_FIELDS: Record<string, string> = {
-  "이미 쓰는 아이디입니다": "github_id",
-  "깃허브 아이디를 적어 주세요": "github_id",
-  "이름을 적어 주세요": "name",
-  "직군은 개발 · 디자인 · PO · 마케팅 중 하나여야 합니다": "role",
-};
-
 export async function registerMember(_: FormState, form: FormData): Promise<FormState> {
   const github_id = str(form, "github_id");
   const name = str(form, "name");
   const role = str(form, "role");
   const values = { github_id, name, role };
-  if (!github_id) return { error: "깃허브 아이디를 적어 주세요.", field: "github_id", values };
-  if (!name) return { error: "이름을 적어 주세요.", field: "name", values };
+  // DB 규칙(_members_check_profile)과 같은 검사를 먼저 한다. 오류는 그 칸 바로 아래에
+  const badId = githubIdError(github_id);
+  if (badId) return { error: badId, field: "github_id", values };
+  const badName = nameError(name);
+  if (badName) return { error: badName, field: "name", values };
   if (!(ROLE_LIST as readonly string[]).includes(role)) return { error: "기본 직군을 골라 주세요.", field: "role", values };
 
   const supabase = await createClient();
   const { error } = await supabase.rpc("register_member", { p_github_id: github_id, p_name: name, p_role: role });
-  if (error) {
-    // 고유 칸 충돌(23505)은 members.github_id 뿐이다
-    const field = error.code === "23505" ? "github_id" : REGISTER_FIELDS[dbMessage(error)];
-    return { error: friendlyError(error), field, values };
-  }
+  if (error) return { error: friendlyError(error), field: profileErrorField(error), values };
   revalidatePath("/", "layout");
   // 등록 전에 가려던 곳(next=)으로. 우리 사이트 안 경로만
   redirect(safeNext(str(form, "next")));

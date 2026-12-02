@@ -82,12 +82,14 @@ export function LoginForm({ next, initialMode = "in", error }: Props) {
 
       {error === "confirm" && (
         <p className="mb-3 text-[13px] text-danger" role="alert">
-          가입 확인 링크가 만료됐거나 잘못됐어요. 다시 가입하거나 로그인 뒤 확인 메일을 다시 받아 주세요.
+          확인 링크를 열지 못했어요. 이미 확인됐을 수 있으니 먼저 로그인해 보세요. 안 되면 확인 메일을 다시 받아 주세요.
         </p>
       )}
       {error === "recovery" && (
         <div className="mb-3 flex flex-wrap items-center gap-x-2 text-[13px]" role="alert">
-          <p className="text-danger">재설정 링크가 만료됐거나 잘못됐어요. 다시 요청해 주세요.</p>
+          <p className="text-danger">
+            재설정 링크가 만료됐거나 다른 브라우저에서 열렸어요. 요청한 브라우저에서 다시 열거나 새로 요청해 주세요.
+          </p>
           <Link href={forgotPath(next)} className={textLink}>
             재설정 링크 다시 받기
           </Link>

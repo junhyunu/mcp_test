@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { registerMember, type FormState } from "@/app/actions";
 import { ROLE_LIST } from "@/lib/ui";
+import { GITHUB_ID_MAX } from "@/lib/profile";
 
 /** 라벨 · 칸 · 도움말 · 그 칸의 오류(바로 아래) */
 function Field({
@@ -56,7 +57,7 @@ export function RegisterForm({ next, suggestedName = "" }: { next: string; sugge
             name="github_id"
             defaultValue={state?.values?.github_id}
             required
-            maxLength={40}
+            maxLength={GITHUB_ID_MAX}
             autoComplete="username"
             autoCapitalize="none"
             spellCheck={false}

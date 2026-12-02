@@ -194,7 +194,7 @@ test("team_tasks_empty_results", () => {
 
 test("assignee_options_order_and_conditions", () => {
   const members = [
-    member("me", { name: "전현우" }),
+    member("me", { name: "정서준" }),
     member("minji", { name: "김민지" }),
     member("hayoon", { name: "하윤" }),
     member("gone", { name: "가람", left: true }),
@@ -339,7 +339,7 @@ test("log_authors_only_people_with_logs_sorted_ko", () => {
 
 test("feed_member_options_viewer_first_then_people_sorted_ko", () => {
   const members = [
-    member("me", { name: "전현우" }),
+    member("me", { name: "정서준" }),
     member("minji", { name: "김민지" }),
     member("hayoon", { name: "박하윤" }),
     member("gone", { name: "가람", left: true }),
@@ -374,7 +374,7 @@ test("feed_member_options_viewer_first_then_people_sorted_ko", () => {
   // 보는 사람을 모르면 나도 팀원 목록에 이름으로
   const anon = feedMemberOptions(logs, members, undefined);
   assert.deepEqual(anon.special.map((x) => x.label), ["전체"]);
-  assert.ok(anon.people.some((x) => x.value === "me" && x.label === "전현우"));
+  assert.ok(anon.people.some((x) => x.value === "me" && x.label === "정서준"));
   // 기록이 없으면 전체만
   assert.deepEqual(feedMemberOptions([], members, "me"), { special: [{ value: FEED_ALL, label: "전체" }], people: [] });
 });
