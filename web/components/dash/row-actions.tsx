@@ -13,7 +13,14 @@ import { Dialog } from "@/components/dash/dialog";
  */
 const REVEAL =
   "opacity-0 transition-opacity duration-150 group-hover/row:opacity-100 group-focus-within/row:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100";
-const ICON_BTN = `inline-flex size-7 items-center justify-center rounded text-text-2 hover:bg-fill ${REVEAL}`;
+// 보이는 칸(FACE)은 28px, 누르는 자리(버튼)는 40px(휴대폰 44px). 위아래로 겹쳐 둬서 줄 높이는 늘리지 않는다 (FilledSelect tight 와 같은 방식)
+const ICON_BTN = `group/icon -my-2 inline-flex size-11 shrink-0 items-center justify-center text-text-2 focus-visible:outline-none! sm:-my-1.5 sm:size-10 ${REVEAL}`;
+const FACE =
+  "inline-flex size-7 items-center justify-center rounded group-hover/icon:bg-fill group-focus-visible/icon:outline-2 group-focus-visible/icon:outline-offset-1 group-focus-visible/icon:outline-accent";
+
+function Face({ children }: { children: React.ReactNode }) {
+  return <span className={FACE}>{children}</span>;
+}
 
 function PencilIcon() {
   return (
@@ -102,7 +109,7 @@ function taskDeleteMessage(taskLogs: WorkLog[], me: string) {
 export function TaskRowActions({ slug, task, logs, me }: { slug: string; task: Task; logs: WorkLog[]; me: string }) {
   return (
     <span className="flex shrink-0 items-start">
-      <Dialog title="할 일 수정" trigger={<PencilIcon />} triggerLabel={`${task.title} 수정`} triggerClassName={`${ICON_BTN} hover:text-text`}>
+      <Dialog title="할 일 수정" trigger={<Face><PencilIcon /></Face>} triggerLabel={`${task.title} 수정`} triggerClassName={`${ICON_BTN} hover:text-text`}>
         {(close) => <EditTaskForm slug={slug} task={task} close={close} />}
       </Dialog>
       <ConfirmButton
@@ -111,7 +118,9 @@ export function TaskRowActions({ slug, task, logs, me }: { slug: string; task: T
         label={`${task.title} 삭제`}
         className={`${ICON_BTN} hover:text-danger`}
       >
-        <TrashIcon />
+        <Face>
+          <TrashIcon />
+        </Face>
       </ConfirmButton>
     </span>
   );
@@ -148,11 +157,13 @@ function EditLogForm({ slug, log, close }: { slug: string; log: WorkLog; close: 
 export function LogRowActions({ slug, log }: { slug: string; log: WorkLog }) {
   return (
     <span className="flex shrink-0 items-start">
-      <Dialog title="작업 기록 수정" trigger={<PencilIcon />} triggerLabel="작업 기록 수정" triggerClassName={`${ICON_BTN} hover:text-text`}>
+      <Dialog title="작업 기록 수정" trigger={<Face><PencilIcon /></Face>} triggerLabel="작업 기록 수정" triggerClassName={`${ICON_BTN} hover:text-text`}>
         {(close) => <EditLogForm slug={slug} log={log} close={close} />}
       </Dialog>
       <ConfirmButton message="이 작업 기록을 지울까요?" onConfirm={() => deleteLog(slug, log.id)} label="작업 기록 삭제" className={`${ICON_BTN} hover:text-danger`}>
-        <TrashIcon />
+        <Face>
+          <TrashIcon />
+        </Face>
       </ConfirmButton>
     </span>
   );

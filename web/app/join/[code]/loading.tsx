@@ -9,7 +9,7 @@ export default function Loading() {
       <div className="nav-material sticky top-0 z-20 h-14 border-b border-panel-line" />
       <main
         aria-busy="true"
-        className="mx-auto flex min-h-[calc(100dvh-56px)] max-w-[440px] flex-col justify-center px-4 py-10 motion-safe:animate-pulse"
+        className="mx-auto flex min-h-[calc(100dvh-57px)] max-w-[440px] flex-col justify-center px-4 py-10 motion-safe:animate-pulse"
       >
         <p className="sr-only" role="status">
           초대 링크를 확인하는 중

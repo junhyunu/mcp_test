@@ -5,7 +5,7 @@ import Link from "next/link";
 // 초대 링크를 확인하지 못했을 때 (코드는 화면 · 콘솔에 남기지 않는다)
 export default function JoinError({ retry }: { error: Error & { digest?: string }; retry: () => void }) {
   return (
-    <main className="mx-auto flex min-h-[calc(100dvh-56px)] max-w-[440px] flex-col justify-center break-keep px-4 py-10">
+    <main className="mx-auto flex min-h-[calc(100dvh-57px)] max-w-[440px] flex-col justify-center break-keep px-4 py-10">
       <section role="alert" aria-labelledby="err-title" className="panel border-t-2 border-t-danger px-5 py-6">
         <h1 id="err-title" className="text-[18px] font-semibold">
           초대 링크를 확인하지 못했어요

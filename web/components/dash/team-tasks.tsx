@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { Member, Task, WorkLog } from "@/lib/data";
 import {
   ASSIGNEE_ALL,
@@ -50,6 +50,20 @@ export function TeamTasks({
   const count = (f: TaskFilter) => teamTaskList(tasks, { today, filter: f, assignee, me }).length;
   const name = (id: string | null) => displayName(members.find((m) => m.github_id === id));
   const empty = teamTasksEmpty(tasks.length, filter, assignee, members);
+  const chipRefs = useRef<Partial<Record<TaskFilter, HTMLButtonElement | null>>>({});
+  const onChipKey = (e: React.KeyboardEvent) => {
+    const i = FILTERS.indexOf(filter);
+    let next = -1;
+    if (e.key === "ArrowRight" || e.key === "ArrowDown") next = (i + 1) % FILTERS.length;
+    else if (e.key === "ArrowLeft" || e.key === "ArrowUp") next = (i - 1 + FILTERS.length) % FILTERS.length;
+    else if (e.key === "Home") next = 0;
+    else if (e.key === "End") next = FILTERS.length - 1;
+    if (next < 0) return;
+    e.preventDefault();
+    const f = FILTERS[next];
+    setFilter(f);
+    chipRefs.current[f]?.focus();
+  };
 
   return (
     <Panel
@@ -60,14 +74,26 @@ export function TeamTasks({
       asideClassName="contents"
       aside={
         <>
-          {/* 좁으면: 제목 옆에서 가로로 밀어 보기 (스크롤 막대는 숨김) */}
+          {/* 좁으면: 제목 옆에서 가로로 밀어 보기 (스크롤 막대는 숨김). px-1: 양 끝 칸의 포커스 테두리가 잘리지 않게
+              라디오 묶음: Tab 한 번으로 지나가고(고른 칸만 tabIndex 0), ←/→ · Home/End 로 옮기면 바로 고른다 (초대 창 탭과 같은 방식) */}
           <div
             role="radiogroup"
             aria-label="할 일 거르기"
-            className="flex min-w-0 flex-1 overflow-x-auto [scrollbar-width:none] @min-[620px]:ml-auto @min-[620px]:flex-none [&::-webkit-scrollbar]:hidden"
+            onKeyDown={onChipKey}
+            className="flex min-w-0 flex-1 overflow-x-auto px-1 [scrollbar-width:none] @min-[620px]:ml-auto @min-[620px]:flex-none [&::-webkit-scrollbar]:hidden"
           >
             {FILTERS.map((f) => (
-              <Chip key={f} role="radio" aria-checked={filter === f} on={filter === f} onClick={() => setFilter(f)}>
+              <Chip
+                key={f}
+                ref={(el) => {
+                  chipRefs.current[f] = el;
+                }}
+                role="radio"
+                aria-checked={filter === f}
+                tabIndex={filter === f ? 0 : -1}
+                on={filter === f}
+                onClick={() => setFilter(f)}
+              >
                 {f} <span className="num opacity-70">{count(f)}</span>
               </Chip>
             ))}

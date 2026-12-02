@@ -9,7 +9,7 @@ export default async function ProjectNotFound() {
   return (
     <>
       <TopBar viewer={viewer} />
-      <main className="mx-auto flex min-h-[calc(100dvh-56px)] max-w-[440px] flex-col justify-center px-4 py-10">
+      <main className="mx-auto flex min-h-[calc(100dvh-57px)] max-w-[440px] flex-col justify-center px-4 py-10">
         <section aria-labelledby="nf-title" className="panel border-t-2 border-t-accent px-5 py-6">
           <h1 id="nf-title" className="text-[18px] font-semibold">
             프로젝트를 찾을 수 없어요

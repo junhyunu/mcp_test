@@ -2,9 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { friendlyError, ROLE_LIST } from "@/lib/ui";
+import { dbMessage, friendlyError, ROLE_LIST } from "@/lib/ui";
 import { isValidSlug } from "@/lib/slug";
-import { isLinkDays, normalizeInvitee, toRemovalCounts, type RemovalCounts } from "@/lib/members";
+import { isLinkDays, isMemberId, normalizeInvitee, toRemovalCounts, type RemovalCounts } from "@/lib/members";
 import type { FormState } from "@/app/actions";
 
 // 팀원 · 초대 화면의 쓰기. 첫 인자는 항상 slug 이고, 프로젝트 id 는 화면에서 받지 않는다.
@@ -13,7 +13,6 @@ import type { FormState } from "@/app/actions";
 
 const NO_PROJECT = "프로젝트가 없거나 내 프로젝트가 아니에요. 새로고침해 주세요.";
 const isId = (n: unknown): n is number => typeof n === "number" && Number.isInteger(n) && n > 0;
-const isMemberId = (s: unknown): s is string => typeof s === "string" && s.length > 0 && s.length <= 100;
 const isRole = (r: unknown): r is string => typeof r === "string" && (ROLE_LIST as readonly string[]).includes(r);
 
 function refresh(slug: string, opts: { dashboard?: boolean; projects?: boolean } = {}) {
@@ -45,6 +44,9 @@ export async function revokeInviteLink(slug: string): Promise<FormState> {
 
 // ---------- 지정 초대 ----------
 
+/** invite_member 가 내는 오류 중 초대 칸에 붙일 것 (나머지는 칸 아래가 아니라 폼 전체 오류) */
+const INVITEE_FIELD_ERRORS = new Set(["초대할 아이디나 이메일을 적어 주세요", "이미 이 프로젝트의 팀원입니다"]);
+
 /** 응답은 상대가 가입했는지와 상관없이 같다 */
 export async function inviteMember(slug: string, _: FormState, form: FormData): Promise<FormState> {
   const raw = String(form.get("invitee") ?? "");
@@ -56,8 +58,8 @@ export async function inviteMember(slug: string, _: FormState, form: FormData): 
   const supabase = await createClient();
   const { error } = await supabase.rpc("invite_member", { p_project: slug, p_invitee: value });
   if (error) {
-    const message = friendlyError(error);
-    return { error: message, field: message.includes("팀원") || message.includes("아이디") ? "invitee" : undefined, values };
+    const field = INVITEE_FIELD_ERRORS.has(dbMessage(error)) ? "invitee" : undefined;
+    return { error: friendlyError(error), field, values };
   }
   refresh(slug);
   return { ok: "초대를 보냈어요. 상대가 dayLine 에 가입돼 있으면 초대가 보여요. 메일은 보내지 않아요." };

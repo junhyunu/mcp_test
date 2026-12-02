@@ -8,10 +8,6 @@ import { SAMPLE, SAMPLE_ME, SAMPLE_PROJECTS } from "@/lib/sample";
 import { displayName, shortDate, STATUS_DOT, STATUS_TEXT, taskNo } from "@/lib/ui";
 import type { Task } from "@/lib/data";
 
-/** 등장 효과를 받을 요소에 붙이는 클래스 (data-reveal 과 같이, reveal.tsx 가 reveal-wait 를 붙였다 뗀다). 200ms · opacity · translate 만 */
-export const REVEAL =
-  "transition-[opacity,translate] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] [&.reveal-wait]:translate-y-3 [&.reveal-wait]:opacity-0 motion-reduce:[&.reveal-wait]:translate-y-0 motion-reduce:[&.reveal-wait]:opacity-100";
-
 /** 보이기만 하는 화면 조각: 스크린리더에는 label 한 줄, 그 아래는 inert · aria-hidden */
 export function Inert({ label, className = "", children }: { label: string; className?: string; children: React.ReactNode }) {
   return (

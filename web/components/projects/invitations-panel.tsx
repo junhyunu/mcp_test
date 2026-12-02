@@ -8,8 +8,8 @@ export type InvitationRow = {
   id: number;
   projectName: string;
   invitedBy: string;
-  /** 그 프로젝트의 팀원 수 */
-  memberCount: number;
+  /** 그 프로젝트의 팀원 수. 모르면(옛 응답) null → "팀원 N ·" 을 숨긴다 */
+  memberCount: number | null;
   /** 서버에서 계산한 상대 시간 ("2일 전") */
   ago: string;
 };
@@ -107,8 +107,17 @@ function Row({ inv, defaultRole, onDeclined }: { inv: InvitationRow; defaultRole
         <p dir="auto" id={`${id}-name`} title={inv.projectName} className="truncate text-[14px] font-semibold">
           {inv.projectName}
         </p>
-        <p className="truncate text-[12px] text-text-2" title={`${inv.invitedBy} 님이 초대했어요 · 팀원 ${inv.memberCount} · ${inv.ago}`}>
-          {inv.invitedBy} 님이 초대했어요 · 팀원 <span className="num">{inv.memberCount}</span> · {inv.ago}
+        <p
+          className="truncate text-[12px] text-text-2"
+          title={`${inv.invitedBy} 님이 초대했어요 · ${inv.memberCount == null ? "" : `팀원 ${inv.memberCount} · `}${inv.ago}`}
+        >
+          {inv.invitedBy} 님이 초대했어요 ·{" "}
+          {inv.memberCount != null && (
+            <>
+              팀원 <span className="num">{inv.memberCount}</span> ·{" "}
+            </>
+          )}
+          {inv.ago}
         </p>
       </div>
 

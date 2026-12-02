@@ -2,6 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+/** 창 안에 요청 중인 곳이 있는가 */
+const isBusy = (d: HTMLElement | null) => !!d?.querySelector('[aria-busy="true"]');
+
 /**
  * 작은 창의 틀 (열림 상태는 부르는 쪽이 갖는다).
  * <dialog> 기본 동작: Esc 로 닫힘, 바깥은 조작 불가, 열면 첫 입력칸에 포커스, 닫으면 연 버튼으로 포커스가 돌아간다.
@@ -33,12 +36,25 @@ export function DialogShell({
     if (!open && d.open) d.close();
   }, [open]);
 
+  // 안에서 요청 중(aria-busy="true")이면 Esc 로 닫지 않는다. 누른 버튼이 꺼지면 포커스가 창 밖(body)으로 빠지므로 window 에서 잡는다
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && isBusy(ref.current)) e.preventDefault();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [open]);
+
   return (
     <dialog
       ref={ref}
       className="sheet"
       aria-label={title}
       onClose={onClose}
+      onCancel={(e) => {
+        if (isBusy(ref.current)) e.preventDefault();
+      }}
       onMouseDown={(e) => {
         downOnBackdrop.current = e.target === e.currentTarget;
       }}

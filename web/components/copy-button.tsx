@@ -3,8 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 
 /**
- * 누르면 text 를 복사하고 2초 동안 "복사했어요"로 바뀐다 (aria-live="polite" 로 알린다).
- * 클립보드를 쓸 수 없으면(권한 · http 등) selectTarget 의 글자를 선택해 두고 "⌘/Ctrl+C 로 복사해 주세요"라고 알린다.
+ * 누르면 text 를 복사하고 2초 동안 "복사했어요"로 바뀐다 (따로 둔 aria-live="polite" 자리로 알린다).
+ * 클립보드를 쓸 수 없으면(권한 · http 등) selectTarget 의 글자를 선택해 두고 4초 동안 "직접 복사해 주세요"로 바뀐다.
+ * name(화면 읽기용 이름)은 평소에만 쓴다. 바뀐 상태에서는 보이는 글자가 곧 이름이다 (WCAG 2.5.3)
  */
 export function CopyButton({
   text,
@@ -14,7 +15,7 @@ export function CopyButton({
   className = "btn-ghost h-11 min-h-11 sm:h-10 sm:min-h-10",
 }: {
   text: string;
-  /** 버튼 글자 (화면 읽기 프로그램에는 무엇을 복사하는지까지 aria-label 로) */
+  /** 평소 버튼 글자 */
   label?: string;
   /** 화면 읽기용 버튼 이름. 한 화면에 복사 버튼이 여럿이면 무엇을 복사하는지까지 (예: "주소 복사"). 보이는 글자를 포함해야 한다 */
   name?: string;
@@ -50,7 +51,7 @@ export function CopyButton({
 
   return (
     <>
-      <button type="button" onClick={copy} aria-label={name} className={`${className} min-w-[88px]`}>
+      <button type="button" onClick={copy} aria-label={state === "idle" ? name : undefined} className={`${className} min-w-[88px]`}>
         {state === "copied" ? (
           <>
             <svg aria-hidden viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.8" className="shrink-0 text-st-done">

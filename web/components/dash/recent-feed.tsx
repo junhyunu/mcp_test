@@ -157,7 +157,7 @@ export function RecentFeed({
             <button
               type="button"
               onClick={() => setShown((n) => n + PAGE)}
-              className="block w-full border-t border-line-3 px-3 py-2 text-center text-[12px] font-medium text-text-2 hover:bg-panel-hover"
+              className="block min-h-11 w-full border-t border-line-3 px-3 py-2 text-center text-[12px] font-medium text-text-2 hover:bg-panel-hover sm:min-h-10"
             >
               더 보기 <span className="num opacity-70">{visible.length} / {matched.length}건</span>
             </button>

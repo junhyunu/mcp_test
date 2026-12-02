@@ -5,6 +5,7 @@ import {
   dateLabel,
   expiryLabel,
   isLinkDays,
+  isMemberId,
   isValidInviteCode,
   lastLogByMember,
   normalizeInvitee,
@@ -98,4 +99,18 @@ test("friendly_error_members", () => {
   );
   assert.equal(friendlyError({ message: "이미 이 프로젝트의 팀원입니다" }), "이미 이 프로젝트의 팀원이에요.");
   assert.equal(friendlyError({ message: "이 프로젝트의 팀원이 아닙니다" }), "이 프로젝트의 팀원이 아니에요. 새로고침해 주세요.");
+});
+
+test("member_id_same_rule_as_register_member", () => {
+  // register_member: btrim 한 값이 비어 있지 않으면 받는다 (길이 · 글자 제한 없음)
+  assert.equal(isMemberId("minji"), true);
+  assert.equal(isMemberId("Min-Ji_99"), true);
+  assert.equal(isMemberId("a@b.com"), true);
+  assert.equal(isMemberId("a".repeat(150)), true);
+  assert.equal(isMemberId(""), false);
+  assert.equal(isMemberId("   "), false);
+  assert.equal(isMemberId(" minji"), false);
+  assert.equal(isMemberId("minji "), false);
+  assert.equal(isMemberId(42), false);
+  assert.equal(isMemberId(null), false);
 });

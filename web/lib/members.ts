@@ -9,6 +9,14 @@ export function isValidInviteCode(code: unknown): code is string {
   return typeof code === "string" && /^[A-Za-z0-9_-]{24,64}$/.test(code);
 }
 
+/**
+ * 팀원 아이디(members.github_id) 모양. 등록(register_member)과 같은 규칙: 비어 있지 않고 앞뒤 공백이 없다
+ * (DB 는 btrim 한 값을 저장하고 빈 값을 막는다 — 그보다 엄격하게 거르지 않는다)
+ */
+export function isMemberId(s: unknown): s is string {
+  return typeof s === "string" && s.length > 0 && s === s.replace(/^ +| +$/g, "");
+}
+
 /** 초대 링크 유효 기간(일) */
 export const LINK_DAYS = [1, 7, 30] as const;
 export type LinkDays = (typeof LINK_DAYS)[number];

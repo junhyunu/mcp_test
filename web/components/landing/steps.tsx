@@ -1,6 +1,6 @@
 import { Logo } from "@/components/landing/preview";
 import { StartButton } from "@/components/landing/hero";
-import { REVEAL } from "@/components/landing/preview";
+import { REVEAL } from "@/components/landing/reveal-class";
 
 const STEPS = [
   ["가입하기", "이메일이나 구글 계정으로"],

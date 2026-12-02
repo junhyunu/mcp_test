@@ -1,6 +1,6 @@
 import { ChatFragment, Inert, InviteFragment, ProjectMenuFragment } from "@/components/landing/preview";
+import { REVEAL } from "@/components/landing/reveal-class";
 import { SAMPLE_PROJECTS } from "@/lib/sample";
-import { REVEAL } from "@/components/landing/preview";
 
 const FEATURES = [
   {

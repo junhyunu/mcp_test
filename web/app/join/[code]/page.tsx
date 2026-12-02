@@ -53,7 +53,7 @@ export default async function JoinPage({ params }: PageProps<"/join/[code]">) {
   return (
     <>
       <TopBar viewer={viewer} />
-      <main className="mx-auto flex min-h-[calc(100dvh-56px)] max-w-[440px] flex-col justify-center break-keep px-4 py-10">
+      <main className="mx-auto flex min-h-[calc(100dvh-57px)] max-w-[440px] flex-col justify-center break-keep px-4 py-10">
         {body}
       </main>
     </>

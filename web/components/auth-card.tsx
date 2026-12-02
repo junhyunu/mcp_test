@@ -11,7 +11,7 @@ export function AuthCard({
   children: React.ReactNode;
 }) {
   return (
-    <main className="mx-auto flex min-h-[calc(100dvh-56px)] max-w-[400px] flex-col justify-center px-4 py-10">
+    <main className="mx-auto flex min-h-[calc(100dvh-57px)] max-w-[400px] flex-col justify-center px-4 py-10">
       <section aria-labelledby={id} className="panel overflow-hidden border-t-2 border-t-accent">
         <div className="border-b border-panel-line px-5 py-4">
           <h1 id={id} className="text-[18px] font-semibold">

@@ -10,7 +10,8 @@ import type { FormState } from "@/app/actions";
 // slug → id 는 RLS 가 걸린 select 로 찾으므로 내 프로젝트가 아니면 여기서 멈추고,
 // 모든 쓰기에 그 project_id 를 한 번 더 건다.
 
-const NOT_MINE = "내 것만 바꿀 수 있습니다.";
+// RLS: 내 것이거나 그 프로젝트의 관리자일 때만 바뀐다 (0줄이 바뀌면 둘 다 아님 · 이미 지워짐)
+const NOT_MINE = "바꿀 수 없는 항목이에요. 내 것이거나 관리자일 때만 바꿀 수 있어요.";
 const NO_PROJECT: FormState = { error: "프로젝트가 없거나 내 프로젝트가 아닙니다. 새로고침해 주세요." };
 const str = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
 const isId = (n: unknown): n is number => typeof n === "number" && Number.isInteger(n) && n > 0;

@@ -216,18 +216,25 @@ export function LinkCreator({ slug, scope, compact = false }: { slug: string; sc
     setError("");
     focusHandoff.current = { scope, to: "box" };
     startTransition(async () => {
-      const r = await createInviteLink(slug, days);
-      if (r?.error) {
+      // 성공하면 화면이 다시 읽혀 이 자리가 링크 상자로 바뀌고, 새 주소 칸이 포커스를 받는다.
+      // 실패하거나 요청이 끊기면(throw) 넘길 곳을 지워, 나중에 엉뚱한 상자가 포커스를 가져가지 않게 한다
+      let failed: string | undefined;
+      try {
+        failed = (await createInviteLink(slug, days))?.error;
+      } catch {
+        failed = "링크를 만들지 못했어요. 잠시 뒤 다시 시도해 주세요.";
+      }
+      if (failed) {
         focusHandoff.current = null;
-        setError(r.error);
+        setError(failed);
         refocus.current = true;
       }
-      // 성공하면 화면이 다시 읽혀 이 자리가 링크 상자로 바뀌고, 새 주소 칸이 포커스를 받는다
     });
   };
 
   return (
-    <div ref={box} className="flex flex-col gap-3">
+    // aria-busy: 요청 중에는 창(DialogShell)이 Esc 로 닫히지 않는다
+    <div ref={box} aria-busy={pending} className="flex flex-col gap-3">
       <fieldset className="flex flex-col gap-1.5" disabled={pending}>
         <legend className="mb-1.5 text-[12px] font-medium text-text-2">링크를 쓸 수 있는 기간</legend>
         <div className={`grid grid-cols-3 gap-1 rounded-md bg-fill p-1 ${compact ? "sm:w-72" : ""}`}>
@@ -306,17 +313,22 @@ export function LinkBox({ slug, link, now, scope }: { slug: string; link: LiveLi
     setError("");
     focusHandoff.current = { scope, to: "creator" };
     startTransition(async () => {
-      const r = await revokeInviteLink(slug);
-      if (r?.error) {
+      let failed: string | undefined;
+      try {
+        failed = (await revokeInviteLink(slug))?.error;
+      } catch {
+        failed = "링크를 폐기하지 못했어요. 잠시 뒤 다시 시도해 주세요.";
+      }
+      if (failed) {
         focusHandoff.current = null;
-        setError(r.error);
+        setError(failed);
         refocus.current = true;
       } else setConfirming(false);
     });
   };
 
   return (
-    <div className="flex min-w-0 flex-col gap-2.5">
+    <div aria-busy={pending} className="flex min-w-0 flex-col gap-2.5">
       <div className="flex min-w-0 flex-col gap-2 sm:flex-row">
         <label htmlFor={`${id}-url`} className="sr-only">
           초대 링크 주소

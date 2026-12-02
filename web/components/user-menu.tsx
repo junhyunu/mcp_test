@@ -49,7 +49,7 @@ export function UserMenu({ name, links = [] }: { name: string; links?: MenuLink[
         </span>
       </button>
       {open && (
-        <div id="user-menu" className="panel menu-in absolute right-0 top-12 z-30 w-48 py-1 shadow-lg">
+        <div id="user-menu" className="panel menu-in absolute right-0 top-[calc(100%+4px)] z-30 w-48 py-1 shadow-lg">
           <p className="truncate px-3 pb-1 pt-1.5 text-[12px] text-text-2" title={name}>
             {name}
           </p>

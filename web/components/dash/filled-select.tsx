@@ -24,7 +24,7 @@ export function FilledSelect({
       <span className="relative inline-flex min-w-0 items-center">
         <select
           {...props}
-          className={`peer relative z-10 h-11 min-w-0 field-sizing-content cursor-pointer appearance-none truncate bg-transparent py-0 pl-2 pr-6 text-[12px] font-semibold focus-visible:outline-none! sm:h-10 ${
+          className={`peer relative z-10 h-11 min-w-0 field-sizing-content cursor-pointer appearance-none disabled:cursor-not-allowed truncate bg-transparent py-0 pl-2 pr-6 text-[12px] font-semibold focus-visible:outline-none! sm:h-10 ${
             tight ? "-my-2 sm:-my-1.5" : ""
           } ${tone} ${selectClassName}`}
         />
