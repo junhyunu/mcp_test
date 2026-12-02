@@ -13,6 +13,7 @@
 
 import json
 import re
+import unicodedata
 from pathlib import Path
 from typing import Callable, Mapping
 
@@ -34,11 +35,17 @@ def is_slug(value: str) -> bool:
     return bool(SLUG_RE.match(value))
 
 
-def _shown(value: str) -> str:
-    """오류 문구에 붙일 '받은 값'. 키(dlk_…)를 잘못 넣었을 수 있으면 값을 보여 주지 않는다."""
-    if value.lower().startswith("dlk_"):
-        return " (받은 값은 Claude 연결 키처럼 보여 표시하지 않습니다)"
-    return f" 받은 값: {value!r}"
+def looks_like_key(value: str) -> bool:
+    """값 어디에든 dlk_ 가 들어 있으면 키일 수 있다 (앞 공백 · 따옴표 · 'DAYLINE_KEY=' · 보이지 않는 문자 포함)."""
+    visible = "".join(ch for ch in value if unicodedata.category(ch) != "Cf")
+    return "dlk_" in visible.lower()
+
+
+def describe(value: str) -> str:
+    """오류 문구에 붙일 '받은 값' 설명. 키일 수 있으면 값을 싣지 않는다. 그 밖에는 repr 로 감싸 보여 준다."""
+    if looks_like_key(value):
+        return "받은 값은 Claude 연결 키처럼 보여 표시하지 않습니다"
+    return f"받은 값: {value!r}"
 
 
 def find_config(start: Path) -> Path | None:
@@ -69,7 +76,7 @@ def read_config(path: Path) -> str:
     if not isinstance(value, str) or not value:
         raise ConfigError(f'{path}: "project" 값이 없습니다. 예: {{ "project": "dayline" }}')
     if not is_slug(value):
-        raise ConfigError(f"{path}: {BAD_SLUG}.{_shown(value)}")
+        raise ConfigError(f"{path}: {BAD_SLUG}. {describe(value)}.")
     return value
 
 
@@ -96,8 +103,9 @@ def resolve_with_source(
         if is_slug(explicit):
             return explicit, "argument"
         # 사람이 말한 이름일 수 있으니 목록을 보여 주고 고르게 한다 (대문자도 바꾸지 않고 묻는다)
-        shown = "받은 값" if explicit.lower().startswith("dlk_") else f"'{explicit}'"
-        raise ProjectUnknown(unknown_message(list_projects(), f"{shown} 은 프로젝트 주소가 아닙니다. "))
+        raise ProjectUnknown(
+            unknown_message(list_projects(), f"project 인자가 프로젝트 주소가 아닙니다 ({describe(explicit)}). ")
+        )
 
     config = find_config(cwd)
     if config is not None:
@@ -106,7 +114,7 @@ def resolve_with_source(
     from_env = (env.get(ENV_NAME) or "").strip()
     if from_env:
         if not is_slug(from_env):
-            raise ConfigError(f"환경변수 {ENV_NAME}: {BAD_SLUG}.{_shown(from_env)}")
+            raise ConfigError(f"환경변수 {ENV_NAME}: {BAD_SLUG}. {describe(from_env)}.")
         return from_env, "env"
 
     projects = list_projects()

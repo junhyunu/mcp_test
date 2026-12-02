@@ -141,21 +141,50 @@ class ResolveTest(unittest.TestCase):
         self.assertEqual(self.calls, 0)
 
     def test_key_like_value_never_echoed(self):
-        secret = "dlk_SECRETvalue123"
-        with self.assertRaises(project.ConfigError) as ctx:
-            self.resolve(env={"DAYLINE_PROJECT": secret})
-        self.assertIn("DAYLINE_PROJECT", str(ctx.exception))
-        self.assertNotIn(secret, str(ctx.exception))
-        self.assertNotIn("dlk_", str(ctx.exception))
+        body = "SECRETvalue123"
+        variants = [
+            f"dlk_{body}",
+            f" dlk_{body}",
+            f"\ndlk_{body}",
+            f"\tdlk_{body}",
+            f"\u200bdlk_{body}",  # 보이지 않는 문자(zero-width space)
+            f"dlk\u200b_{body}",
+            f'"dlk_{body}"',  # cmd.exe 의 set X="..."
+            f"DAYLINE_KEY=dlk_{body}",
+            f"DLK_{body}",
+        ]
 
-        self.write_config(self.tmp, json.dumps({"project": secret}))
-        with self.assertRaises(project.ConfigError) as ctx:
-            self.resolve()
-        self.assertNotIn("dlk_", str(ctx.exception))
+        def check(text: str):
+            self.assertNotIn(body, text)
+            self.assertNotIn("dlk_", text.lower())
+            self.assertIn("Claude 연결 키처럼 보여 표시하지 않습니다", text)
 
+        for value in variants:
+            with self.subTest(source="env", value=value):
+                with self.assertRaises(project.ConfigError) as ctx:
+                    self.resolve(env={"DAYLINE_PROJECT": value})
+                self.assertIn("DAYLINE_PROJECT", str(ctx.exception))
+                check(str(ctx.exception))
+
+            with self.subTest(source="file", value=value):
+                path = self.write_config(self.tmp, json.dumps({"project": value}))
+                with self.assertRaises(project.ConfigError) as ctx:
+                    self.resolve()
+                self.assertIn(str(path), str(ctx.exception))
+                check(str(ctx.exception))
+                path.unlink()
+
+            with self.subTest(source="argument", value=value):
+                with self.assertRaises(project.ProjectUnknown) as ctx:
+                    self.resolve(value)
+                check(str(ctx.exception))
+
+    def test_typed_argument_is_quoted(self):
         with self.assertRaises(project.ProjectUnknown) as ctx:
-            project.resolve(secret, self.tmp / "nowhere", {}, self.lister(TWO))
-        self.assertNotIn("dlk_", str(ctx.exception))
+            self.resolve("bad\nline")
+        text = str(ctx.exception)
+        self.assertNotIn("\n", text)  # 줄바꿈이 문구 모양을 바꾸지 않는다
+        self.assertIn("'bad\\nline'", text)
 
 
 if __name__ == "__main__":
