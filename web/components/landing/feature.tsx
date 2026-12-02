@@ -26,7 +26,8 @@ const FEATURES = [
   },
 ];
 
-/** 기능 세 줄: 왼쪽 작은 라벨 · 가운데 제목과 설명 · 오른쪽 실제 화면 조각, 줄 사이 얇은 선 */
+/** 기능 세 줄: 왼쪽 작은 라벨 · 가운데 제목과 설명 · 오른쪽 실제 화면 조각, 줄 사이 얇은 선.
+ *  한 줄로 쌓이는 화면(lg 미만)에서는 글은 가운데, 화면 조각은 블록째 가운데 (조각 안 정렬은 그대로) */
 export function Features() {
   return (
     <section aria-labelledby="features-title" className="pb-8 pt-12 md:pb-14 md:pt-[72px]">
@@ -40,12 +41,12 @@ export function Features() {
             data-reveal
             className={`${REVEAL} grid items-start gap-4 border-t border-panel-line py-8 md:py-12 lg:grid-cols-[200px_1fr_1fr] lg:gap-10`}
           >
-            <p className="text-[13px] font-semibold leading-[1.45] text-text-2 lg:pt-1.5">{f.label}</p>
-            <div>
+            <p className="text-[13px] font-semibold leading-[1.45] text-center text-text-2 lg:pt-1.5 lg:text-left">{f.label}</p>
+            <div className="text-center lg:text-left">
               <h3 className="text-[22px] font-bold leading-[1.3] tracking-[-0.02em] md:text-[28px] md:leading-[1.25]">{f.title}</h3>
-              <p className="mt-2 max-w-[36ch] text-[15px] leading-[1.6] text-text-2">{f.desc}</p>
+              <p className="mx-auto mt-2 max-w-[36ch] text-[15px] lg:mx-0 leading-[1.6] text-text-2">{f.desc}</p>
             </div>
-            <Inert label={f.alt} className="w-full max-w-[460px] pt-2 lg:max-w-none lg:pt-0">
+            <Inert label={f.alt} className="mx-auto w-full max-w-[460px] pt-2 lg:mx-0 lg:max-w-none lg:pt-0">
               {f.frag}
             </Inert>
           </article>

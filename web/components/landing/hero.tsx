@@ -48,7 +48,8 @@ export function Hero() {
       className="overflow-hidden border-b border-line-2 bg-[linear-gradient(180deg,var(--panel)_0%,var(--bg)_100%)]"
     >
       <div className="mx-auto grid max-w-[1120px] gap-10 px-4 pb-16 pt-10 sm:px-8 md:pt-16 lg:grid-cols-[5fr_7fr] lg:items-center lg:gap-12 lg:pb-24">
-        <div>
+        {/* 한 줄로 쌓이는 화면(lg 미만)에서는 가운데, 나란히 놓이는 PC 에서는 왼쪽 */}
+        <div className="text-center lg:text-left">
           <h1
             id="hero-title"
             className="text-balance text-[32px] font-extrabold leading-[1.25] tracking-[-0.035em] sm:text-[44px] sm:leading-[1.18] lg:text-[40px] xl:text-[46px]"
@@ -57,10 +58,10 @@ export function Hero() {
             <br />
             프로젝트마다 한눈에
           </h1>
-          <p className="mt-[18px] max-w-[34em] text-[15px] leading-[1.6] text-text-2 sm:text-[17px]">
+          <p className="mx-auto mt-[18px] max-w-[26em] text-balance text-[15px] lg:mx-0 lg:max-w-[34em] lg:text-wrap leading-[1.6] text-text-2 sm:text-[17px]">
             할 일 · 진행률 · 작업 기록을 프로젝트별 공간에 모아요. 팀원은 링크 하나로 들어와요.
           </p>
-          <div className="mt-8 flex flex-col items-stretch gap-2 sm:flex-row sm:items-center">
+          <div className="mt-8 flex flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:justify-center lg:justify-start">
             <StartButton />
             <Link
               href="/login"

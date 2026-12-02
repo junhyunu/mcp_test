@@ -13,15 +13,15 @@ const STEPS = [
 const LINE =
   "not-last:after:absolute not-last:after:left-4 not-last:after:top-10 not-last:after:-bottom-4 not-last:after:w-px not-last:after:bg-panel-line md:not-last:after:inset-x-auto md:not-last:after:left-[calc(50%+24px)] md:not-last:after:right-[calc(16px-50%)] md:not-last:after:top-4 md:not-last:after:bottom-auto md:not-last:after:h-px md:not-last:after:w-auto";
 
-/** 시작하는 순서: PC 는 가운데 네 칸(동그라미 사이만 선), 휴대폰은 위아래로 */
+/** 시작하는 순서: PC 는 가운데 네 칸(동그라미 사이만 선), 휴대폰은 위아래로 (제목은 가운데, 목록은 내용 폭만큼의 블록을 가운데 두고 안은 왼쪽 정렬) */
 export function Steps() {
   return (
     <section aria-labelledby="steps-title" data-reveal className={`${REVEAL} pb-16 pt-10 md:pb-[112px] md:pt-14`}>
       <div className="mx-auto max-w-[1120px] px-4 sm:px-8">
-        <h2 id="steps-title" className="mb-8 text-balance text-[24px] font-extrabold leading-[1.3] tracking-[-0.03em] md:mb-10 md:text-center md:text-[32px]">
+        <h2 id="steps-title" className="mb-8 text-balance text-[24px] font-extrabold leading-[1.3] tracking-[-0.03em] text-center md:mb-10 md:text-[32px]">
           시작하는 순서
         </h2>
-        <ol className="mx-auto grid max-w-[960px] gap-5 md:grid-cols-4 md:gap-2">
+        <ol className="mx-auto grid w-fit max-w-[960px] md:w-auto gap-5 md:grid-cols-4 md:gap-2">
           {STEPS.map(([title, sub], i) => (
             <li key={title} className={`relative grid grid-cols-[32px_1fr] gap-x-3.5 md:block md:text-center ${LINE}`}>
               <span className="num relative z-[1] row-span-2 grid size-8 place-items-center rounded-full bg-panel text-[14px] font-semibold text-accent shadow-[0_0_0_1px_var(--panel-line)] md:mx-auto">
@@ -43,7 +43,7 @@ export function Closing() {
     <section aria-labelledby="close-title" data-reveal className={`${REVEAL} pb-16 md:pb-24`}>
       <div className="mx-auto max-w-[1120px] px-4 sm:px-8">
         <div className="panel flex flex-col items-stretch gap-6 rounded-[10px] p-6 sm:flex-row sm:items-center sm:p-10">
-          <h2 id="close-title" className="text-balance text-[24px] font-extrabold leading-[1.3] tracking-[-0.03em] md:text-[28px]">
+          <h2 id="close-title" className="text-balance text-center sm:text-left text-[24px] font-extrabold leading-[1.3] tracking-[-0.03em] md:text-[28px]">
             지금 프로젝트를 만들어 보세요
           </h2>
           <div className="flex flex-col sm:ml-auto">
