@@ -1,10 +1,11 @@
 -- dayLine 여러 프로젝트 격리 테스트
--- (supabase/2026-12-02_multi_project_1_schema.sql 적용 후 실행)
+-- (supabase/2026-12-02_multi_project_1_schema.sql → 2026-12-02_multi_project_2_keys.sql 적용 후 실행)
 --
 -- 전체가 DO 블록 하나라서, 성공해도 마지막에 일부러 예외를 던져 모든 변경을 되돌린다.
 --   성공: ERROR  ALL_TESTS_PASSED
 --   실패: ERROR  FAIL t_<테스트 이름>: <이유>
 -- 테스트 계정 · 행은 남지 않는다. 초대 코드 값은 어디에도 찍지 않는다.
+-- 키 테스트는 실제 키가 아닌 지어낸 글자를 쓰고, DB 에는 그 sha256 만 넣는다.
 
 create or replace function pg_temp.as_user(uid uuid) returns void language plpgsql as $$
 begin
@@ -67,6 +68,27 @@ declare
   msg_link      constant text := '이 초대 링크는 더 이상 쓸 수 없습니다';
   msg_blocked   constant text := '관리자가 다시 초대해야 참여할 수 있습니다';
   msg_lastadmin constant text := '마지막 관리자는 나가거나 내려놓을 수 없습니다';
+  msg_key       constant text := '키가 올바르지 않습니다';
+  msg_own       constant text := '내 것이 아니거나 없는 항목입니다';
+  msg_others    constant text := '다른 팀원의 작업 기록이 있어 관리자만 지울 수 있습니다';
+  -- 실제 키가 아니다. 테스트 안에서만 쓰는 지어낸 글자
+  key_a constant text := 'test-made-up-key-a';
+  key_b constant text := 'test-made-up-key-b';
+  key_c constant text := 'test-made-up-key-c';
+  -- 키 + 프로젝트를 받는 함수 11개. %1$L = 키, %2$L = slug, %3$s = 기록 id
+  key_calls constant text[] := array[
+    'select public.mylog_tasks(%1$L, %2$L)',
+    'select public.mylog_logs(%1$L, %2$L)',
+    'select public.mylog_add_task(%1$L, %2$L, ''침입'')',
+    'select public.mylog_update_task(%1$L, %2$L, 1, ''침입'')',
+    'select public.mylog_delete_task(%1$L, %2$L, 1)',
+    'select public.mylog_log_work(%1$L, %2$L, 1, ''침입'')',
+    'select public.mylog_update_log(%1$L, %2$L, %3$s, ''침입'')',
+    'select public.mylog_delete_log(%1$L, %2$L, %3$s)',
+    'select public.team_tasks(%1$L, %2$L)',
+    'select public.team_members(%1$L, %2$L)',
+    'select public.team_logs(%1$L, %2$L)'];
+  ka bigint; kb bigint; code_k text; kl bigint; klc bigint; kno int; q text; s text;
   pa bigint; pb bigint;
   a1 bigint; a2 bigint; a3 bigint; b1 bigint; c1 bigint; c2 bigint; ab1 bigint;
   la bigint; lb bigint; lc bigint; la2 bigint; lc2 bigint;
@@ -409,6 +431,22 @@ begin
    where project_id = pa and invitee = 'test-d' and invitee_kind = 'github'
      and invitee_user = ud and status = '대기' and invited_by = 'test-a';
   if inv_d is null then raise exception 'FAIL t_github_invite_binds_account: invitation row not bound to D'; end if;
+  -- 관리자는 초대가 어느 계정에 묶였는지(= 그 아이디가 가입한 계정인지) 읽지 못한다. 다른 칸은 읽는다
+  perform pg_temp.as_user(ua);
+  begin
+    perform i.invitee_user from public.invitations i where i.id = inv_d;
+    raise exception 'FAIL t_github_invite_binds_account: admin can read invitations.invitee_user';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform i.* from public.invitations i where i.id = inv_d;
+    raise exception 'FAIL t_github_invite_binds_account: admin can read invitations.* (invitee_user 포함)';
+  exception when insufficient_privilege then null;
+  end;
+  select count(*) into n from public.invitations i
+   where i.id = inv_d and i.project_id = pa and i.invitee = 'test-d' and i.invitee_kind = 'github'
+     and i.invited_by = 'test-a' and i.status = '대기' and i.created_at is not null and i.answered_at is null;
+  if n <> 1 then raise exception 'FAIL t_github_invite_binds_account: admin cannot read the other columns, rows=%', n; end if;
   perform pg_temp.as_user(ud);
   j := public.my_invitations();
   if jsonb_array_length(j) <> 1 or (j->0->>'id')::bigint <> inv_d or j->0->>'project_name' <> '프로젝트 A'
@@ -439,6 +477,7 @@ begin
   perform pg_temp.as_user(ua);
   perform public.invite_member('test-pa', 'test-nobody-zz');
   perform public.invite_member('test-pa', 'test-nobody-zz');   -- 다시 보내도 오류 없이 한 줄
+  perform pg_temp.as_owner();                                  -- invitee_user 칸은 관리자도 읽지 못한다
   select count(*), max(id) into n, inv_n from public.invitations
    where project_id = pa and invitee = 'test-nobody-zz' and invitee_kind = 'github'
      and invitee_user is null and status = '대기';
@@ -800,6 +839,400 @@ begin
   if jsonb_array_length(public.my_invitations()) <> 1 then
     raise exception 'FAIL t_invite_github_id_with_at_sign: invitation lost after renaming back';
   end if;
+
+  -- ============================================================
+  -- 키로 부르는 함수 (mylog_* · team_*). 비로그인(anon) 자리에서 키만으로 부른다.
+  --   지금 상태: test-pa = A(관리자) · B(나감) · C(내보내짐), test-pb = B(관리자)
+  --   여기서만 쓰는 프로젝트: test-ka = A(관리자) · C, test-kb = B(관리자). 끝에서 지운다
+  -- ============================================================
+  perform pg_temp.as_owner();
+  insert into public.api_keys (member, key_hash, label) values
+    ('test-a', encode(extensions.digest(key_a, 'sha256'), 'hex'), 'test-key'),
+    ('test-b', encode(extensions.digest(key_b, 'sha256'), 'hex'), 'test-key'),
+    ('test-c', encode(extensions.digest(key_c, 'sha256'), 'hex'), 'test-key');
+  perform pg_temp.as_user(ua);
+  perform public.create_project('test-ka', '키 프로젝트 A', null, null);
+  code_k := public.create_invite_link('test-ka', 7);
+  perform pg_temp.as_user(uc);
+  perform public.join_by_link(code_k, null);
+  perform pg_temp.as_user(ub);
+  perform public.create_project('test-kb', '키 프로젝트 B', null, null);
+  perform pg_temp.as_owner();
+  select id into ka from public.projects where slug = 'test-ka';
+  select id into kb from public.projects where slug = 'test-kb';
+
+  -- ------------------------------------------------------------
+  -- t_team_functions_are_stable : 읽기 전용 4개는 STABLE, 실행 권한은 표대로, 옛 서명은 없다
+  -- ------------------------------------------------------------
+  select count(*) into n from pg_catalog.pg_proc p
+   where p.pronamespace = 'public'::regnamespace and p.provolatile = 's'
+     and p.proname in ('team_tasks', 'team_members', 'team_logs', 'mylog_projects');
+  if n <> 4 then raise exception 'FAIL t_team_functions_are_stable: stable functions=%', n; end if;
+  select count(*) into n from pg_catalog.pg_proc p
+   where p.pronamespace = 'public'::regnamespace and (p.proname like 'mylog\_%' or p.proname like 'team\_%');
+  if n <> 13 then
+    raise exception 'FAIL t_team_functions_are_stable: mylog_/team_ functions=% (옛 서명이 남았거나 빠진 것이 있다)', n;
+  end if;
+  select count(*) into n from pg_catalog.pg_proc p
+   where p.pronamespace = 'public'::regnamespace and (p.proname like 'mylog\_%' or p.proname like 'team\_%')
+     and p.prosecdef
+     and has_function_privilege('anon', p.oid, 'execute')
+     and has_function_privilege('authenticated', p.oid, 'execute')
+     and p.proacl is not null
+     and not exists (select 1 from aclexplode(p.proacl) a where a.grantee = 0);
+  if n <> 13 then raise exception 'FAIL t_team_functions_are_stable: callable by anon+authenticated and not PUBLIC=%', n; end if;
+  select count(*) into n from pg_catalog.pg_proc p
+   where p.pronamespace = 'public'::regnamespace
+     and p.proname in ('_member_by_key', '_member_by_key_ro', '_project_by_key')
+     and not has_function_privilege('anon', p.oid, 'execute')
+     and not has_function_privilege('authenticated', p.oid, 'execute');
+  if n <> 3 then raise exception 'FAIL t_team_functions_are_stable: internal helpers not callable=%', n; end if;
+
+  -- ------------------------------------------------------------
+  -- t_key_lists_only_my_projects
+  -- ------------------------------------------------------------
+  perform pg_temp.as_anon();
+  j := public.mylog_projects(key_a);
+  select string_agg(e->>'slug', ',' order by e->>'slug') into v from jsonb_array_elements(j) e;
+  if v is distinct from 'test-ka,test-pa' then raise exception 'FAIL t_key_lists_only_my_projects: A sees %', v; end if;
+  select count(*) into n from jsonb_array_elements(j) e
+   where (select array_agg(k order by k) from jsonb_object_keys(e) k) = array['is_admin', 'name', 'role', 'slug'];
+  if n <> 2 then raise exception 'FAIL t_key_lists_only_my_projects: keys=%', j; end if;
+  select count(*) into n from jsonb_array_elements(j) e
+   where e->>'slug' = 'test-ka' and e->>'name' = '키 프로젝트 A' and e->>'role' = '개발' and (e->>'is_admin')::boolean;
+  if n <> 1 then raise exception 'FAIL t_key_lists_only_my_projects: test-ka row=%', j; end if;
+  j := public.mylog_projects(key_b);          -- B 는 test-pa 에서 나갔다
+  select string_agg(e->>'slug', ',' order by e->>'slug') into v from jsonb_array_elements(j) e;
+  if v is distinct from 'test-kb,test-pb' then raise exception 'FAIL t_key_lists_only_my_projects: B sees %', v; end if;
+  j := public.mylog_projects(key_c);          -- C 는 test-pa 에서 내보내졌다. test-ka 에서는 일반 팀원
+  if jsonb_array_length(j) <> 1 or j->0->>'slug' <> 'test-ka' or (j->0->>'is_admin')::boolean or j->0->>'role' <> 'PO' then
+    raise exception 'FAIL t_key_lists_only_my_projects: C sees %', j;
+  end if;
+  perform pg_temp.must_fail('t_key_lists_only_my_projects (틀린 키)',
+    $q$select public.mylog_projects('test-made-up-wrong-key')$q$, msg_key);
+  perform pg_temp.must_fail('t_key_lists_only_my_projects (빈 키)', $q$select public.mylog_projects(null)$q$, msg_key);
+  -- 읽기 전용 함수는 "마지막 사용" 시각을 건드리지 않는다
+  perform public.team_tasks(key_a, 'test-ka');
+  perform public.team_members(key_a, 'test-ka');
+  perform public.team_logs(key_a, 'test-ka');
+  perform pg_temp.as_owner();
+  select count(*) into n from public.api_keys where label = 'test-key' and last_used_at is not null;
+  if n <> 0 then raise exception 'FAIL t_team_functions_are_stable: read-only call updated last_used_at, keys=%', n; end if;
+  -- whoami 는 계정만 돌려주고, mylog 는 마지막 사용 시각을 남긴다
+  perform pg_temp.as_anon();
+  j := public.mylog_whoami(key_a);
+  if j <> '{"github_id": "test-a", "name": "A"}'::jsonb then raise exception 'FAIL t_key_lists_only_my_projects: whoami=%', j; end if;
+  perform pg_temp.must_fail('t_key_lists_only_my_projects (whoami, 틀린 키)',
+    $q$select public.mylog_whoami('test-made-up-wrong-key')$q$, msg_key);
+  perform pg_temp.as_owner();
+  select count(*) into n from public.api_keys where label = 'test-key' and member = 'test-a' and last_used_at is not null;
+  if n <> 1 then raise exception 'FAIL t_key_lists_only_my_projects: mylog call did not update last_used_at'; end if;
+
+  -- ------------------------------------------------------------
+  -- t_key_cannot_touch_other_project · t_key_unknown_project_same_error
+  --   A 의 키로 남의 프로젝트(test-pb · test-kb)와 없는 프로젝트 → 11개 함수 모두 같은 문구
+  -- ------------------------------------------------------------
+  perform pg_temp.as_anon();
+  foreach s in array array['test-pb', 'test-kb', 'test-no-such', '', 'TEST-KA'] loop
+    foreach q in array key_calls loop
+      perform pg_temp.must_fail(
+        case when s in ('test-pb', 'test-kb') then 't_key_cannot_touch_other_project'
+             else 't_key_unknown_project_same_error' end || ' (' || s || ') ' || q,
+        format(q, key_a, s, lb), msg_not_mine);
+    end loop;
+  end loop;
+  perform pg_temp.must_fail('t_key_unknown_project_same_error (null)',
+    format('select public.mylog_tasks(%L, null)', key_a), msg_not_mine);
+  -- 키가 틀리면 프로젝트가 맞아도 키 오류
+  foreach q in array key_calls loop
+    perform pg_temp.must_fail('t_key_cannot_touch_other_project (틀린 키) ' || q,
+      format(q, 'test-made-up-wrong-key', 'test-ka', lb), msg_key);
+  end loop;
+  perform pg_temp.as_owner();
+  select count(*) into n from public.tasks where project_id in (pb, kb);
+  if n <> 1 then raise exception 'FAIL t_key_cannot_touch_other_project: tasks in other projects=%', n; end if;
+  select count(*) into n from public.tasks where id = b1 and title = 'B1' and status = '할 일';
+  if n <> 1 then raise exception 'FAIL t_key_cannot_touch_other_project: B task changed'; end if;
+  select count(*) into n from public.work_logs where project_id in (pb, kb);
+  if n <> 1 then raise exception 'FAIL t_key_cannot_touch_other_project: logs in other projects=%', n; end if;
+  select count(*) into n from public.work_logs where id = lb and note = 'B 기록';
+  if n <> 1 then raise exception 'FAIL t_key_cannot_touch_other_project: B log changed'; end if;
+
+  -- ------------------------------------------------------------
+  -- t_key_task_by_no : 할 일은 프로젝트 안 번호로 가리킨다. 다른 프로젝트의 같은 번호는 건드리지 않는다
+  -- ------------------------------------------------------------
+  perform pg_temp.as_anon();
+  j := public.mylog_add_task(key_a, 'test-ka', '  키 할 일  ');
+  if j <> '{"no": 1, "title": "키 할 일", "status": "할 일", "due_date": null}'::jsonb then
+    raise exception 'FAIL t_key_task_by_no: add_task=%', j;
+  end if;
+  j := public.mylog_add_task(key_a, 'test-ka', '둘째', '2026-12-31');
+  if j <> '{"no": 2, "title": "둘째", "status": "할 일", "due_date": "2026-12-31"}'::jsonb then
+    raise exception 'FAIL t_key_task_by_no: second add_task=%', j;
+  end if;
+  -- 다른 프로젝트에도 같은 번호 1 · 2 를 만든다
+  j := public.mylog_add_task(key_b, 'test-kb', 'B 의 1번');
+  if (j->>'no')::int <> 1 then raise exception 'FAIL t_key_task_by_no: other project first no=%', j; end if;
+  j := public.mylog_add_task(key_b, 'test-kb', 'B 의 2번');
+  if (j->>'no')::int <> 2 then raise exception 'FAIL t_key_task_by_no: other project second no=%', j; end if;
+  perform pg_temp.must_fail('t_key_task_by_no (빈 제목)',
+    format('select public.mylog_add_task(%L, %L, %L)', key_a, 'test-ka', '   '));
+  perform pg_temp.must_fail('t_key_task_by_no (제목 없음)',
+    format('select public.mylog_add_task(%L, %L, null)', key_a, 'test-ka'));
+
+  -- 고치기
+  j := public.mylog_update_task(key_a, 'test-ka', 1, p_title => '  고친 제목 ', p_status => '진행 중');
+  if j <> '{"no": 1, "title": "고친 제목", "status": "진행 중", "due_date": null}'::jsonb then
+    raise exception 'FAIL t_key_task_by_no: update_task=%', j;
+  end if;
+  j := public.mylog_update_task(key_a, 'test-ka', 1, p_due => '2027-01-15');
+  if j <> '{"no": 1, "title": "고친 제목", "status": "진행 중", "due_date": "2027-01-15"}'::jsonb then
+    raise exception 'FAIL t_key_task_by_no: update_task due=%', j;
+  end if;
+  perform pg_temp.must_fail('t_key_task_by_no (없는 상태)',
+    format('select public.mylog_update_task(%L, %L, 1, p_status => %L)', key_a, 'test-ka', '보류'));
+  perform pg_temp.must_fail('t_key_task_by_no (빈 제목으로 고치기)',
+    format('select public.mylog_update_task(%L, %L, 1, p_title => %L)', key_a, 'test-ka', '  '));
+  perform pg_temp.must_fail('t_key_task_by_no (없는 번호 고치기)',
+    format('select public.mylog_update_task(%L, %L, 99, p_title => %L)', key_a, 'test-ka', 'x'), msg_own);
+  perform pg_temp.as_owner();
+  select count(*) into n from public.tasks
+   where project_id = ka and no = 1 and title = '고친 제목' and status = '진행 중' and due_date = '2027-01-15'
+     and assignee = 'test-a' and role = '개발';
+  if n <> 1 then raise exception 'FAIL t_key_task_by_no: updated row'; end if;
+  select count(*) into n from public.tasks
+   where project_id = kb and no = 1 and title = 'B 의 1번' and status = '할 일' and due_date is null and assignee = 'test-b';
+  if n <> 1 then raise exception 'FAIL t_key_task_by_no: same no in other project was changed'; end if;
+
+  -- 기록하기: 같은 프로젝트의 아무 할 일에나(C 가 A 의 할 일에)
+  perform pg_temp.as_anon();
+  j := public.mylog_log_work(key_a, 'test-ka', 1, '  A 가 1번에  ');
+  if not (j ?& array['id', 'task_no', 'note', 'logged_at'])
+     or (select count(*) from jsonb_object_keys(j)) <> 4
+     or (j->>'task_no')::int <> 1 or j->>'note' <> 'A 가 1번에' or j->>'logged_at' is null then
+    raise exception 'FAIL t_key_task_by_no: log_work=%', j;
+  end if;
+  kl := (j->>'id')::bigint;
+  j := public.mylog_log_work(key_c, 'test-ka', 1, 'C 가 A 의 1번에');
+  klc := (j->>'id')::bigint;
+  j := public.mylog_log_work(key_a, 'test-ka', 2, repeat('가', 250));
+  if char_length(j->>'note') <> 200 then raise exception 'FAIL t_key_task_by_no: note length=%', char_length(j->>'note'); end if;
+  perform public.mylog_delete_log(key_a, 'test-ka', (j->>'id')::bigint);
+  j := public.mylog_log_work(key_a, 'test-ka', 2, '   ');
+  if j->>'note' is not null then raise exception 'FAIL t_key_task_by_no: blank note=%', j; end if;
+  perform public.mylog_delete_log(key_a, 'test-ka', (j->>'id')::bigint);
+  perform pg_temp.must_fail('t_key_task_by_no (없는 번호에 기록)',
+    format('select public.mylog_log_work(%L, %L, 99, %L)', key_a, 'test-ka', 'x'));
+  perform pg_temp.as_owner();
+  select count(*) into n from public.work_logs w join public.tasks t on t.id = w.task_id
+   where w.id = kl and w.project_id = ka and t.project_id = ka and t.no = 1 and w.member = 'test-a' and w.hours is null;
+  if n <> 1 then raise exception 'FAIL t_key_task_by_no: log row is not on test-ka #1'; end if;
+  select count(*) into n from public.work_logs where project_id = ka;
+  if n <> 2 then raise exception 'FAIL t_key_task_by_no: test-ka logs=%', n; end if;
+  select count(*) into n from public.work_logs where project_id = kb;
+  if n <> 0 then raise exception 'FAIL t_key_task_by_no: log landed in the other project, rows=%', n; end if;
+
+  -- 내 할 일 · 내 기록만
+  perform pg_temp.as_anon();
+  j := public.mylog_tasks(key_a, 'test-ka');
+  if jsonb_array_length(j) <> 2
+     or (select count(*) from jsonb_array_elements(j) e
+          where (select array_agg(k order by k) from jsonb_object_keys(e) k)
+                = array['due_date', 'no', 'role', 'status', 'title']) <> 2
+     or (select string_agg(e->>'no', ',' order by (e->>'no')::int) from jsonb_array_elements(j) e) <> '1,2' then
+    raise exception 'FAIL t_key_task_by_no: mylog_tasks=%', j;
+  end if;
+  if jsonb_array_length(public.mylog_tasks(key_c, 'test-ka')) <> 0 then
+    raise exception 'FAIL t_key_task_by_no: C sees tasks that are not C''s';
+  end if;
+  j := public.mylog_logs(key_a, 'test-ka');
+  if jsonb_array_length(j) <> 1 or (j->0->>'id')::bigint <> kl or (j->0->>'task_no')::int <> 1
+     or j->0->>'task_title' <> '고친 제목' or j->0->>'note' <> 'A 가 1번에' or j->0->>'logged_at' is null
+     or (select count(*) from jsonb_object_keys(j->0)) <> 5 then
+    raise exception 'FAIL t_key_task_by_no: mylog_logs=%', j;
+  end if;
+  -- A 의 다른 프로젝트(test-pa)에는 이 기록 · 할 일이 섞이지 않는다
+  j := public.mylog_logs(key_a, 'test-pa', 3650);
+  if exists (select 1 from jsonb_array_elements(j) e where (e->>'id')::bigint in (kl, klc)) or jsonb_array_length(j) <> 2 then
+    raise exception 'FAIL t_key_task_by_no: test-pa logs=%', j;
+  end if;
+  j := public.mylog_tasks(key_a, 'test-pa');
+  if (select string_agg(e->>'no', ',' order by (e->>'no')::int) from jsonb_array_elements(j) e) is distinct from '1,2,3' then
+    raise exception 'FAIL t_key_task_by_no: test-pa tasks=%', j;
+  end if;
+
+  -- 기록 고치기: 내 기록만, 그 프로젝트 안에서만. 내 다른 프로젝트 이름으로 id 를 넘겨도 안 된다
+  perform pg_temp.must_fail('t_key_task_by_no (update_log, 내 다른 프로젝트로 id 넘기기)',
+    format('select public.mylog_update_log(%L, %L, %s, %L)', key_a, 'test-pa', kl, '엇갈림'), msg_own);
+  perform pg_temp.must_fail('t_key_task_by_no (delete_log, 내 다른 프로젝트로 id 넘기기)',
+    format('select public.mylog_delete_log(%L, %L, %s)', key_a, 'test-pa', kl), msg_own);
+  perform pg_temp.must_fail('t_key_task_by_no (update_log, 없는 번호로 옮기기)',
+    format('select public.mylog_update_log(%L, %L, %s, p_no => 99)', key_a, 'test-ka', kl));
+  j := public.mylog_update_log(key_a, 'test-ka', kl, '  고친 메모  ');
+  if (j->>'id')::bigint <> kl or (j->>'task_no')::int <> 1 or j->>'note' <> '고친 메모' or j->>'logged_at' is null
+     or (select count(*) from jsonb_object_keys(j)) <> 4 then
+    raise exception 'FAIL t_key_task_by_no: update_log=%', j;
+  end if;
+  j := public.mylog_update_log(key_a, 'test-ka', kl, p_no => 2);      -- 2번 할 일로 옮긴다. 메모는 그대로
+  if (j->>'task_no')::int <> 2 or j->>'note' <> '고친 메모' then raise exception 'FAIL t_key_task_by_no: move log=%', j; end if;
+  perform pg_temp.as_owner();
+  select count(*) into n from public.work_logs w join public.tasks t on t.id = w.task_id
+   where w.id = kl and t.project_id = ka and t.no = 2 and w.project_id = ka;
+  if n <> 1 then raise exception 'FAIL t_key_task_by_no: moved log is not on test-ka #2'; end if;
+
+  -- 지우기: 남의 기록이 붙은 할 일은 못 지운다(관리자 키여도). 내 기록만 있으면 기록 수와 함께 지워진다
+  perform pg_temp.as_anon();
+  perform pg_temp.must_fail('t_key_task_by_no (남의 기록이 붙은 할 일 지우기)',
+    format('select public.mylog_delete_task(%L, %L, 1)', key_a, 'test-ka'), msg_others);
+  perform pg_temp.must_fail('t_key_task_by_no (없는 번호 지우기)',
+    format('select public.mylog_delete_task(%L, %L, 99)', key_a, 'test-ka'), msg_own);
+  j := public.mylog_delete_task(key_a, 'test-ka', 2);
+  if j <> '{"deleted_logs": 1}'::jsonb then raise exception 'FAIL t_key_task_by_no: delete_task=%', j; end if;
+  j := public.mylog_add_task(key_a, 'test-ka', '셋째');             -- 지운 번호는 다시 쓰지 않는다
+  if (j->>'no')::int <> 3 then raise exception 'FAIL t_key_task_by_no: no after delete=%', j; end if;
+  perform pg_temp.as_owner();
+  select string_agg(no::text, ',' order by no) into v from public.tasks where project_id = ka;
+  if v is distinct from '1,3' then raise exception 'FAIL t_key_task_by_no: test-ka numbers=%', v; end if;
+  select string_agg(no::text || ':' || title, ',' order by no) into v from public.tasks where project_id = kb;
+  if v is distinct from '1:B 의 1번,2:B 의 2번' then
+    raise exception 'FAIL t_key_task_by_no: same no in other project was deleted or changed, tasks=%', v;
+  end if;
+  select count(*) into n from public.work_logs where id = kl;
+  if n <> 0 then raise exception 'FAIL t_key_task_by_no: log of the deleted task is left'; end if;
+
+  -- ------------------------------------------------------------
+  -- t_key_admin_still_only_own : 관리자 키로도 mylog 는 본인 것만
+  -- ------------------------------------------------------------
+  perform pg_temp.as_anon();
+  j := public.mylog_add_task(key_c, 'test-ka', 'C 의 할 일');
+  kno := (j->>'no')::int;
+  if kno <> 4 then raise exception 'FAIL t_key_admin_still_only_own: C task no=%', kno; end if;
+  perform pg_temp.must_fail('t_key_admin_still_only_own (update_task)',
+    format('select public.mylog_update_task(%L, %L, %s, p_title => %L)', key_a, 'test-ka', kno, '가로채기'), msg_own);
+  perform pg_temp.must_fail('t_key_admin_still_only_own (update_task status)',
+    format('select public.mylog_update_task(%L, %L, %s, p_status => %L)', key_a, 'test-ka', kno, '완료'), msg_own);
+  perform pg_temp.must_fail('t_key_admin_still_only_own (delete_task)',
+    format('select public.mylog_delete_task(%L, %L, %s)', key_a, 'test-ka', kno), msg_own);
+  perform pg_temp.must_fail('t_key_admin_still_only_own (update_log)',
+    format('select public.mylog_update_log(%L, %L, %s, %L)', key_a, 'test-ka', klc, '가로채기'), msg_own);
+  perform pg_temp.must_fail('t_key_admin_still_only_own (delete_log)',
+    format('select public.mylog_delete_log(%L, %L, %s)', key_a, 'test-ka', klc), msg_own);
+  perform pg_temp.as_owner();
+  select count(*) into n from public.tasks
+   where project_id = ka and no = kno and title = 'C 의 할 일' and status = '할 일' and assignee = 'test-c' and role = 'PO';
+  if n <> 1 then raise exception 'FAIL t_key_admin_still_only_own: C task changed'; end if;
+  select count(*) into n from public.work_logs where id = klc and note = 'C 가 A 의 1번에' and member = 'test-c';
+  if n <> 1 then raise exception 'FAIL t_key_admin_still_only_own: C log changed'; end if;
+
+  -- team_* : 그 프로젝트 전체를 읽는다 (읽기만)
+  update public.work_logs set logged_at = now() - interval '30 days' where id = klc;
+  perform pg_temp.as_anon();
+  j := public.team_tasks(key_c, 'test-ka');
+  if jsonb_array_length(j) <> 3
+     or (select count(*) from jsonb_array_elements(j) e
+          where (select array_agg(k order by k) from jsonb_object_keys(e) k)
+                = array['assignee', 'assignee_name', 'due_date', 'no', 'role', 'status', 'title']) <> 3
+     or (select count(*) from jsonb_array_elements(j) e
+          where (e->>'no')::int = kno and e->>'assignee' = 'test-c' and e->>'assignee_name' = 'C'
+            and e->>'role' = 'PO' and e->>'status' = '할 일') <> 1
+     or (select count(*) from jsonb_array_elements(j) e
+          where (e->>'no')::int = 1 and e->>'assignee' = 'test-a' and e->>'assignee_name' = 'A'
+            and e->>'title' = '고친 제목' and e->>'due_date' = '2027-01-15') <> 1 then
+    raise exception 'FAIL t_key_admin_still_only_own: team_tasks=%', j;
+  end if;
+  j := public.team_logs(key_a, 'test-ka');                        -- 0 = 전체
+  if jsonb_array_length(j) <> 1 or (j->0->>'id')::bigint <> klc or (j->0->>'task_no')::int <> 1
+     or j->0->>'member' <> 'test-c' or j->0->>'note' <> 'C 가 A 의 1번에' or j->0->>'logged_at' is null
+     or (select count(*) from jsonb_object_keys(j->0)) <> 5 then
+    raise exception 'FAIL t_key_admin_still_only_own: team_logs=%', j;
+  end if;
+  if jsonb_array_length(public.team_logs(key_a, 'test-ka', 0)) <> 1
+     or jsonb_array_length(public.team_logs(key_a, 'test-ka', 60)) <> 1
+     or jsonb_array_length(public.team_logs(key_a, 'test-ka', 7)) <> 0 then
+    raise exception 'FAIL t_key_admin_still_only_own: team_logs p_days';
+  end if;
+  if jsonb_array_length(public.mylog_logs(key_c, 'test-ka')) <> 0                -- 기본 7일
+     or jsonb_array_length(public.mylog_logs(key_c, 'test-ka', 60)) <> 1 then
+    raise exception 'FAIL t_key_admin_still_only_own: mylog_logs p_days';
+  end if;
+  -- 나간 사람(B) · 내보낸 사람(C)은 left = true 로 목록에 남는다
+  j := public.team_members(key_a, 'test-pa');
+  if jsonb_array_length(j) <> 3
+     or (select count(*) from jsonb_array_elements(j) e
+          where (select array_agg(k order by k) from jsonb_object_keys(e) k)
+                = array['github_id', 'is_admin', 'left', 'name', 'role']) <> 3
+     or (select count(*) from jsonb_array_elements(j) e
+          where e->>'github_id' = 'test-a' and e->>'name' = 'A' and e->>'role' = '디자인'
+            and (e->>'is_admin')::boolean and not (e->>'left')::boolean) <> 1
+     or (select count(*) from jsonb_array_elements(j) e
+          where e->>'github_id' in ('test-b', 'test-c') and (e->>'left')::boolean and not (e->>'is_admin')::boolean) <> 2 then
+    raise exception 'FAIL t_key_admin_still_only_own: team_members=%', j;
+  end if;
+
+  -- ------------------------------------------------------------
+  -- t_key_left_member_rejected : 나간 프로젝트에서는 거절, 다른 프로젝트에서는 된다
+  -- ------------------------------------------------------------
+  foreach q in array key_calls loop                              -- B 는 test-pa 에서 나갔다
+    perform pg_temp.must_fail('t_key_left_member_rejected (B, test-pa) ' || q, format(q, key_b, 'test-pa', la), msg_not_mine);
+  end loop;
+  foreach q in array key_calls loop                              -- C 는 test-pa 에서 내보내졌다
+    perform pg_temp.must_fail('t_key_left_member_rejected (C, test-pa) ' || q, format(q, key_c, 'test-pa', la), msg_not_mine);
+  end loop;
+  j := public.mylog_tasks(key_b, 'test-pb');
+  if jsonb_array_length(j) <> 1 or (j->0->>'no')::int <> 1 or j->0->>'title' <> 'B1' then
+    raise exception 'FAIL t_key_left_member_rejected: B in own project, mylog_tasks=%', j;
+  end if;
+  if jsonb_array_length(public.team_tasks(key_b, 'test-pb')) <> 1
+     or jsonb_array_length(public.team_logs(key_b, 'test-pb')) <> 1
+     or jsonb_array_length(public.team_members(key_b, 'test-pb')) <> 1 then
+    raise exception 'FAIL t_key_left_member_rejected: B in own project, team_*';
+  end if;
+  -- 방금까지 되던 키도 나가는 순간부터 그 프로젝트에서 거절된다
+  perform pg_temp.as_user(uc);
+  perform public.leave_project('test-ka');
+  perform pg_temp.as_anon();
+  foreach q in array key_calls loop
+    perform pg_temp.must_fail('t_key_left_member_rejected (C, test-ka) ' || q, format(q, key_c, 'test-ka', klc), msg_not_mine);
+  end loop;
+  if jsonb_array_length(public.mylog_projects(key_c)) <> 0 then
+    raise exception 'FAIL t_key_left_member_rejected: C still lists a project';
+  end if;
+  if public.mylog_whoami(key_c)->>'github_id' <> 'test-c' then      -- 계정 · 키는 그대로다
+    raise exception 'FAIL t_key_left_member_rejected: whoami after leaving';
+  end if;
+  perform pg_temp.as_owner();
+  select count(*) into n from public.tasks where project_id = ka and no = kno and title = 'C 의 할 일';
+  if n <> 1 then raise exception 'FAIL t_key_left_member_rejected: C task changed after leaving'; end if;
+  select count(*) into n from public.work_logs where id = klc and note = 'C 가 A 의 1번에';
+  if n <> 1 then raise exception 'FAIL t_key_left_member_rejected: C log changed after leaving'; end if;
+  select count(*) into n from public.tasks where project_id = pa;
+  if n <> 4 then raise exception 'FAIL t_key_left_member_rejected: test-pa tasks=%', n; end if;
+  select count(*) into n from public.work_logs where project_id = pa;
+  if n <> 2 then raise exception 'FAIL t_key_left_member_rejected: test-pa logs=%', n; end if;
+
+  -- ------------------------------------------------------------
+  -- t_revoked_key_rejected : 폐기한 키는 전부 거절 (틀린 키와 같은 문구)
+  -- ------------------------------------------------------------
+  update public.api_keys set revoked_at = now()
+   where key_hash = encode(extensions.digest(key_a, 'sha256'), 'hex');
+  perform pg_temp.as_anon();
+  perform pg_temp.must_fail('t_revoked_key_rejected (mylog_projects)',
+    format('select public.mylog_projects(%L)', key_a), msg_key);
+  perform pg_temp.must_fail('t_revoked_key_rejected (mylog_whoami)',
+    format('select public.mylog_whoami(%L)', key_a), msg_key);
+  foreach q in array key_calls loop
+    perform pg_temp.must_fail('t_revoked_key_rejected ' || q, format(q, key_a, 'test-ka', klc), msg_key);
+  end loop;
+  if jsonb_array_length(public.mylog_projects(key_b)) <> 2 then     -- 다른 사람의 키는 그대로 된다
+    raise exception 'FAIL t_revoked_key_rejected: another key stopped working';
+  end if;
+  perform pg_temp.as_owner();
+  select string_agg(no::text, ',' order by no) into v from public.tasks where project_id = ka;
+  if v is distinct from '1,3,4' then raise exception 'FAIL t_revoked_key_rejected: test-ka numbers=%', v; end if;
+
+  -- 키 테스트용 프로젝트 · 키를 치운다 (뒤 테스트는 이것들이 없다고 본다)
+  delete from public.projects where id in (ka, kb);
+  delete from public.api_keys where label = 'test-key';
 
   -- ------------------------------------------------------------
   -- t_github_id_rename_follows : A 가 두 프로젝트에 속한 채 아이디를 바꾼다

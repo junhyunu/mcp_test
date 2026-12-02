@@ -23,6 +23,7 @@
 --   · 새 트리거: tasks_assign_no(번호 채우기), tasks_keep_project · work_logs_keep_project(프로젝트 옮기기 금지),
 --     project_members_role_to_tasks(직군 따라가기)
 --   · 비로그인(anon)은 members · tasks · work_logs 를 더 이상 읽지 못한다
+--   · 지정 초대(invitations)는 invitee_user(묶인 계정) 칸을 뺀 나머지만 직접 읽을 수 있다
 --   · 로그인한 사람은 자기가 (나가지 않은) 팀원인 프로젝트의 것만 읽고 쓴다
 --   · members 를 직접 추가 · 삭제하는 권한이 없어진다(추가는 register_member 로만)
 --
@@ -682,6 +683,16 @@ declare
   v_pid  bigint;
   v_slug text;
 begin
+  -- 잠금 순서는 remove_member 와 같게: 프로젝트 → 초대 → 팀원 줄.
+  -- (초대를 먼저 잠그면, 프로젝트를 잠근 채 초대를 취소하려는 remove_member 와 서로 기다리게 된다)
+  select i.project_id into v_pid
+    from public.invitations i
+   where i.id = p_id and i.status = '대기'
+     and public._invitation_is_mine(i.invitee_kind, i.invitee, i.invitee_user);
+  if v_pid is null then raise exception '없거나 내 초대가 아닙니다'; end if;
+  perform 1 from public.projects p where p.id = v_pid for update;
+  -- 프로젝트 잠금을 기다리는 사이 초대가 취소 · 처리됐을 수 있으므로 잠근 뒤 다시 확인한다
+  v_pid := null;
   select i.project_id into v_pid
     from public.invitations i
    where i.id = p_id and i.status = '대기'
@@ -943,8 +954,13 @@ revoke all on public.members, public.tasks, public.work_logs, public.api_keys fr
 -- 새 테이블: 로그인한 사람은 읽기만(무엇이 보이는지는 RLS 가 정한다). 쓰기는 함수로
 revoke all on public.projects, public.project_members, public.invite_links, public.invitations
   from anon, authenticated;
-grant select on public.projects, public.project_members, public.invite_links, public.invitations
+grant select on public.projects, public.project_members, public.invite_links
   to authenticated;
+-- 지정 초대는 invitee_user(초대가 묶인 계정) 칸만 빼고 읽는다.
+-- 이 칸이 보이면 관리자가 "그 깃허브 아이디로 가입한 계정이 있는지"를 알아낼 수 있다.
+-- (정책 · my_invitations() 같은 함수는 이 칸을 그대로 쓴다. 칸 권한은 직접 조회에만 걸린다)
+grant select (id, project_id, invitee, invitee_kind, invited_by, status, created_at, answered_at)
+  on public.invitations to authenticated;
 grant update (name, description) on public.projects to authenticated;
 
 -- 계정 프로필: 직접 추가 · 삭제 없음. 내 아이디 · 이름 · 기본 직군 수정은 그대로
