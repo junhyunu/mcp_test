@@ -41,8 +41,15 @@ export function ProjectCard({ project: p, now }: { project: Card; now: Date }) {
         <div aria-hidden className="h-1.5 overflow-hidden rounded-sm bg-fill">
           {seg.done + seg.doing > 0 && (
             <div className="bar-fill flex h-full">
-              {seg.done > 0 && <i className="block h-full shrink-0 bg-st-done" style={{ width: `${seg.done}%` }} />}
-              {seg.doing > 0 && <i className="block h-full shrink-0 bg-st-doing" style={{ width: `${seg.doing}%` }} />}
+              {/* 할 일이 1개라도 있는 구간은 최소 4px 로 보이게. 넘치면 flex 가 줄여 막대 밖으로 나가지 않는다 */}
+              {seg.done > 0 && <i className="block h-full min-w-1 bg-st-done" style={{ width: `${seg.done}%` }} />}
+              {/* 두 구간이 다 있으면 사이에 1px 패널색 틈 (색만으로 경계를 구분하지 않게) */}
+              {seg.doing > 0 && (
+                <i
+                  className={`block h-full min-w-1 bg-st-doing ${seg.done > 0 ? "shadow-[-1px_0_0_var(--panel)]" : ""}`}
+                  style={{ width: `${seg.doing}%` }}
+                />
+              )}
             </div>
           )}
         </div>
