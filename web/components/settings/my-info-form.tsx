@@ -21,26 +21,24 @@ export function MyInfoForm({ me }: { me: { github_id: string; name: string; role
 
   return (
     <form action={action} className="flex flex-col gap-3 p-4">
-      <Field label="깃허브 아이디" hint="바꾸면 내 할 일과 작업 기록에도 함께 반영됩니다.">
-        <input name="github_id" required maxLength={40} defaultValue={state?.values?.github_id ?? me.github_id} className="input num" />
+      <Field label="깃허브 아이디" hint="바꾸면 모든 프로젝트의 내 할 일과 기록에도 함께 반영돼요.">
+        <input name="github_id" required maxLength={40} defaultValue={state?.values?.github_id ?? me.github_id} className="input num h-11 min-h-11 sm:h-10 sm:min-h-10" />
       </Field>
-      <div className="grid grid-cols-[1fr_140px] gap-3">
-        <Field label="이름">
-          <input name="name" required maxLength={20} defaultValue={state?.values?.name ?? me.name} className="input" />
-        </Field>
-        <Field label="기본 직군" hint="새 프로젝트에 들어갈 때 미리 골라 두는 직군입니다.">
-          <select name="role" defaultValue={state?.values?.role ?? me.role} className="input">
-            {ROLE_LIST.map((r) => (
-              <option key={r} value={r}>
-                {r}
-              </option>
-            ))}
-          </select>
-        </Field>
-      </div>
+      <Field label="이름">
+        <input name="name" required maxLength={20} defaultValue={state?.values?.name ?? me.name} className="input h-11 min-h-11 sm:h-10 sm:min-h-10" />
+      </Field>
+      <Field label="기본 직군" hint="프로젝트마다 다르게 바꿀 수 있어요">
+        <select name="role" defaultValue={state?.values?.role ?? me.role} className="input h-11 min-h-11 w-full sm:h-10 sm:min-h-10 sm:w-[200px]">
+          {ROLE_LIST.map((r) => (
+            <option key={r} value={r}>
+              {r}
+            </option>
+          ))}
+        </select>
+      </Field>
       <div className="flex items-center gap-3 pt-1">
-        <button disabled={pending} className="btn-primary">
-          {pending ? "저장하는 중" : "변경 사항 저장"}
+        <button disabled={pending} className="btn-primary h-11 min-h-11 sm:h-10 sm:min-h-10">
+          {pending ? "저장하는 중…" : "변경 사항 저장"}
         </button>
         <p className="text-[13px]" role={state?.error ? "alert" : "status"}>
           {state?.error ? <span className="text-danger">{state.error}</span> : state?.ok ? <span className="text-st-done">{state.ok}</span> : null}

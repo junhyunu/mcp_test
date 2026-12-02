@@ -68,7 +68,12 @@ export function friendlyError(e: { code?: string; message: string }): string {
   const known = DB_MESSAGES[e.message.trim().replace(/\.$/, "")];
   if (known) return known;
   if (e.code === "23505") return "이미 쓰는 아이디예요. 다른 아이디를 적어 주세요."; // 직접 바꾸는 표 중 고유 칸은 members.github_id 뿐
-  if (e.code === "23514") return "빈 칸이나 허용되지 않는 값이 있어요.";
+  if (e.code === "23514") {
+    // projects 표의 칸 검사 (이름 · 설명 수정)
+    if (e.message.includes("projects_name_check")) return DB_MESSAGES["프로젝트 이름은 1~40자로 적어 주세요"];
+    if (e.message.includes("projects_description_check")) return DB_MESSAGES["설명은 120자까지 적을 수 있습니다"];
+    return "빈 칸이나 허용되지 않는 값이 있어요.";
+  }
   if (e.code === "23503") return "연결된 항목이 없어요. 새로고침한 뒤 다시 해 주세요.";
   if (e.code === "42501") return "권한이 없어요.";
   return e.message;

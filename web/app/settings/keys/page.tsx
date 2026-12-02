@@ -24,7 +24,9 @@ export default async function KeysPage() {
         <header className="mb-4">
           <h1 className="text-[22px] font-semibold tracking-tight">Claude 연결 키</h1>
           <p className="max-w-[64ch] text-[13px] text-text-2">
-            이 키를 PC 에 등록하면 Claude 가 mylog 도구로 내 할 일과 작업 기록을 대신 남깁니다. 남의 것은 건드릴 수 없어요.
+            이 키를 PC 에 <code className="num text-[12px]">DAYLINE_KEY</code> 로 등록하면 Claude 가 내 할 일과 작업 기록을 대신 남겨요. 키
+            하나로 내가 속한 모든 프로젝트에 닿고, 어느 프로젝트인지는 코드 폴더의 <code className="num text-[12px]">.dayline.json</code> 으로
+            정해요(각 프로젝트 설정에서 복사). 남의 것은 건드릴 수 없어요.
           </p>
         </header>
         <KeyManager keys={keys} />

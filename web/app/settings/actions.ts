@@ -13,11 +13,11 @@ export async function updateMyInfo(_: FormState, form: FormData): Promise<FormSt
   const role = String(form.get("role") ?? "");
   const values = { github_id, name, role };
   if (!github_id || !name) return { error: "깃허브 아이디와 이름을 적어 주세요.", values };
-  if (!(ROLE_LIST as readonly string[]).includes(role)) return { error: "직군을 골라 주세요.", values };
+  if (!(ROLE_LIST as readonly string[]).includes(role)) return { error: "기본 직군을 골라 주세요.", values };
 
   const supabase = await createClient();
   const { data: me } = await supabase.rpc("current_member");
-  if (!me) return { error: "프로필을 등록한 계정이 아닙니다.", values };
+  if (!me) return { error: "프로필을 등록한 계정이 아니에요.", values };
 
   // 아이디를 바꾸면 할 일 · 기록 · 키의 아이디도 DB 가 함께 바꾼다
   const { data, error } = await supabase
@@ -26,9 +26,9 @@ export async function updateMyInfo(_: FormState, form: FormData): Promise<FormSt
     .eq("github_id", me)
     .select("github_id");
   if (error) return { error: friendlyError(error), values };
-  if (!data?.length) return { error: "내 정보만 고칠 수 있습니다.", values };
+  if (!data?.length) return { error: "내 정보만 고칠 수 있어요.", values };
   revalidatePath("/", "layout");
-  return { ok: "저장했습니다." };
+  return { ok: "저장했어요." };
 }
 
 // ---------- Claude 연결 키 ----------

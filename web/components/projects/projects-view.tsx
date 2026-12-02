@@ -4,6 +4,7 @@ import { TopBar } from "@/components/top-bar";
 import { ProjectCard } from "@/components/projects/project-card";
 import { InvitationsPanel } from "@/components/projects/invitations-panel";
 import { NewProjectButton, NewProjectProvider } from "@/components/projects/new-project-dialog";
+import { DoneNotice } from "@/components/projects/done-notice";
 
 // 내 프로젝트 화면 (데이터는 app/projects/page.tsx 가 읽어 넘긴다)
 export function ProjectsView({
@@ -11,6 +12,7 @@ export function ProjectsView({
   projects,
   invitations,
   openNew,
+  notice = null,
   now,
 }: {
   viewer: Extract<Viewer, { kind: "member" }>;
@@ -18,6 +20,8 @@ export function ProjectsView({
   invitations: Invitation[];
   /** /projects?new=1: 프로젝트 추가 창을 연 채로 */
   openNew: boolean;
+  /** 프로젝트 나가기 · 삭제 뒤 한 번 보여 줄 알림 (정해 둔 문구만) */
+  notice?: string | null;
   now: Date;
 }) {
   const empty = projects.length === 0;
@@ -40,6 +44,8 @@ export function ProjectsView({
               </NewProjectButton>
             )}
           </header>
+
+          {notice && <DoneNotice text={notice} />}
 
           <InvitationsPanel
             defaultRole={viewer.role}
