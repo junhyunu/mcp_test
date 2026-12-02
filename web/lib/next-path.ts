@@ -47,3 +47,17 @@ export function pathWithQuery(path: string, query: Record<string, string | strin
   const s = qs.toString();
   return s ? `${path}?${s}` : path;
 }
+
+/** 로그인해야 볼 수 있는 화면인가 (proxy.ts 가 로그인 안 한 요청을 /login 으로 보낼 때 쓴다). 정리된 pathname 을 받는다 */
+const LOGIN_REQUIRED = ["/projects", "/p", "/settings", "/welcome"];
+export function needsLogin(pathname: string): boolean {
+  return LOGIN_REQUIRED.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+}
+
+/** 로그인 화면 주소. 돌아올 곳(next)은 safeNext 를 거친 값만 싣는다 */
+export function loginPath(next?: string | null, extra: Record<string, string> = {}): string {
+  const qs = new URLSearchParams(extra);
+  if (next) qs.set("next", safeNext(next));
+  const s = qs.toString();
+  return s ? `/login?${s}` : "/login";
+}

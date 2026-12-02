@@ -4,30 +4,82 @@ import { useActionState } from "react";
 import { registerMember, type FormState } from "@/app/actions";
 import { ROLE_LIST } from "@/lib/ui";
 
-// 로그인했지만 아직 팀원이 아닌 계정: 내 정보를 등록한다
-export function RegisterForm() {
+/** 라벨 · 칸 · 도움말 · 그 칸의 오류(바로 아래) */
+function Field({
+  name,
+  label,
+  hint,
+  error,
+  children,
+}: {
+  name: string;
+  label: string;
+  hint?: string;
+  error?: string;
+  children: (a11y: { id: string; "aria-invalid"?: true; "aria-describedby"?: string }) => React.ReactNode;
+}) {
+  const id = `reg-${name}`;
+  const described = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ");
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className="text-[12px] font-medium text-text-2">
+        {label}
+      </label>
+      {children({ id, "aria-invalid": error ? true : undefined, "aria-describedby": described || undefined })}
+      {hint && (
+        <p id={`${id}-hint`} className="text-[12px] text-text-3">
+          {hint}
+        </p>
+      )}
+      {error && (
+        <p id={`${id}-error`} className="text-[13px] text-danger" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+// 로그인했지만 아직 프로필이 없는 계정: 깃허브 아이디 · 이름 · 기본 직군을 등록한다 (/welcome)
+export function RegisterForm({ next, suggestedName = "" }: { next: string; suggestedName?: string }) {
   const [state, action, pending] = useActionState<FormState, FormData>(registerMember, undefined);
+  const errorFor = (field: string) => (state?.field === field ? state.error : undefined);
+  const generalError = state?.error && !state.field ? state.error : undefined;
 
   return (
-    <form action={action} className="flex flex-col gap-3">
-      <div>
-        <p className="text-[18px] font-semibold">팀원으로 등록하세요</p>
-        <p className="mt-1 text-[13px] text-text-2">
-          등록하면 내 할 일을 추가하고 작업을 기록할 수 있습니다. 나중에 내 정보에서 고칠 수 있어요.
-        </p>
-      </div>
-      <label className="flex flex-col gap-1.5">
-        <span className="text-[12px] font-medium text-text-2">깃허브 아이디</span>
-        <input name="github_id" defaultValue={state?.values?.github_id} required maxLength={40} autoComplete="username" className="input" />
-      </label>
-      <div className="grid grid-cols-[1fr_120px] gap-3">
-        <label className="flex flex-col gap-1.5">
-          <span className="text-[12px] font-medium text-text-2">이름</span>
-          <input name="name" defaultValue={state?.values?.name} required maxLength={20} className="input" />
-        </label>
-        <label className="flex flex-col gap-1.5">
-          <span className="text-[12px] font-medium text-text-2">직군</span>
-          <select name="role" required defaultValue={state?.values?.role ?? ""} className="input">
+    <form action={action} className="flex flex-col gap-4">
+      <input type="hidden" name="next" value={next} />
+      <Field name="github_id" label="깃허브 아이디" hint="팀원에게 보이는 아이디예요. 나중에 내 정보에서 바꿀 수 있어요." error={errorFor("github_id")}>
+        {(a11y) => (
+          <input
+            {...a11y}
+            name="github_id"
+            defaultValue={state?.values?.github_id}
+            required
+            maxLength={40}
+            autoComplete="username"
+            autoCapitalize="none"
+            spellCheck={false}
+            className="input num"
+          />
+        )}
+      </Field>
+      <Field name="name" label="이름" error={errorFor("name")}>
+        {(a11y) => (
+          <input
+            {...a11y}
+            name="name"
+            defaultValue={state?.values?.name ?? suggestedName}
+            required
+            maxLength={20}
+            autoComplete="name"
+            className="input"
+          />
+        )}
+      </Field>
+      <Field name="role" label="기본 직군" hint="프로젝트마다 다르게 바꿀 수 있어요" error={errorFor("role")}>
+        {(a11y) => (
+          <select {...a11y} name="role" required defaultValue={state?.values?.role ?? ""} className="input">
             <option value="" disabled>
               고르세요
             </option>
@@ -37,15 +89,16 @@ export function RegisterForm() {
               </option>
             ))}
           </select>
-        </label>
-      </div>
-      {state?.error && (
+        )}
+      </Field>
+
+      {generalError && (
         <p className="text-[13px] text-danger" role="alert">
-          {state.error}
+          {generalError}
         </p>
       )}
-      <button disabled={pending} className="btn-primary self-start">
-        {pending ? "등록하는 중" : "팀원 등록"}
+      <button disabled={pending} className="btn-primary h-11 w-full">
+        {pending ? "등록하는 중" : "등록하고 시작하기"}
       </button>
     </form>
   );

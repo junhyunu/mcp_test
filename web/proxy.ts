@@ -1,9 +1,10 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { PATH_HEADER } from "@/lib/next-path";
+import { loginPath, needsLogin, PATH_HEADER } from "@/lib/next-path";
 
 // 요청마다 로그인 세션을 갱신해서 쿠키가 만료되지 않게 한다.
 // 그리고 지금 주소(경로 + 쿼리)를 요청 헤더로 넘겨, 레이아웃이 로그인 뒤 돌아올 곳을 알게 한다.
+// 로그인 안 한 채 로그인이 필요한 화면으로 오면 /login?next=<지금 주소> 로 보낸다 (각 화면의 requireMember 와 이중으로 막는다).
 export async function proxy(request: NextRequest) {
   // 브라우저가 보낸 같은 이름의 헤더는 믿지 않고 항상 덮어쓴다
   const url = request.nextUrl.clone();
@@ -32,7 +33,16 @@ export async function proxy(request: NextRequest) {
     },
   );
 
-  await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user && needsLogin(request.nextUrl.pathname)) {
+    const to = NextResponse.redirect(new URL(loginPath(here), request.url));
+    // 세션 갱신 중 바뀐(지워진) 쿠키도 그대로 브라우저에 전한다
+    response.cookies.getAll().forEach((c) => to.cookies.set(c));
+    return to;
+  }
   return response;
 }
 

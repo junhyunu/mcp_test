@@ -80,9 +80,10 @@ export const loadViewer = cache(async (): Promise<Viewer> => {
 
   const email = user.email ?? "";
   if (!data) {
+    // 등록 폼 이름 칸에 미리 채울 값일 뿐 (구글 계정 이름). user_metadata 는 본인이 바꿀 수 있으므로 권한 판단에 쓰지 않는다
     const meta = (user.user_metadata ?? {}) as Record<string, unknown>;
     const fromMeta = [meta.full_name, meta.name].find((v): v is string => typeof v === "string" && v.trim() !== "");
-    return { kind: "unlinked", email, suggestedName: (fromMeta ?? email.split("@")[0] ?? "").trim().slice(0, 20) };
+    return { kind: "unlinked", email, suggestedName: (fromMeta ?? "").trim().slice(0, 20) };
   }
   return { kind: "member", email, member: data.github_id, name: data.name, role: data.role as Role };
 });

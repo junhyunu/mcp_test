@@ -1,7 +1,7 @@
 // 로그인 뒤 돌아갈 주소 검사 테스트. 실행: node --test lib/next-path.test.ts
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { pathWithQuery, safeNext } from "./next-path.ts";
+import { loginPath, needsLogin, pathWithQuery, safeNext } from "./next-path.ts";
 
 const KEEP: [string, string][] = [
   ["/p/a", "/p/a"],
@@ -56,4 +56,21 @@ test("path_with_query", () => {
   assert.equal(pathWithQuery("/p/x", { due: "7" }), "/p/x?due=7");
   assert.equal(pathWithQuery("/p/x", { a: ["1", "2"], b: undefined }), "/p/x?a=1&a=2");
   assert.equal(safeNext(pathWithQuery("/p/x", { due: "7" })), "/p/x?due=7");
+});
+
+test("needsLogin: 로그인해야 하는 화면만", () => {
+  for (const p of ["/projects", "/projects/", "/p/dayline", "/p/a/members", "/settings", "/settings/keys", "/welcome"]) {
+    assert.equal(needsLogin(p), true, p);
+  }
+  for (const p of ["/", "/login", "/auth/callback", "/join/Ab3", "/pricing", "/p", "/projectsx", "/welcomex", "/settingsx"]) {
+    assert.equal(needsLogin(p), p === "/p", p);
+  }
+});
+
+test("loginPath: next 는 safeNext 를 거쳐 인코딩된다", () => {
+  assert.equal(loginPath(), "/login");
+  assert.equal(loginPath("/p/dayline?due=7"), "/login?next=%2Fp%2Fdayline%3Fdue%3D7");
+  assert.equal(loginPath("//evil.com"), "/login?next=%2Fprojects");
+  assert.equal(loginPath("/login"), "/login?next=%2Fprojects");
+  assert.equal(loginPath("/p/a", { error: "oauth" }), "/login?error=oauth&next=%2Fp%2Fa");
 });
