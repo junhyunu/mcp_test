@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>프로젝트 전환기 3차 시안</title>
+<script>(function () {
+  var h = document.documentElement;
+  if (!h.dataset.theme) {
+    var dark = false;
+    try { dark = matchMedia("(prefers-color-scheme: dark)").matches; } catch (e) {}
+    h.dataset.theme = dark ? "dark" : "light";
+  }
+  function sync() {
+    var b = document.getElementById("mode");
+    if (b) b.querySelector("span").textContent = h.dataset.theme === "dark" ? "라이트로 보기" : "다크로 보기";
+  }
+  window.flipTheme = function () {
+    h.dataset.theme = h.dataset.theme === "dark" ? "light" : "dark";
+    sync();
+  };
+  document.addEventListener("DOMContentLoaded", sync);
+  // 키보드로도 고를 수 있게: 포커스된 안에서 Enter · Space
+  document.addEventListener("keydown", function (e) {
+    var t = e.target;
+    if ((e.key === "Enter" || e.key === " ") && t.classList && t.classList.contains("option")) {
+      e.preventDefault();
+      t.click();
+    }
+  });
+})();
+</script>
+<style>
+/* ---- dayLine 토큰 (web/app/globals.css 그대로) ---- */
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #eef0f3;
+  --panel: #ffffff;
+  --panel-line: #d5d9df;
+  --line-2: #e2e5e9;
+  --line-3: #eceef1;
+  --panel-head: #f5f6f8;
+  --panel-hover: #f5f6f8;
+  --text: #14171c;
+  --text-2: #56616d;
+  --text-3: #5f6a76;
+  --accent: #0060c9;
+  --accent-bg: #0060c9;
+  --st-doing: #a34c00;
+  --st-done: #167030;
+  --danger: #c8001a;
+  --fill: #e6e9ed;
+  --fill-2: #dde1e6;
+  --heat-0: #e6e9ed;
+  --bar-bg: rgba(238, 240, 243, 0.82);
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0b0d10;
+  --panel: #14171c;
+  --panel-line: #262b33;
+  --line-2: #20242b;
+  --line-3: #1b1f25;
+  --panel-head: #181b21;
+  --panel-hover: #1a1e24;
+  --text: #e6e8eb;
+  --text-2: #8a94a1;
+  --text-3: #848e9b;
+  --accent: #3d9bff;
+  --accent-bg: #1c6fd8;
+  --st-doing: #ff9f0a;
+  --st-done: #30d158;
+  --danger: #ff5a4f;
+  --fill: #1f242b;
+  --fill-2: #2a3038;
+  --heat-0: #1f242b;
+  --bar-bg: rgba(11, 13, 16, 0.82);
+}
+:root {
+  --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Apple SD Gothic Neo", "Pretendard", "Malgun Gothic", system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  background: var(--bg); color: var(--text); font-family: var(--sans);
+  font-size: 14px; line-height: 1.45; letter-spacing: -0.005em;
+  word-break: keep-all; transition: background-color .2s ease-out, color .2s ease-out;
+}
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+ul { list-style: none; }
+.num { font-family: var(--mono); font-variant-numeric: tabular-nums; letter-spacing: 0; }
+.panel { background: var(--panel); border: 1px solid var(--panel-line); border-radius: 6px; overflow: hidden; }
+.label { font-size: 11px; line-height: 16px; font-weight: 600; letter-spacing: .08em; color: var(--text-2); }
+.btn-primary, .btn-ghost {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 32px; padding: 0 12px; border-radius: 4px; font-size: 13px; font-weight: 600;
+  white-space: nowrap; flex-shrink: 0; cursor: pointer; text-decoration: none;
+  transition: background-color 150ms ease-out, box-shadow 150ms ease-out;
+}
+.btn-primary { background: var(--accent-bg); color: #fff; }
+.btn-primary:hover { background: color-mix(in srgb, var(--accent-bg) 88%, #000); }
+.btn-ghost { color: var(--accent); box-shadow: inset 0 0 0 1px var(--panel-line); }
+.btn-ghost:hover { background: var(--panel-hover); }
+.btn-ghost.quiet { color: var(--text-2); }
+.input {
+  display: flex; align-items: center; min-height: 34px; padding: 0 10px; border-radius: 4px;
+  background: var(--panel); color: var(--text-3); box-shadow: inset 0 0 0 1px var(--panel-line); font-size: 13px;
+}
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.logo { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; letter-spacing: -.01em; color: var(--text); white-space: nowrap; }
+.logo svg { color: var(--accent); flex-shrink: 0; }
+.truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---- 시안 틀 (고르는 화면 자체) ---- */
+.ask { max-width: 1240px; margin: 0 auto; padding: 40px 24px 8px; }
+.ask-path { font-size: 12px; color: var(--text-2); }
+.ask h1 { margin-top: 6px; font-size: 26px; line-height: 1.3; font-weight: 700; letter-spacing: -.02em; }
+.ask-sub { margin-top: 8px; max-width: 64ch; color: var(--text-2); font-size: 14px; }
+.mode {
+  position: fixed; top: 12px; right: 12px; z-index: 50; display: inline-flex; align-items: center; gap: 8px;
+  min-height: 40px; padding: 0 14px 0 12px; border-radius: 20px; font-size: 13px; font-weight: 600;
+  background: var(--panel); color: var(--text); box-shadow: 0 0 0 1px var(--panel-line), 0 6px 20px rgba(0,0,0,.12);
+}
+.mode svg { color: var(--accent); }
+.options { max-width: 1240px; margin: 0 auto; padding: 16px 24px 56px; display: grid; gap: 28px; }
+.option {
+  position: relative; border-radius: 10px; padding: 14px; cursor: pointer;
+  background: color-mix(in srgb, var(--panel) 45%, var(--bg));
+  box-shadow: 0 0 0 1px var(--panel-line);
+  transition: box-shadow 150ms ease-out, background-color 150ms ease-out;
+}
+.option:hover { box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 55%, var(--panel-line)); }
+.option.selected { box-shadow: 0 0 0 2px var(--accent); background: color-mix(in srgb, var(--accent) 6%, var(--bg)); }
+.opt-head { display: flex; align-items: flex-start; gap: 12px; padding: 2px 2px 14px; }
+.opt-letter {
+  display: grid; place-items: center; width: 32px; height: 32px; flex-shrink: 0; border-radius: 6px;
+  font-size: 15px; font-weight: 700; background: var(--text); color: var(--panel);
+}
+.option.selected .opt-letter { background: var(--accent-bg); color: #fff; }
+.opt-head h2 { font-size: 16px; line-height: 1.35; font-weight: 700; letter-spacing: -.01em; }
+.opt-head p { margin-top: 2px; font-size: 13px; color: var(--text-2); max-width: 72ch; }
+.opt-pick {
+  margin-left: auto; flex-shrink: 0; display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px;
+  border-radius: 16px; font-size: 13px; font-weight: 600; color: var(--accent); box-shadow: inset 0 0 0 1px var(--panel-line);
+}
+.opt-pick::before { content: "이 안으로"; }
+.option.selected .opt-pick { background: var(--accent-bg); color: #fff; box-shadow: none; }
+.option.selected .opt-pick::before { content: "✓ 골랐어요"; }
+.cap { display: block; margin: 0 2px 6px; font-size: 12px; color: var(--text-2); }
+
+/* 브라우저 창 모양 */
+.win { background: var(--bg); border-radius: 8px; overflow: hidden; box-shadow: 0 0 0 1px var(--panel-line), 0 12px 32px -12px rgba(0,0,0,.18); container-type: inline-size; }
+.win-bar { display: flex; align-items: center; gap: 10px; height: 30px; padding: 0 10px; background: var(--panel-head); border-bottom: 1px solid var(--panel-line); }
+.win-dots { display: flex; gap: 5px; }
+.win-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--fill-2); }
+.win-url { flex: 1; max-width: 360px; margin: 0 auto; height: 20px; border-radius: 4px; background: var(--fill); font-size: 11px; line-height: 20px; text-align: center; color: var(--text-2); }
+.phone { width: 390px; max-width: 100%; }
+
+@media (max-width: 640px) {
+  .ask { padding: 64px 16px 4px; }
+  .ask h1 { font-size: 22px; }
+  .options { padding: 12px 12px 40px; }
+  .option { padding: 10px; }
+  .opt-head { flex-wrap: wrap; }
+  .opt-pick { margin-left: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0ms !important; animation-duration: 0ms !important; }
+}
+
+/* ---- v2: 한 가지 안 + 바뀐 점 ---- */
+.chg { position: relative; margin-top: 16px; max-width: 72ch; padding: 10px 14px 10px 16px; border-radius: 6px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--panel-line); font-size: 13px; color: var(--text); }
+.chg::before { content: ""; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 0 2px 2px 0; background: var(--accent); }
+.chg b { font-weight: 700; color: var(--accent); margin-right: 6px; }
+.chg ul { margin-top: 4px; display: grid; gap: 2px; color: var(--text-2); }
+.chg li::before { content: "· "; }
+.single { max-width: 1240px; margin: 0 auto; padding: 20px 24px 56px; display: grid; gap: 8px; }
+
+
+.stack { display: grid; gap: 16px; }
+.phones { display: flex; flex-wrap: wrap; gap: 16px; }
+.phones > div { width: 390px; max-width: 100%; }
+
+/* 상단 바 */
+.tb { position: relative; display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 20px; background: var(--bar-bg); border-bottom: 1px solid var(--panel-line); }
+.sep { margin: 0 -4px; color: var(--text-3); }
+.tb-nav { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+.tb-link { display: inline-flex; align-items: center; height: 32px; padding: 0 10px; border-radius: 4px; font-size: 13px; color: var(--text-2); }
+.tb-link.on { color: var(--text); font-weight: 600; }
+.tb-ico { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 4px; color: var(--text-2); }
+.tb-me { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 8px; border-radius: 4px; font-size: 13px; color: var(--text-2); }
+.chev { flex-shrink: 0; color: var(--text-2); }
+
+/* 뒤 화면(흐린 대시보드) */
+.ghost { position: relative; padding: 16px 20px 20px; height: 300px; overflow: hidden; }
+.ghost.short { height: 0; padding: 0; }
+.g-title { width: 220px; height: 14px; border-radius: 3px; background: var(--fill-2); }
+.g-grid { margin-top: 14px; display: grid; grid-template-columns: 5fr 3fr 4fr; gap: 8px; }
+.g-grid div { height: 210px; border-radius: 6px; background: var(--panel); border: 1px solid var(--panel-line); }
+.g-grid div::before { content: ""; display: block; height: 36px; background: var(--panel-head); border-bottom: 1px solid var(--line-2); }
+
+/* 메뉴 공통 */
+.menu { position: absolute; z-index: 5; background: var(--panel); border-radius: 8px; box-shadow: 0 0 0 1px var(--panel-line), 0 16px 40px -8px rgba(0,0,0,.28); overflow: hidden; }
+.m-label { padding: 10px 12px 4px; }
+.m-list { padding: 4px; }
+.m-item { position: relative; display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 10px; border-radius: 4px; font-size: 14px; color: var(--text); }
+.m-item.cur { color: var(--accent); font-weight: 600; background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.m-item.kb { background: var(--panel-hover); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.m-item .ck { width: 16px; flex-shrink: 0; color: var(--accent); }
+.m-item .meta { margin-left: auto; flex-shrink: 0; font-size: 12px; color: var(--text-2); font-weight: 400; }
+.m-item.act { color: var(--text-2); }
+.m-item.act svg { color: var(--text-2); }
+.m-div { height: 1px; margin: 4px 0; background: var(--line-2); }
+.m-keys { padding: 8px 12px; border-top: 1px solid var(--line-2); background: var(--panel-head); font-size: 11px; color: var(--text-3); }
+.m-keys kbd { font-family: var(--mono); font-size: 11px; padding: 0 4px; border-radius: 3px; background: var(--fill); color: var(--text-2); }
+
+/* ---- A: 이름 + 꺾쇠 ---- */
+.sw-a { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 6px 0 8px; margin-left: -2px; border-radius: 4px; font-size: 14px; font-weight: 500; color: var(--text); max-width: 32ch; }
+.sw-a.open { background: var(--fill); }
+.menu-a { left: 112px; top: 44px; width: 288px; }
+
+/* ---- B: 알약 + 머리글자 ---- */
+.sw-b { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px 0 4px; border-radius: 16px; box-shadow: inset 0 0 0 1px var(--panel-line); background: var(--panel); font-size: 13px; font-weight: 600; max-width: 30ch; }
+.sw-b.open { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.mg { display: grid; place-items: center; width: 24px; height: 24px; flex-shrink: 0; border-radius: 12px; background: color-mix(in srgb, var(--accent) 14%, var(--panel)); color: var(--accent); font-size: 12px; font-weight: 700; }
+.mg.l { width: 32px; height: 32px; border-radius: 8px; font-size: 14px; }
+.vline { width: 1px; height: 20px; background: var(--panel-line); }
+.menu-b { left: 112px; top: 44px; width: 340px; }
+.m-search { margin: 8px 8px 4px; }
+.m-search .input { gap: 8px; }
+.b-item { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px 10px; border-radius: 6px; }
+.b-item .t { min-width: 0; flex: 1; }
+.b-item .t b { display: block; font-size: 14px; font-weight: 600; }
+.b-item .t > span { display: block; font-size: 12px; color: var(--text-2); }
+.b-item.cur { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.b-item.cur .t b { color: var(--accent); }
+.b-item.kb { background: var(--panel-hover); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.b-item .ck { color: var(--accent); flex-shrink: 0; }
+.b-foot { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 8px; border-top: 1px solid var(--line-2); background: var(--panel-head); }
+.b-foot span { min-height: 36px; }
+
+/* ---- 좁은 화면 ---- */
+.phone .tb { height: 56px; padding: 0 8px 0 12px; gap: 4px; }
+.phone .logo { font-size: 0; gap: 0; }
+.phone .sep { margin: 0 2px; }
+.phone .sw-a { height: 44px; min-width: 0; flex: 1 1 auto; max-width: none; padding: 0 8px; }
+.phone .sw-b { height: 44px; border-radius: 22px; min-width: 0; flex: 1 1 auto; max-width: none; padding: 0 12px 0 6px; margin-left: 6px; }
+.phone .sw-b .mg { width: 32px; height: 32px; border-radius: 16px; }
+.phone .tb-nav { flex-shrink: 0; gap: 0; margin-left: 4px; }
+.phone .tb-ico { width: 44px; height: 44px; }
+.avatar { display: grid; place-items: center; width: 44px; height: 44px; }
+.avatar i { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--fill-2); font-style: normal; font-size: 12px; font-weight: 700; color: var(--text); }
+.phone .ghost { height: 460px; padding: 12px; }
+.phone .g-grid { grid-template-columns: 1fr; }
+.phone .g-grid div { height: 180px; }
+.phone .g-title { width: 160px; }
+.menu-an { left: 8px; right: 8px; top: 52px; }
+.menu-an .m-item { min-height: 44px; font-size: 15px; }
+.scrim { position: absolute; inset: 0; background: rgba(0,0,0,.42); z-index: 4; }
+.sheet { position: absolute; z-index: 5; left: 0; right: 0; bottom: 0; background: var(--panel); border-radius: 14px 14px 0 0; box-shadow: 0 -1px 0 var(--panel-line); }
+.grab { width: 36px; height: 5px; margin: 8px auto 4px; border-radius: 3px; background: var(--fill-2); }
+.sheet h4 { padding: 6px 16px 8px; font-size: 16px; font-weight: 700; }
+.sheet .b-item { min-height: 60px; padding: 8px 16px; border-radius: 0; }
+.sheet .b-foot { padding: 10px 16px 20px; gap: 8px; }
+.sheet .b-foot span { min-height: 44px; font-size: 14px; }
+.notes { margin: 12px 2px 0; display: grid; gap: 4px; font-size: 12px; color: var(--text-2); }
+
+/* ---- v2 ---- */
+.div { width: 1px; height: 16px; flex-shrink: 0; margin: 0 2px; background: var(--panel-line); }
+.tb .sw-a { margin-left: -8px; padding: 0 6px 0 8px; }
+.tb .sw-a:hover { background: var(--fill); }
+.m-label { padding: 10px 14px 4px; }
+.m-item .nm { min-width: 0; flex: 1; }
+.m-item .right { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; font-size: 12px; font-weight: 400; color: var(--text-2); }
+.m-item.cur .right { color: color-mix(in srgb, var(--accent) 80%, var(--text)); }
+.tag { display: inline-flex; align-items: center; height: 18px; padding: 0 5px; border-radius: 3px; font-size: 11px; font-weight: 600; color: var(--text-2); box-shadow: inset 0 0 0 1px var(--panel-line); }
+.m-item.add { color: var(--accent); font-weight: 600; }
+.m-item.all { color: var(--text-2); }
+.menu-a { left: 114px; width: 320px; }
+.phone .div { margin: 0 6px; height: 18px; }
+.phone .tb .sw-a { margin-left: -6px; padding: 0 6px; }
+.phone .tb { gap: 4px; }
+/* ---- v3 ---- */
+.m-item { padding-top: 6px; padding-bottom: 6px; }
+.m-item .nm { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.m-item .n { line-height: 20px; }
+.m-item .sub { font-size: 12px; line-height: 16px; font-weight: 400; color: var(--text-2); }
+.m-item > .tag { align-self: flex-start; margin-top: 1px; }
+.m-item.add, .m-item.all { color: var(--text-2); font-weight: 400; cursor: pointer; }
+.m-item.add:hover, .m-item.all:hover { background: var(--panel-hover); color: var(--text); }
+.menu-an .m-item { min-height: 44px; }
+</style>
+</head>
+<body>
+<button id="mode" class="mode" type="button" onclick="flipTheme()"><svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16"><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.75a6.25 6.25 0 0 1 0 12.5z" fill="currentColor"/></svg><span>다크로 보기</span></button>
+<header class="ask">
+  <p class="ask-path">dayLine 여러 프로젝트 · 상단 바의 프로젝트 전환기 · 3차 시안</p>
+  <h1>프로젝트 전환기, 고른 대로 맞췄어요</h1>
+  <div class="chg"><b>v2 에서 바뀐 점</b>메뉴 줄만 바꿨어요.
+    <ul><li>"내 할 일 N"을 프로젝트 이름 아래 둘째 줄로 옮겼어요(작은 회색 글자, 지금 프로젝트도 이름만 파랗게).</li>
+    <li>"관리자" 표시는 첫째 줄 오른쪽에 그대로 있어요.</li>
+    <li>"프로젝트 추가"를 "모든 프로젝트 보기"와 같은 보통 굵기 · 회색으로 낮췄어요. 마우스를 올리면 바탕이 바뀌어요.</li></ul></div>
+</header>
+<div class="single" aria-hidden="true">
+  <div class="stack">
+    <div><span class="cap">닫힘</span><div class="win"><div class="tb"><span class="logo"><svg viewBox="0 0 16 16" width="16" height="16"><rect x="1" y="1" width="6" height="6" rx="1" fill="currentColor"/><rect x="9" y="1" width="6" height="6" rx="1" fill="currentColor" opacity=".55"/><rect x="1" y="9" width="6" height="6" rx="1" fill="currentColor" opacity=".55"/><rect x="9" y="9" width="6" height="6" rx="1" fill="currentColor" opacity=".3"/></svg>dayLine</span><span class="div"></span><span class="sw-a" title="dayLine"><span class="truncate">dayLine</span><svg class="chev" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.5 8 3.5l3 3M5 9.5l3 3 3-3"/></svg></span><span class="tb-nav"><span class="tb-link">팀원</span><span class="tb-link">설정</span><span class="btn-ghost">관리</span><span class="tb-ico"><svg viewBox="0 0 16 16" width="15" height="15"><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.75a6.25 6.25 0 0 1 0 12.5z" fill="currentColor"/></svg></span><span class="tb-me">이서준</span></span></div></div></div>
+    <div><span class="cap">열림 (파란 테두리 줄은 키보드로 고르고 있는 항목이에요)</span><div class="win" style="position:relative"><div class="tb"><span class="logo"><svg viewBox="0 0 16 16" width="16" height="16"><rect x="1" y="1" width="6" height="6" rx="1" fill="currentColor"/><rect x="9" y="1" width="6" height="6" rx="1" fill="currentColor" opacity=".55"/><rect x="1" y="9" width="6" height="6" rx="1" fill="currentColor" opacity=".55"/><rect x="9" y="9" width="6" height="6" rx="1" fill="currentColor" opacity=".3"/></svg>dayLine</span><span class="div"></span><span class="sw-a open" title="dayLine"><span class="truncate">dayLine</span><svg class="chev" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.5 8 3.5l3 3M5 9.5l3 3 3-3"/></svg></span><span class="tb-nav"><span class="tb-link">팀원</span><span class="tb-link">설정</span><span class="btn-ghost">관리</span><span class="tb-ico"><svg viewBox="0 0 16 16" width="15" height="15"><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.75a6.25 6.25 0 0 1 0 12.5z" fill="currentColor"/></svg></span><span class="tb-me">이서준</span></span></div><div class="ghost" style="height:300px"><div class="g-title"></div><div class="g-grid"><div></div><div></div><div></div></div></div><div class="menu menu-a"><p class="m-label label">내 프로젝트</p><div class="m-list"><div class="m-item cur" aria-current="true" title="dayLine"><span class="nm"><span class="n truncate">dayLine</span><span class="sub">내 할 일 <span class="num">3</span></span></span><span class="tag">관리자</span></div><div class="m-item kb" title="동아리 앱"><span class="nm"><span class="n truncate">동아리 앱</span><span class="sub">내 할 일 <span class="num">5</span></span></span><span class="tag">관리자</span></div><div class="m-item" title="졸업작품: 실시간 수어 번역 웹앱 프로토타입"><span class="nm"><span class="n truncate">졸업작품: 실시간 수어 번역 웹앱 프로토타입</span><span class="sub">내 할 일 <span class="num">0</span></span></span></div><div class="m-div"></div><div class="m-item add">프로젝트 추가</div><div class="m-item all">모든 프로젝트 보기</div></div></div></div></div>
+    <div><span class="cap">휴대폰 390px · 이름이 길 때 (닫힘 / 열림)</span>
+      <div class="phones">
+        <div><div class="win phone"><div class="tb"><span class="logo"><svg viewBox="0 0 16 16" width="18" height="18"><rect x="1" y="1" width="6" height="6" rx="1" fill="currentColor"/><rect x="9" y="1" width="6" height="6" rx="1" fill="currentColor" opacity=".55"/><rect x="1" y="9" width="6" height="6" rx="1" fill="currentColor" opacity=".55"/><rect x="9" y="9" width="6" height="6" rx="1" fill="currentColor" opacity=".3"/></svg>dayLine</span><span class="div"></span><span class="sw-a" title="졸업작품: 실시간 수어 번역 웹앱 프로토타입"><span class="truncate">졸업작품: 실시간 수어 번역 웹앱 프로토타입</span><svg class="chev" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.5 8 3.5l3 3M5 9.5l3 3 3-3"/></svg></span><span class="tb-nav"><span class="tb-ico"><svg viewBox="0 0 16 16" width="15" height="15"><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.75a6.25 6.25 0 0 1 0 12.5z" fill="currentColor"/></svg></span><span class="avatar"><i>서</i></span></span></div><div class="ghost" style="height:380px"><div class="g-title"></div><div class="g-grid"><div></div><div></div></div></div></div></div>
+        <div><div class="win phone" style="position:relative"><div class="tb"><span class="logo"><svg viewBox="0 0 16 16" width="18" height="18"><rect x="1" y="1" width="6" height="6" rx="1" fill="currentColor"/><rect x="9" y="1" width="6" height="6" rx="1" fill="currentColor" opacity=".55"/><rect x="1" y="9" width="6" height="6" rx="1" fill="currentColor" opacity=".55"/><rect x="9" y="9" width="6" height="6" rx="1" fill="currentColor" opacity=".3"/></svg>dayLine</span><span class="div"></span><span class="sw-a open" title="졸업작품: 실시간 수어 번역 웹앱 프로토타입"><span class="truncate">졸업작품: 실시간 수어 번역 웹앱 프로토타입</span><svg class="chev" viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.5 8 3.5l3 3M5 9.5l3 3 3-3"/></svg></span><span class="tb-nav"><span class="tb-ico"><svg viewBox="0 0 16 16" width="15" height="15"><circle cx="8" cy="8" r="6.25" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.75a6.25 6.25 0 0 1 0 12.5z" fill="currentColor"/></svg></span><span class="avatar"><i>서</i></span></span></div><div class="ghost" style="height:380px"><div class="g-title"></div><div class="g-grid"><div></div><div></div></div></div><div class="menu menu-an"><p class="m-label label">내 프로젝트</p><div class="m-list"><div class="m-item cur" aria-current="true" title="졸업작품: 실시간 수어 번역 웹앱 프로토타입"><span class="nm"><span class="n truncate">졸업작품: 실시간 수어 번역 웹앱 프로토타입</span><span class="sub">내 할 일 <span class="num">0</span></span></span></div><div class="m-item" title="dayLine"><span class="nm"><span class="n truncate">dayLine</span><span class="sub">내 할 일 <span class="num">3</span></span></span><span class="tag">관리자</span></div><div class="m-item" title="동아리 앱"><span class="nm"><span class="n truncate">동아리 앱</span><span class="sub">내 할 일 <span class="num">5</span></span></span><span class="tag">관리자</span></div><div class="m-div"></div><div class="m-item add">프로젝트 추가</div><div class="m-item all">모든 프로젝트 보기</div></div></div></div></div>
+      </div>
+      <div class="notes"><span>휴대폰에서는 로고 글자를 숨기고 네모 표시만 남겨요. 팀원 · 설정 · 관리는 오른쪽 이름(서) 메뉴 안으로 들어가요. 메뉴 줄 높이는 44px 이에요.</span></div>
+    </div>
+  </div>
+</div>
+</body>
+</html>
