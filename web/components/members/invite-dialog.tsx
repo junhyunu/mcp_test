@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, useTransition } from "react";
 import { DialogShell } from "@/components/dash/dialog";
+import { FieldLabel } from "@/components/field-label";
 import { CopyButton } from "@/components/copy-button";
 import { createInviteLink, inviteMember, revokeInviteLink } from "@/app/p/[slug]/members/actions";
 import { expiryLabel, INVITEE_MAX, LINK_DAYS, normalizeInvitee, type LinkDays } from "@/lib/members";
@@ -452,13 +453,14 @@ function DirectTab({ slug }: { slug: string }) {
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-3">
       <div className="flex flex-col gap-1.5">
-        <label htmlFor={`${id}-invitee`} className="text-[12px] font-medium text-text-2">
+        <FieldLabel htmlFor={`${id}-invitee`} required>
           깃허브 아이디 또는 이메일
-        </label>
+        </FieldLabel>
         <input
           ref={field}
           id={`${id}-invitee`}
           name="invitee"
+          required
           value={value}
           onChange={(e) => {
             setValue(e.target.value);

@@ -4,6 +4,7 @@ import { useActionState, useId, useMemo, useRef, useState } from "react";
 import { updateProject } from "@/app/p/[slug]/settings/actions";
 import type { FormState } from "@/app/actions";
 import { CopyButton } from "@/components/copy-button";
+import { FieldLabel, RequiredLegend } from "@/components/field-label";
 import { charCount, PROJECT_DESC_MAX, PROJECT_NAME_MAX } from "@/lib/project-settings";
 
 const tall = "h-11 min-h-11 sm:h-10 sm:min-h-10";
@@ -19,14 +20,14 @@ function Counter({ id, n, max }: { id: string; n: number; max: number }) {
   );
 }
 
-/** 주소: 읽기 전용 + 복사. 누르면 전체가 선택된다 */
+/** 프로젝트 주소: 읽기 전용 + 복사. 누르면 전체가 선택된다 */
 function AddressField({ url }: { url: string }) {
   const ref = useRef<HTMLInputElement>(null);
   const id = useId();
   return (
     <div className="flex flex-col gap-1.5">
       <label htmlFor={id} className="text-[12px] font-medium text-text-2">
-        주소
+        프로젝트 주소
       </label>
       <div className="flex gap-2">
         <input
@@ -39,7 +40,7 @@ function AddressField({ url }: { url: string }) {
           aria-describedby={`${id}-hint`}
           className={`input num min-w-0 flex-1 bg-panel-head text-[13px] text-text-2 ${tall}`}
         />
-        <CopyButton text={url} label="복사" name="주소 복사" selectTarget={ref} />
+        <CopyButton text={url} label="복사" name="프로젝트 주소 복사" selectTarget={ref} />
       </div>
       <p id={`${id}-hint`} className="text-[12px] text-text-2">
         주소는 프로젝트를 만들 때 정해서 바꿀 수 없어요.
@@ -105,11 +106,12 @@ export function ProjectInfoForm({
 
   return (
     <form action={action} className="flex flex-col gap-4 p-4" noValidate>
+      <RequiredLegend className="-mb-1" />
       <div className="flex flex-col gap-1.5">
         <div className="flex items-baseline justify-between gap-3">
-          <label htmlFor={nameId} className="text-[12px] font-medium text-text-2">
+          <FieldLabel htmlFor={nameId} required>
             이름
-          </label>
+          </FieldLabel>
           <Counter id={`${nameId}-count`} n={nameLen} max={PROJECT_NAME_MAX} />
         </div>
         <input

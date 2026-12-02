@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import type { Role } from "@/lib/data";
 import { ROLE_LIST } from "@/lib/ui";
 import { GITHUB_ID_MAX } from "@/lib/profile";
+import { FieldLabel } from "@/components/field-label";
 import { updateMyInfo } from "@/app/settings/actions";
 import type { FormState } from "@/app/actions";
 
@@ -13,10 +14,13 @@ function Field({
   label,
   hint,
   error,
+  required,
   children,
 }: {
   name: string;
   label: string;
+  /** 꼭 적을 칸: 라벨 뒤 빨간 * (칸에는 required 를 함께 둔다) */
+  required?: boolean;
   hint?: string;
   error?: string;
   children: (a11y: { id: string; "aria-invalid"?: true; "aria-describedby"?: string }) => React.ReactNode;
@@ -25,9 +29,9 @@ function Field({
   const described = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ");
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-[12px] font-medium text-text-2">
+      <FieldLabel htmlFor={id} required={required}>
         {label}
-      </label>
+      </FieldLabel>
       {children({ id, "aria-invalid": error ? true : undefined, "aria-describedby": described || undefined })}
       {hint && (
         <p id={`${id}-hint`} className="text-[12px] text-text-3">
@@ -50,7 +54,7 @@ export function MyInfoForm({ me }: { me: { github_id: string; name: string; role
 
   return (
     <form action={action} className="flex flex-col gap-3 p-4">
-      <Field name="github_id" label="깃허브 아이디" hint="바꾸면 모든 프로젝트의 내 할 일과 기록에도 함께 반영돼요." error={errorFor("github_id")}>
+      <Field name="github_id" label="깃허브 아이디" required hint="바꾸면 모든 프로젝트의 내 할 일과 기록에도 함께 반영돼요." error={errorFor("github_id")}>
         {(a11y) => (
           <input
             {...a11y}
@@ -64,14 +68,14 @@ export function MyInfoForm({ me }: { me: { github_id: string; name: string; role
           />
         )}
       </Field>
-      <Field name="name" label="이름" error={errorFor("name")}>
+      <Field name="name" label="이름" required error={errorFor("name")}>
         {(a11y) => (
           <input {...a11y} name="name" required maxLength={40} defaultValue={state?.values?.name ?? me.name} className="input h-11 min-h-11 sm:h-10 sm:min-h-10" />
         )}
       </Field>
-      <Field name="role" label="기본 직군" hint="프로젝트마다 다르게 바꿀 수 있어요" error={errorFor("role")}>
+      <Field name="role" label="기본 직군" required hint="프로젝트마다 다르게 바꿀 수 있어요" error={errorFor("role")}>
         {(a11y) => (
-          <select {...a11y} name="role" defaultValue={state?.values?.role ?? me.role} className="input h-11 min-h-11 w-full sm:h-10 sm:min-h-10 sm:w-[200px]">
+          <select {...a11y} name="role" required defaultValue={state?.values?.role ?? me.role} className="input h-11 min-h-11 w-full sm:h-10 sm:min-h-10 sm:w-[200px]">
             {ROLE_LIST.map((r) => (
               <option key={r} value={r}>
                 {r}

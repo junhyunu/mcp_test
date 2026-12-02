@@ -5,6 +5,7 @@ import type { ApiKey } from "@/lib/data";
 import { createKey, revokeKey, type KeyState } from "@/app/settings/actions";
 import { Panel } from "@/components/dash/panel";
 import { ConfirmButton } from "@/components/confirm-button";
+import { RequiredMark } from "@/components/field-label";
 
 const fmt = (iso: string | null) =>
   iso
@@ -51,7 +52,10 @@ export function KeyManager({ keys }: { keys: ApiKey[] }) {
         <Panel id="new-key" label="새 키 만들기">
           <form action={action} className="flex flex-col gap-3 p-4">
             <label className="flex flex-col gap-1.5">
-              <span className="text-[12px] font-medium text-text-2">키 이름</span>
+              <span className="text-[12px] font-medium text-text-2">
+                키 이름
+                <RequiredMark />
+              </span>
               <input
                 name="label"
                 value={label}

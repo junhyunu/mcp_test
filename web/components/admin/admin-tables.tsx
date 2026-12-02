@@ -7,6 +7,7 @@ import { STATUS_LIST, taskNo } from "@/lib/ui";
 import { manageHref } from "@/lib/members";
 import { adminDeleteLog, adminDeleteTask, adminSaveLog, adminSaveTask } from "@/app/p/[slug]/admin/actions";
 import { DialogShell } from "@/components/dash/dialog";
+import { RequiredMark } from "@/components/field-label";
 
 // 관리 표 (관리 화면의 할 일 · 작업 기록 탭): 할 일 · 작업 기록을 줄마다 바로 고친다.
 // 넓은 화면(lg)은 한 줄 표, 좁은 화면은 칸마다 라벨이 붙은 카드로 쌓인다 (가로 스크롤 없음).
@@ -21,19 +22,22 @@ const ctrl = `input w-full min-w-0 text-[13px] ${tall}`;
 const dangerBtn = `btn-ghost text-danger shadow-[inset_0_0_0_1px_var(--danger)] ${tall}`;
 
 /** 좁은 화면에서만 보이는 칸 라벨 (넓은 화면에서는 화면 읽기용으로 남는다. 머리글 줄이 같은 글자를 보여 준다) */
-function Cell({ label, className = "", children }: { label: string; className?: string; children: React.ReactNode }) {
+function Cell({ label, required, className = "", children }: { label: string; required?: boolean; className?: string; children: React.ReactNode }) {
   return (
     <label className={`flex min-w-0 flex-col gap-1 ${className}`}>
-      <span className="text-[11px] font-medium text-text-2 lg:sr-only">{label}</span>
+      <span className="text-[11px] font-medium text-text-2 lg:sr-only">
+        {label}
+        {required && <RequiredMark />}
+      </span>
       {children}
     </label>
   );
 }
 
-function PersonSelect({ label, value, onChange, people, placeholder }: { label: string; value: string; onChange: (v: string) => void; people: PersonOption[]; placeholder: string }) {
+function PersonSelect({ label, value, onChange, people, placeholder, required }: { label: string; value: string; onChange: (v: string) => void; people: PersonOption[]; placeholder: string; required?: boolean }) {
   return (
-    <Cell label={label}>
-      <select value={value} onChange={(e) => onChange(e.target.value)} className={ctrl}>
+    <Cell label={label} required={required}>
+      <select value={value} onChange={(e) => onChange(e.target.value)} aria-required={required || undefined} className={ctrl}>
         <option value="" disabled={placeholder !== "담당자 없음"}>
           {placeholder}
         </option>
@@ -219,9 +223,10 @@ function TaskRow({
           <span className={`num w-10 shrink-0 pb-3 text-[12px] lg:w-auto lg:pb-2.5 ${t ? "text-text-2" : "font-sans font-semibold text-accent"}`}>
             {t ? taskNo(t.no) : "새"}
           </span>
-          <Cell label="제목" className="flex-1">
+          <Cell label="제목" required className="flex-1">
             <input
               value={v.title}
+              aria-required="true"
               title={v.title.length > 30 ? v.title : undefined}
               maxLength={100}
               placeholder={t ? "" : "새 할 일 제목"}
@@ -230,9 +235,9 @@ function TaskRow({
             />
           </Cell>
         </div>
-        <PersonSelect label="담당자" value={v.assignee} onChange={(a) => set({ assignee: a })} people={people} placeholder={t ? "담당자 없음" : "담당자 고르기"} />
-        <Cell label="상태">
-          <select value={v.status} onChange={(e) => set({ status: e.target.value })} className={ctrl}>
+        <PersonSelect label="담당자" value={v.assignee} onChange={(a) => set({ assignee: a })} people={people} placeholder={t ? "담당자 없음" : "담당자 고르기"} required={!t} />
+        <Cell label="상태" required>
+          <select aria-required="true" value={v.status} onChange={(e) => set({ status: e.target.value })} className={ctrl}>
             {STATUS_LIST.map((s) => (
               <option key={s} value={s}>
                 {s}
@@ -240,7 +245,7 @@ function TaskRow({
             ))}
           </select>
         </Cell>
-        <Cell label="마감" className="col-span-2 sm:col-span-1">
+        <Cell label="마감 (선택)" className="col-span-2 sm:col-span-1">
           <input
             type="date"
             value={v.due_date}
@@ -367,10 +372,11 @@ function LogRow({
         <span className={`num col-span-2 text-[12px] lg:col-span-1 lg:pb-2.5 ${l ? "text-text-2" : "font-sans font-semibold text-accent"}`}>
           {l ? l.when : "새 기록"}
         </span>
-        <PersonSelect label="기록한 사람" value={v.member} onChange={(m) => set({ member: m })} people={people} placeholder="팀원 고르기" />
-        <Cell label="할 일">
+        <PersonSelect label="기록한 사람" value={v.member} onChange={(m) => set({ member: m })} people={people} placeholder="팀원 고르기" required />
+        <Cell label="할 일" required>
           <select
             value={v.task_id || ""}
+            aria-required="true"
             onChange={(e) => set({ task_id: Number(e.target.value) })}
             title={task ? `${taskNo(task.no)} ${task.title}` : undefined}
             className={ctrl}
@@ -385,7 +391,7 @@ function LogRow({
             ))}
           </select>
         </Cell>
-        <Cell label="메모" className="col-span-2 lg:col-span-1">
+        <Cell label="메모 (선택)" className="col-span-2 lg:col-span-1">
           <input value={v.note} maxLength={200} placeholder="메모 (선택)" title={v.note.length > 30 ? v.note : undefined} onChange={(e) => set({ note: e.target.value })} className={ctrl} />
         </Cell>
         <div className="col-span-2 flex items-center justify-end gap-2 lg:col-span-1">

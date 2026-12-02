@@ -6,11 +6,15 @@ import type { FormState } from "@/app/actions";
 import { addTask, logWork } from "@/app/p/[slug]/actions";
 import { Dialog } from "@/components/dash/dialog";
 import { taskNo } from "@/lib/ui";
+import { RequiredLegend, RequiredMark } from "@/components/field-label";
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function Field({ label, required, children }: { label: string; required?: boolean; children: React.ReactNode }) {
   return (
     <label className="flex flex-col gap-1.5">
-      <span className="text-[12px] font-medium text-text-2">{label}</span>
+      <span className="text-[12px] font-medium text-text-2">
+        {label}
+        {required && <RequiredMark />}
+      </span>
       {children}
     </label>
   );
@@ -49,7 +53,8 @@ export function AddTaskForm({ slug, close }: { slug: string; close: () => void }
 
   return (
     <form ref={form} action={action} className="flex flex-col gap-3">
-      <Field label="제목">
+      <RequiredLegend />
+      <Field label="제목" required>
         <input name="title" required maxLength={100} autoFocus defaultValue={state?.values?.title} className="input" placeholder="무엇을 할까요" />
       </Field>
       <Field label="마감일 (선택)">
@@ -84,7 +89,8 @@ export function LogWorkForm({ slug, close, tasks, me }: { slug: string; close: (
 
   return (
     <form ref={form} action={action} className="flex flex-col gap-3">
-      <Field label="할 일">
+      <RequiredLegend />
+      <Field label="할 일" required>
         <select
           name="task_id"
           required

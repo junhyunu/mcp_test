@@ -6,6 +6,7 @@ import { useFormStatus } from "react-dom";
 import { resendConfirmation, signIn, signInWithGoogle, signUp, type FormState } from "@/app/actions";
 import { forgotPath, PASSWORD_HINT, type LoginErrorKey } from "@/lib/auth-form";
 import { PasswordField } from "@/components/password-field";
+import { FieldLabel } from "@/components/field-label";
 
 /** 구글 표기 지침의 G 로고 (색 · 모양을 바꾸지 않는다) */
 function GoogleMark() {
@@ -121,9 +122,9 @@ export function LoginForm({ next, initialMode = "in", error }: Props) {
       <form key={mode} action={mode === "in" ? inAction : upAction} className="mt-4 flex flex-col gap-3">
         <input type="hidden" name="next" value={next} />
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="login-email" className="text-[12px] font-medium text-text-2">
+          <FieldLabel htmlFor="login-email" required>
             이메일
-          </label>
+          </FieldLabel>
           <input
             id="login-email"
             name="email"

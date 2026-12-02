@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import { registerMember, type FormState } from "@/app/actions";
 import { ROLE_LIST } from "@/lib/ui";
 import { GITHUB_ID_MAX } from "@/lib/profile";
+import { FieldLabel } from "@/components/field-label";
 
 /** 라벨 · 칸 · 도움말 · 그 칸의 오류(바로 아래) */
 function Field({
@@ -11,10 +12,13 @@ function Field({
   label,
   hint,
   error,
+  required,
   children,
 }: {
   name: string;
   label: string;
+  /** 꼭 적을 칸: 라벨 뒤 빨간 * (칸에는 required 를 함께 둔다) */
+  required?: boolean;
   hint?: string;
   error?: string;
   children: (a11y: { id: string; "aria-invalid"?: true; "aria-describedby"?: string }) => React.ReactNode;
@@ -23,9 +27,9 @@ function Field({
   const described = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ");
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-[12px] font-medium text-text-2">
+      <FieldLabel htmlFor={id} required={required}>
         {label}
-      </label>
+      </FieldLabel>
       {children({ id, "aria-invalid": error ? true : undefined, "aria-describedby": described || undefined })}
       {hint && (
         <p id={`${id}-hint`} className="text-[12px] text-text-3">
@@ -50,7 +54,7 @@ export function RegisterForm({ next, suggestedName = "" }: { next: string; sugge
   return (
     <form action={action} className="flex flex-col gap-4">
       <input type="hidden" name="next" value={next} />
-      <Field name="github_id" label="깃허브 아이디" hint="팀원에게 보이는 아이디예요. 나중에 내 정보에서 바꿀 수 있어요." error={errorFor("github_id")}>
+      <Field name="github_id" label="깃허브 아이디" required hint="팀원에게 보이는 아이디예요. 나중에 내 정보에서 바꿀 수 있어요." error={errorFor("github_id")}>
         {(a11y) => (
           <input
             {...a11y}
@@ -65,7 +69,7 @@ export function RegisterForm({ next, suggestedName = "" }: { next: string; sugge
           />
         )}
       </Field>
-      <Field name="name" label="이름" error={errorFor("name")}>
+      <Field name="name" label="이름" required error={errorFor("name")}>
         {(a11y) => (
           <input
             {...a11y}
@@ -78,7 +82,7 @@ export function RegisterForm({ next, suggestedName = "" }: { next: string; sugge
           />
         )}
       </Field>
-      <Field name="role" label="기본 직군" hint="프로젝트마다 다르게 바꿀 수 있어요" error={errorFor("role")}>
+      <Field name="role" label="기본 직군" required hint="프로젝트마다 다르게 바꿀 수 있어요" error={errorFor("role")}>
         {(a11y) => (
           <select {...a11y} name="role" required defaultValue={state?.values?.role ?? ""} className="input">
             <option value="" disabled>

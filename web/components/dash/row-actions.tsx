@@ -5,6 +5,7 @@ import type { Task, WorkLog } from "@/lib/data";
 import { deleteLog, deleteTask, updateLog, updateTask } from "@/app/p/[slug]/actions";
 import { ConfirmButton } from "@/components/confirm-button";
 import { Dialog } from "@/components/dash/dialog";
+import { RequiredLegend, RequiredMark } from "@/components/field-label";
 
 /*
  * 행 끝의 수정 · 삭제 아이콘.
@@ -39,10 +40,13 @@ function TrashIcon() {
   );
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function Field({ label, required, children }: { label: string; required?: boolean; children: React.ReactNode }) {
   return (
     <label className="flex flex-col gap-1.5">
-      <span className="text-[12px] font-medium text-text-2">{label}</span>
+      <span className="text-[12px] font-medium text-text-2">
+        {label}
+        {required && <RequiredMark />}
+      </span>
       {children}
     </label>
   );
@@ -88,10 +92,11 @@ function EditTaskForm({ slug, task, close }: { slug: string; task: Task; close: 
         });
       }}
     >
-      <Field label="제목">
+      <RequiredLegend />
+      <Field label="제목" required>
         <input name="title" required maxLength={100} defaultValue={task.title} className="input" />
       </Field>
-      <Field label="마감일">
+      <Field label="마감일 (선택)">
         <input name="due_date" type="date" defaultValue={task.due_date ?? ""} className="input num" />
       </Field>
       <SaveRow pending={pending} error={error} close={close} />
@@ -146,7 +151,7 @@ function EditLogForm({ slug, log, close }: { slug: string; log: WorkLog; close: 
         });
       }}
     >
-      <Field label="메모">
+      <Field label="메모 (선택)">
         <input name="note" maxLength={200} defaultValue={log.note ?? ""} className="input" />
       </Field>
       <SaveRow pending={pending} error={error} close={close} />

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useActionState, useState } from "react";
 import { requestPasswordReset, type FormState } from "@/app/actions";
 import { loginPath } from "@/lib/next-path";
+import { FieldLabel } from "@/components/field-label";
 
 const textLink =
   "inline-flex h-11 shrink-0 items-center rounded text-[13px] font-medium text-text-2 underline decoration-text-3 underline-offset-[3px] hover:text-text hover:decoration-text sm:h-10";
@@ -54,9 +55,9 @@ export function ForgotForm({ next }: { next: string }) {
     <form action={action} className="flex flex-col gap-3 px-5 pb-5 pt-4">
       <input type="hidden" name="next" value={next} />
       <div className="flex flex-col gap-1.5">
-        <label htmlFor="forgot-email" className="text-[12px] font-medium text-text-2">
+        <FieldLabel htmlFor="forgot-email" required>
           이메일
-        </label>
+        </FieldLabel>
         <input
           id="forgot-email"
           name="email"

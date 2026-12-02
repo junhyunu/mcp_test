@@ -1,9 +1,10 @@
 "use client";
 
-import { createContext, startTransition, useActionState, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { createContext, startTransition, useActionState, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { FormState } from "@/app/actions";
 import { createProject } from "@/app/projects/actions";
 import { DialogShell } from "@/components/dash/dialog";
+import { FieldLabel, RequiredLegend } from "@/components/field-label";
 import { isValidSlug, suggestSlug } from "@/lib/slug";
 import { randomSlugTail, SLUG_RULE } from "@/lib/projects";
 import { ROLE_LIST } from "@/lib/ui";
@@ -60,6 +61,11 @@ export function NewProjectButton({ className, children }: { className?: string; 
 }
 
 type Field = "name" | "slug" | "description" | "role";
+
+const SLUG_PLACEHOLDER = "my-app";
+const noop = () => () => {};
+/** 지금 열린 사이트의 호스트 (예: dayline.vercel.app). 서버 렌더에서는 비워 둔다 */
+const useHost = () => useSyncExternalStore(noop, () => window.location.host, () => "");
 
 function NewProjectForm({ defaultRole, close }: { defaultRole: string; close: () => void }) {
   const [state, action, pending] = useActionState<FormState, FormData>(createProject, undefined);
@@ -133,15 +139,19 @@ function NewProjectForm({ defaultRole, close }: { defaultRole: string; close: ()
     return { id: `np-${f}`, "aria-invalid": err ? true : undefined, "aria-describedby": ids || undefined } as const;
   };
 
+  const host = useHost();
+
   return (
     <form ref={form} onSubmit={onSubmit} noValidate className="flex flex-col gap-4 break-keep">
+      <RequiredLegend className="-mb-1" />
       <div className="flex flex-col gap-1.5">
-        <label htmlFor="np-name" className="text-[12px] font-medium text-text-2">
+        <FieldLabel htmlFor="np-name" required>
           프로젝트 이름
-        </label>
+        </FieldLabel>
         <input
           {...a11y("name")}
           name="name"
+          required
           value={name}
           onChange={(e) => onName(e.target.value)}
           maxLength={40}
@@ -153,9 +163,9 @@ function NewProjectForm({ defaultRole, close }: { defaultRole: string; close: ()
       </div>
 
       <div className="flex flex-col gap-1.5">
-        <label htmlFor="np-slug" className="text-[12px] font-medium text-text-2">
-          주소
-        </label>
+        <FieldLabel htmlFor="np-slug" required>
+          프로젝트 주소
+        </FieldLabel>
         <div
           className={`input flex h-11 items-center gap-0 px-0 sm:h-10 ${
             errorFor("slug")
@@ -169,6 +179,7 @@ function NewProjectForm({ defaultRole, close }: { defaultRole: string; close: ()
           <input
             {...a11y("slug", true)}
             name="slug"
+            required
             value={slug}
             onChange={(e) => {
               const v = e.target.value.toLowerCase();
@@ -185,11 +196,19 @@ function NewProjectForm({ defaultRole, close }: { defaultRole: string; close: ()
             autoCapitalize="none"
             spellCheck={false}
             inputMode="url"
+            placeholder={SLUG_PLACEHOLDER}
             className="num h-full min-w-0 flex-1 bg-transparent pl-0.5 pr-2.5 text-[13px] outline-none!"
           />
         </div>
+        {/* 만들어질 전체 주소 미리 보기 (아직 안 적었으면 예시를 흐리게) */}
+        <p className="num flex min-w-0 text-[12px] text-text-2" title={host ? `${host}/p/${slug || SLUG_PLACEHOLDER}` : undefined}>
+          <span className="shrink-0 font-sans">주소:&nbsp;</span>
+          <span dir="ltr" className="min-w-0 truncate">
+            {host}/p/{slug ? <span className="text-text">{slug}</span> : <span className="text-text-3">{SLUG_PLACEHOLDER}</span>}
+          </span>
+        </p>
         <p id="np-slug-hint" className="text-[12px] text-text-2">
-          주소는 나중에 바꿀 수 없어요
+          프로젝트 화면과 초대 링크에 쓰여요. 영문 소문자 · 숫자 · - 로 3~30자, 나중에 바꿀 수 없어요.
         </p>
         <FieldError field="slug" message={errorFor("slug")} />
       </div>
@@ -215,12 +234,13 @@ function NewProjectForm({ defaultRole, close }: { defaultRole: string; close: ()
       </div>
 
       <div className="flex flex-col gap-1.5">
-        <label htmlFor="np-role" className="text-[12px] font-medium text-text-2">
+        <FieldLabel htmlFor="np-role" required>
           내 직군
-        </label>
+        </FieldLabel>
         <select
           {...a11y("role", true)}
           name="role"
+          required
           value={role}
           onChange={(e) => {
             setRole(e.target.value);

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { FieldLabel } from "@/components/field-label";
 
 /**
  * 비밀번호 칸 + 보기/숨기기 버튼 (로그인 · 가입 · 새 비밀번호).
@@ -36,9 +37,9 @@ export function PasswordField({
 
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={id} className="text-[12px] font-medium text-text-2">
+      <FieldLabel htmlFor={id} required>
         {label}
-      </label>
+      </FieldLabel>
       <div className="relative">
         <input
           id={id}
