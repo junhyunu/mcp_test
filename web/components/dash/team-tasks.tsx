@@ -2,7 +2,17 @@
 
 import { useState } from "react";
 import type { Member, Task, WorkLog } from "@/lib/data";
-import { TASK_SORTS, teamTaskList, type TaskFilter, type TaskSort } from "@/lib/dashboard";
+import {
+  ASSIGNEE_ALL,
+  assigneeOptions,
+  resolveAssignee,
+  TASK_SORTS,
+  teamTaskList,
+  teamTasksEmpty,
+  type AssigneeFilter,
+  type TaskFilter,
+  type TaskSort,
+} from "@/lib/dashboard";
 import { displayName, shortDate, STATUS_DOT, STATUS_LIST, STATUS_TEXT, taskNo } from "@/lib/ui";
 import { Empty, Panel } from "@/components/dash/panel";
 import { FilledSelect } from "@/components/dash/filled-select";
@@ -11,7 +21,7 @@ import { StatusSelect } from "@/components/dash/task-row";
 
 const FILTERS: TaskFilter[] = ["전체", ...STATUS_LIST, "마감 7일"];
 
-// 팀 할 일 표: 누구나 보기, 내 것만 상태 변경 · 삭제. 거르기(상태 · 마감 7일) + 정렬 + 나 제외
+// 팀 할 일 표: 누구나 보기, 내 것만 상태 변경 · 삭제. 거르기(상태 · 마감 7일) + 정렬 + 담당
 export function TeamTasks({
   slug,
   tasks,
@@ -31,18 +41,15 @@ export function TeamTasks({
 }) {
   const [filter, setFilter] = useState<TaskFilter>(initialFilter);
   const [sort, setSort] = useState<TaskSort>("번호순");
-  const [excludeMe, setExcludeMe] = useState(false);
-  const without = excludeMe && me ? me : null;
-  const visible = teamTaskList(tasks, { today, filter, sort, excludeMe: without });
-  // 칸마다 숫자: 나 제외까지 반영한 개수
-  const count = (f: TaskFilter) => teamTaskList(tasks, { today, filter: f, excludeMe: without }).length;
+  const [assigneeRaw, setAssignee] = useState<AssigneeFilter>(ASSIGNEE_ALL);
+  // 담당 항목: 전체 · 나 · 나 제외 · 담당자 없음 + 할 일을 맡은 팀원. 고른 사람이 목록에서 사라지면 전체로
+  const options = assigneeOptions(tasks, members, me);
+  const assignee = resolveAssignee(assigneeRaw, options);
+  const visible = teamTaskList(tasks, { today, filter, sort, assignee, me });
+  // 칸마다 숫자: 고른 담당까지 반영한 개수
+  const count = (f: TaskFilter) => teamTaskList(tasks, { today, filter: f, assignee, me }).length;
   const name = (id: string | null) => displayName(members.find((m) => m.github_id === id));
-  const empty =
-    tasks.length === 0
-      ? "아직 할 일이 없습니다. 내 오늘에서 할 일을 추가하세요."
-      : without
-        ? `‘${filter}’ 중 내 것을 빼면 남는 할 일이 없습니다.`
-        : `‘${filter}’에 해당하는 할 일이 없습니다.`;
+  const empty = teamTasksEmpty(tasks.length, filter, assignee, members);
 
   return (
     <Panel
@@ -68,7 +75,7 @@ export function TeamTasks({
           <span aria-hidden className="hidden h-5 w-px bg-panel-line @min-[620px]:block" />
           {/* 좁으면 둘째 줄 */}
           {tasks.length > 0 && (
-            <div className="flex basis-full items-center gap-1 @min-[620px]:basis-auto">
+            <div className="flex min-w-0 basis-full items-center gap-2 @min-[620px]:basis-auto">
               <FilledSelect label="정렬" value={sort} onChange={(e) => setSort(e.target.value as TaskSort)}>
                 {TASK_SORTS.map((s) => (
                   <option key={s} value={s}>
@@ -76,11 +83,29 @@ export function TeamTasks({
                   </option>
                 ))}
               </FilledSelect>
-              {me && (
-                <Chip aria-pressed={excludeMe} on={excludeMe} onClick={() => setExcludeMe((v) => !v)}>
-                  나 제외
-                </Chip>
-              )}
+              <FilledSelect
+                label="담당"
+                value={assignee}
+                onChange={(e) => setAssignee(e.target.value)}
+                className="min-w-0"
+                selectClassName="max-w-[9.5rem]"
+              >
+                {options.special.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+                {/* 팀원은 묶음으로 나눠 보인다 (구분선 대신: 모든 브라우저 · 스크린리더에서 같게 보인다) */}
+                {options.people.length > 0 && (
+                  <optgroup label="팀원">
+                    {options.people.map((o) => (
+                      <option key={o.value} value={o.value}>
+                        {o.label}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+              </FilledSelect>
             </div>
           )}
           <span className="sr-only" aria-live="polite">
@@ -152,7 +177,7 @@ export function TeamTasks({
   );
 }
 
-// 거르기 칸 · 나 제외: 보이는 알약은 28px, 누르는 자리는 40px(휴대폰 44px). 켜지면 채움
+// 거르기 칸: 보이는 알약은 28px, 누르는 자리는 40px(휴대폰 44px). 켜지면 채움
 function Chip({ on, children, ...props }: React.ComponentProps<"button"> & { on: boolean }) {
   return (
     <button

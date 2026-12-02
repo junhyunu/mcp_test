@@ -2,7 +2,23 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Member, Task, WorkLog } from "./data";
-import { dueSoon, feedLogs, logAuthors, myToday, shortTime, teamCounts, teamTaskList, weekStartKst } from "./dashboard.ts";
+import {
+  ASSIGNEE_ALL,
+  ASSIGNEE_ME,
+  ASSIGNEE_NONE,
+  ASSIGNEE_NOT_ME,
+  assigneeOptions,
+  dueSoon,
+  feedLogs,
+  logAuthors,
+  myToday,
+  resolveAssignee,
+  shortTime,
+  teamCounts,
+  teamTaskList,
+  teamTasksEmpty,
+  weekStartKst,
+} from "./dashboard.ts";
 
 const task = (p: Partial<Task> & { id: number }): Task => ({
   no: p.id, // 프로젝트 안 번호 (기본은 id 와 같게)
@@ -116,18 +132,28 @@ test("team_tasks_newest_first_tie_by_no", () => {
   assert.deepEqual(ids(tasks), [1, 2, 3, 4]);
 });
 
-test("team_tasks_exclude_me_keeps_unassigned", () => {
+test("team_tasks_assignee_all_me_not_me_none_member", () => {
   const tasks = [
     task({ id: 1, assignee: "me" }),
     task({ id: 2, assignee: "you" }),
-    task({ id: 3, assignee: null }), // 담당자 없음 → 남는다
+    task({ id: 3, assignee: null }), // 담당자 없음
+    task({ id: 4, assignee: "gone" }), // 나간 사람
   ];
-  assert.deepEqual(ids(teamTaskList(tasks, { today: "2026-11-17", excludeMe: "me" })), [2, 3]);
-  // 끄면(또는 내가 누군지 모르면) 그대로
-  assert.deepEqual(ids(teamTaskList(tasks, { today: "2026-11-17", excludeMe: null })), [1, 2, 3]);
+  const t = (assignee: string) => ids(teamTaskList(tasks, { today: "2026-11-17", assignee, me: "me" }));
+  assert.deepEqual(t(ASSIGNEE_ALL), [1, 2, 3, 4]);
+  assert.deepEqual(t(ASSIGNEE_ME), [1]);
+  assert.deepEqual(t(ASSIGNEE_NOT_ME), [2, 3, 4]); // 담당자 없는 할 일은 남는다
+  assert.deepEqual(t(ASSIGNEE_NONE), [3]);
+  assert.deepEqual(t("you"), [2]);
+  assert.deepEqual(t("gone"), [4]);
+  assert.deepEqual(t("nobody"), []);
+  // 기본은 전체
+  assert.deepEqual(ids(teamTaskList(tasks, { today: "2026-11-17" })), [1, 2, 3, 4]);
+  // 내가 누군지 모르면 나 · 나 제외는 거르지 않는다
+  assert.deepEqual(ids(teamTaskList(tasks, { today: "2026-11-17", assignee: ASSIGNEE_NOT_ME })), [1, 2, 3, 4]);
 });
 
-test("team_tasks_combine_status_due_sort_exclude", () => {
+test("team_tasks_combine_status_due_sort_assignee", () => {
   const today = "2026-11-17";
   const tasks = [
     task({ id: 1, no: 1, status: "진행 중", assignee: "me", created_at: "2026-11-15T00:00:00Z" }),
@@ -138,18 +164,82 @@ test("team_tasks_combine_status_due_sort_exclude", () => {
     task({ id: 6, no: 6, status: "완료", assignee: "you", due_date: "2026-11-18", created_at: "2026-11-17T00:00:00Z" }), // 완료 → 마감 7일 아님
     task({ id: 7, no: 7, status: "할 일", assignee: "you", due_date: "2026-12-30", created_at: "2026-11-17T00:00:00Z" }), // 먼 마감
   ];
-  const status = teamTaskList(tasks, { today, filter: "진행 중", sort: "최신순", excludeMe: "me" });
-  assert.deepEqual(ids(status), [3, 2]);
-  const due = teamTaskList(tasks, { today, filter: "마감 7일", sort: "최신순" });
-  assert.deepEqual(ids(due), [4, 5]);
-  assert.deepEqual(ids(teamTaskList(tasks, { today, filter: "마감 7일", excludeMe: "me" })), [4]);
+  const me = "me";
+  assert.deepEqual(ids(teamTaskList(tasks, { today, filter: "진행 중", sort: "최신순", assignee: ASSIGNEE_NOT_ME, me })), [3, 2]);
+  assert.deepEqual(ids(teamTaskList(tasks, { today, filter: "마감 7일", sort: "최신순" })), [4, 5]);
+  assert.deepEqual(ids(teamTaskList(tasks, { today, filter: "마감 7일", assignee: ASSIGNEE_NOT_ME, me })), [4]);
+  assert.deepEqual(ids(teamTaskList(tasks, { today, filter: "마감 7일", assignee: ASSIGNEE_ME, me })), [5]);
+  assert.deepEqual(ids(teamTaskList(tasks, { today, filter: "할 일", sort: "최신순", assignee: "you", me })), [7, 4]);
+  assert.deepEqual(ids(teamTaskList(tasks, { today, filter: "진행 중", assignee: ASSIGNEE_NONE, me })), [3]);
+  // 칩 숫자: 같은 담당으로 거른 개수
+  const count = (filter: "전체" | "할 일" | "진행 중" | "완료" | "마감 7일") =>
+    teamTaskList(tasks, { today, filter, assignee: "you", me }).length;
+  assert.deepEqual([count("전체"), count("할 일"), count("진행 중"), count("완료"), count("마감 7일")], [4, 2, 1, 1, 1]);
 });
 
 test("team_tasks_empty_results", () => {
   const tasks = [task({ id: 1, assignee: "me", status: "진행 중" })];
-  assert.deepEqual(teamTaskList(tasks, { today: "2026-11-17", excludeMe: "me" }), []);
+  assert.deepEqual(teamTaskList(tasks, { today: "2026-11-17", assignee: ASSIGNEE_NOT_ME, me: "me" }), []);
   assert.deepEqual(teamTaskList(tasks, { today: "2026-11-17", filter: "완료", sort: "최신순" }), []);
-  assert.deepEqual(teamTaskList([], { today: "2026-11-17", sort: "최신순", excludeMe: "me" }), []);
+  assert.deepEqual(teamTaskList([], { today: "2026-11-17", sort: "최신순", assignee: ASSIGNEE_ME, me: "me" }), []);
+});
+
+test("assignee_options_order_and_conditions", () => {
+  const members = [
+    member("me", { name: "전현우" }),
+    member("minji", { name: "김민지" }),
+    member("hayoon", { name: "하윤" }),
+    member("gone", { name: "가람", left: true }),
+    member("kicked", { name: "나래", removed: true }),
+    member("idle", { name: "나비" }), // 맡은 할 일이 없음 → 빠진다
+  ];
+  const tasks = [
+    task({ id: 1, assignee: "me" }),
+    task({ id: 2, assignee: "hayoon" }),
+    task({ id: 3, assignee: "minji" }),
+    task({ id: 4, assignee: "gone" }),
+    task({ id: 5, assignee: "kicked" }),
+    task({ id: 6, assignee: "minji" }),
+    task({ id: 7, assignee: "ghost" }), // 팀원 목록에 없는 아이디 → 아이디가 이름
+  ];
+  const o = assigneeOptions(tasks, members, "me");
+  assert.deepEqual(o.special.map((x) => x.label), ["전체", "나", "나 제외"]); // 담당자 없는 할 일이 없으면 그 항목도 없다
+  assert.deepEqual(
+    o.people.map((x) => x.label),
+    ["가람 (나감)", "김민지", "나래 (내보냄)", "하윤", "ghost"], // 한국어 정렬: 한글 뒤 영문
+  );
+  assert.ok(!o.people.some((x) => x.value === "me")); // 나는 "나"로 고른다
+  assert.deepEqual(o.people.map((x) => x.value), ["gone", "minji", "kicked", "hayoon", "ghost"]);
+
+  // 담당자 없는 할 일이 있으면 담당자 없음, 내가 팀원이 아니면 나 · 나 제외 없음
+  const o2 = assigneeOptions([...tasks, task({ id: 8, assignee: null })], members, undefined);
+  assert.deepEqual(o2.special.map((x) => x.label), ["전체", "담당자 없음"]);
+  assert.ok(o2.people.some((x) => x.value === "me"));
+  assert.deepEqual(assigneeOptions([], members, "me").people, []);
+});
+
+test("assignee_falls_back_to_all_when_gone", () => {
+  const members = [member("me"), member("minji", { name: "김민지" })];
+  const before = assigneeOptions([task({ id: 1, assignee: "minji" }), task({ id: 2, assignee: null })], members, "me");
+  assert.equal(resolveAssignee("minji", before), "minji");
+  assert.equal(resolveAssignee(ASSIGNEE_NONE, before), ASSIGNEE_NONE);
+  // 새로 불러온 뒤 김민지의 할 일 · 담당자 없는 할 일이 모두 사라짐
+  const after = assigneeOptions([task({ id: 3, assignee: "me" })], members, "me");
+  assert.equal(resolveAssignee("minji", after), ASSIGNEE_ALL);
+  assert.equal(resolveAssignee(ASSIGNEE_NONE, after), ASSIGNEE_ALL);
+  assert.equal(resolveAssignee(ASSIGNEE_ME, after), ASSIGNEE_ME);
+});
+
+test("team_tasks_empty_copy_reflects_assignee", () => {
+  const members = [member("minji", { name: "김민지" }), member("gone", { name: "가람", left: true })];
+  assert.match(teamTasksEmpty(0, "전체", ASSIGNEE_ALL, members), /아직 할 일이 없어요/);
+  assert.equal(teamTasksEmpty(3, "완료", ASSIGNEE_ALL, members), "‘완료’에 해당하는 할 일이 없어요.");
+  assert.equal(teamTasksEmpty(3, "전체", "minji", members), "김민지 님에게 맡겨진 할 일이 없어요.");
+  assert.equal(teamTasksEmpty(3, "진행 중", "minji", members), "김민지 님에게 맡겨진 ‘진행 중’ 할 일이 없어요.");
+  assert.equal(teamTasksEmpty(3, "전체", "gone", members), "가람 님에게 맡겨진 할 일이 없어요."); // 문장 안에서는 (나감) 없이
+  assert.equal(teamTasksEmpty(3, "마감 7일", ASSIGNEE_ME, members), "나에게 맡겨진 ‘마감 7일’ 할 일이 없어요.");
+  assert.equal(teamTasksEmpty(3, "할 일", ASSIGNEE_NOT_ME, members), "‘할 일’ 중 내 것을 빼면 남는 할 일이 없어요.");
+  assert.equal(teamTasksEmpty(3, "완료", ASSIGNEE_NONE, members), "담당자 없는 ‘완료’ 할 일이 없어요.");
 });
 
 // ---------- 최근 기록: 팀원별 보기 ----------
