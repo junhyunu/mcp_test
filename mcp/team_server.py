@@ -36,8 +36,9 @@ KST = timezone(timedelta(hours=9))  # 한국 시간
 STATUSES = ("할 일", "진행 중", "완료")
 READ_ONLY = ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False)
 
+LINE_MAX = 200  # search_docs 가 돌려주는 한 줄의 최대 글자 수 (잘린 쪽의 … 는 빼고)
+
 # 이 서버가 부를 수 있는 DB 함수. 모두 DB 에서 읽기 전용이다.
-LINE_MAX = 200  # search_docs 가 돌려주는 한 줄의 최대 글자 수
 READ_RPCS = frozenset({"mylog_projects", "team_tasks", "team_members", "team_logs"})
 
 server = MCPServer(
@@ -191,13 +192,27 @@ def _docs_dir() -> Path:
     return config.parent / "docs" if config is not None else DOCS_DIR
 
 
+def _snippet(line: str, kw: str) -> str:
+    """긴 줄은 LINE_MAX 자로 자른다. 키워드가 앞 LINE_MAX 자 뒤에 있으면 키워드 둘레를 보여 주고, 잘린 쪽에 … 를 붙인다."""
+    content = line.strip()
+    if len(content) <= LINE_MAX:
+        return content
+    at = content.lower().find(kw)
+    if at < 0 or at + len(kw) <= LINE_MAX:
+        return content[:LINE_MAX] + "…"
+    start = max(0, at - max(0, LINE_MAX - len(kw)) // 2)
+    end = min(len(content), start + LINE_MAX)
+    start = max(0, end - LINE_MAX)
+    return ("…" if start > 0 else "") + content[start:end] + ("…" if end < len(content) else "")
+
+
 @server.tool(title="문서_찾기", annotations=READ_ONLY)
 def search_docs(keyword: str) -> list[dict]:
     """[문서_찾기] docs 폴더의 기획서 · 회의록(.md)에서 키워드가 들어간 줄을 찾습니다.
 
     - keyword: 찾을 단어 (대소문자 무시).
     docs 폴더는 지금 폴더에서 위로 찾은 .dayline.json 옆의 docs/, 설정 파일이 없으면 dayLine 레포의 docs/ 입니다.
-    반환: 파일 이름 · 줄 번호 · 그 줄 내용 (최대 30개, 한 줄은 200자까지).
+    반환: 파일 이름 · 줄 번호 · 그 줄 내용 (최대 30개). 긴 줄은 키워드 둘레 200자 안팎만, 잘린 쪽에 … 를 붙여 돌려줍니다.
     UTF-8 이 아닌 글자는 깨진 채로 찾고, 읽을 수 없는 파일은 건너뜁니다.
     """
     kw = keyword.strip().lower()
@@ -212,10 +227,7 @@ def search_docs(keyword: str) -> list[dict]:
             continue
         for no, line in enumerate(text.splitlines(), start=1):
             if kw in line.lower():
-                content = line.strip()
-                if len(content) > LINE_MAX:
-                    content = content[:LINE_MAX] + "…"
-                hits.append({"파일": path.name, "줄": no, "내용": content})
+                hits.append({"파일": path.name, "줄": no, "내용": _snippet(line, kw)})
                 if len(hits) >= 30:
                     return hits
     return hits

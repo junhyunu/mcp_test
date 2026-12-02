@@ -1,6 +1,6 @@
 """프로젝트 정하기(project.py) 테스트 (표준 unittest, 네트워크 없음).
 
-실행: python -m unittest discover -s mcp -p "test_project.py" -v
+실행 (레포 루트에서): python -W error -m unittest discover -s mcp -p "test_*.py" -v
 """
 
 import json

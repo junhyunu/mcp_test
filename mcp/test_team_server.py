@@ -1,6 +1,6 @@
 """team MCP 서버 테스트 (표준 unittest, 네트워크 없음).
 
-실행: python -W error -m unittest discover -s mcp -p "test_team_server.py" -v
+실행 (레포 루트에서): python -W error -m unittest discover -s mcp -p "test_*.py" -v
 """
 
 import json
@@ -145,13 +145,30 @@ class TeamServerTest(unittest.TestCase):
         self.assertEqual(len(hits[0]["내용"]), team_server.LINE_MAX + 1)
         self.assertTrue(hits[0]["내용"].endswith("…"))
 
+    def test_search_docs_window_around_late_match(self):
+        (self.cwd / project.CONFIG_NAME).write_text('{ "project": "dayline" }', encoding="utf-8")
+        docs = self.cwd / "docs"
+        docs.mkdir()
+        (docs / "a.md").write_text("가" * 500 + "바나나" + "나" * 500 + "\n", encoding="utf-8")
+        (docs / "b.md").write_text("가" * 500 + "바나나\n", encoding="utf-8")
+        mid, end = team_server.search_docs("바나나")
+        # 가운데: 양쪽이 잘리고, 키워드가 보인다
+        self.assertIn("바나나", mid["내용"])
+        self.assertTrue(mid["내용"].startswith("…") and mid["내용"].endswith("…"))
+        self.assertEqual(len(mid["내용"]), team_server.LINE_MAX + 2)
+        # 줄 끝: 앞만 잘린다
+        self.assertTrue(end["내용"].startswith("…") and end["내용"].endswith("바나나"))
+        self.assertEqual(len(end["내용"]), team_server.LINE_MAX + 1)
+
     def test_search_docs_falls_back_to_repo(self):
         self.assertIsNone(project.find_config(self.cwd))  # 임시 폴더 위에 설정 파일이 없어야 의미가 있다
-        hits = team_server.search_docs("dayLine")
-        self.assertTrue(hits)
-        names = {h["파일"] for h in hits}
-        repo_docs = {p.name for p in (team_server.ROOT / "docs").glob("*.md")}
-        self.assertTrue(names <= repo_docs)
+        # 레포의 실제 docs 대신 임시 폴더를 기본 docs 로 (레포 문서가 바뀌어도 결과가 같게)
+        fallback = Path(self._tmp.name) / "repo_docs"
+        fallback.mkdir()
+        (fallback / "plan.md").write_text("# dayLine 기획\n다른 줄\n", encoding="utf-8")
+        with mock.patch.object(team_server, "DOCS_DIR", fallback):
+            hits = team_server.search_docs("dayLine")
+        self.assertEqual(hits, [{"파일": "plan.md", "줄": 1, "내용": "# dayLine 기획"}])
 
     # ---------- 그 밖 ----------
 

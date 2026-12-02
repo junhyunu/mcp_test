@@ -31,12 +31,6 @@ READ = ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=F
 WRITE = ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False)
 DELETE = ToolAnnotations(readOnlyHint=False, destructiveHint=True, openWorldHint=False)
 
-APPROVAL = (
-    '실행 전에 사용자에게 초안을 보여 주고 "만들어" 승인을 받은 뒤 호출하세요. '
-    "초안 맨 앞에 [프로젝트 이름] 을 적어 보여 주세요."
-)
-NO_KEY = common.NO_KEY
-
 server = MCPServer(
     name="mylog",
     instructions=(
