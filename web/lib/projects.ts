@@ -52,7 +52,7 @@ export function relativeTime(iso: string, now: Date = new Date()): string {
 }
 
 /** 주소 형식 안내 (칸 바로 아래 오류) */
-export const SLUG_RULE = "주소는 영문 소문자 · 숫자 · - 로 3~30자를 적어 주세요. 처음과 끝에는 - 를 쓸 수 없어요.";
+export const SLUG_RULE = "주소는 영문 소문자, 숫자, 하이픈(-)으로 3~30자를 적어 주세요. 처음과 끝에는 하이픈을 쓸 수 없어요.";
 
 const ALNUM = "abcdefghijklmnopqrstuvwxyz0123456789";
 

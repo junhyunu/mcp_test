@@ -208,7 +208,7 @@ function NewProjectForm({ defaultRole, close }: { defaultRole: string; close: ()
           </span>
         </p>
         <p id="np-slug-hint" className="text-[12px] text-text-2">
-          프로젝트 화면과 초대 링크에 쓰여요. 영문 소문자 · 숫자 · - 로 3~30자, 나중에 바꿀 수 없어요.
+          프로젝트 화면과 초대 링크에 쓰여요. 영문 소문자, 숫자, 하이픈(-)으로 3~30자를 쓰고, 나중에 바꿀 수 없어요.
         </p>
         <FieldError field="slug" message={errorFor("slug")} />
       </div>
