@@ -4,10 +4,13 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { signOut } from "@/app/actions";
 
-// 좁은 화면 전용: 이름을 누르면 내 정보 · (프로젝트 관리자면) 관리자 · 로그아웃이 펼쳐진다
-export function UserMenu({ name, adminHref }: { name: string; adminHref?: string }) {
+export type MenuLink = { href: string; label: string };
+
+// 좁은 화면 전용: 이름을 누르면 내 정보 · (프로젝트 안이면) 팀원 · 설정 · 관리 · 로그아웃이 펼쳐진다
+export function UserMenu({ name, links = [] }: { name: string; links?: MenuLink[] }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -15,7 +18,10 @@ export function UserMenu({ name, adminHref }: { name: string; adminHref?: string
       if (!box.current?.contains(e.target as Node)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape") {
+        setOpen(false);
+        button.current?.focus();
+      }
     };
     document.addEventListener("pointerdown", onDown);
     document.addEventListener("keydown", onKey);
@@ -25,37 +31,41 @@ export function UserMenu({ name, adminHref }: { name: string; adminHref?: string
     };
   }, [open]);
 
-  const item = "flex h-10 w-full items-center px-3 text-left text-[13px] hover:bg-panel-hover";
+  const item = "flex h-11 w-full items-center px-3 text-left text-[14px] hover:bg-panel-hover";
 
   return (
     <div ref={box} className="relative sm:hidden">
       <button
+        ref={button}
         type="button"
         aria-expanded={open}
         aria-controls="user-menu"
+        aria-label={`내 메뉴: ${name}`}
         onClick={() => setOpen((v) => !v)}
-        className="flex h-8 max-w-[12ch] items-center gap-1.5 rounded px-2 text-[13px] text-text-2 hover:bg-panel-hover hover:text-text"
+        className="grid size-11 place-items-center rounded hover:bg-panel-hover"
       >
-        <svg aria-hidden viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.5" className="shrink-0">
-          <circle cx="8" cy="5.5" r="2.75" />
-          <path d="M2.75 14c.6-2.6 2.7-4 5.25-4s4.65 1.4 5.25 4" strokeLinecap="round" />
-        </svg>
-        <span className="truncate">{name}</span>
-        <svg aria-hidden viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="1.6" className="shrink-0">
-          <path d="M4 6l4 4 4-4" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+        <span aria-hidden className="grid size-[30px] shrink-0 place-items-center rounded-full bg-fill-2 text-[12px] font-bold text-text">
+          {Array.from(name.trim())[0] ?? "?"}
+        </span>
       </button>
       {open && (
-        <div id="user-menu" className="panel absolute right-0 top-10 z-30 w-40 py-1 shadow-lg">
+        <div id="user-menu" className="panel menu-in absolute right-0 top-12 z-30 w-48 py-1 shadow-lg">
+          <p className="truncate px-3 pb-1 pt-1.5 text-[12px] text-text-2" title={name}>
+            {name}
+          </p>
           <Link href="/settings" onClick={() => setOpen(false)} className={item}>
             내 정보
           </Link>
-          {adminHref && (
-            <Link href={adminHref} onClick={() => setOpen(false)} className={item}>
-              관리자
-            </Link>
+          {links.length > 0 && (
+            <div className="border-t border-line-2 py-1">
+              {links.map((l) => (
+                <Link key={l.href} href={l.href} onClick={() => setOpen(false)} className={item}>
+                  {l.label}
+                </Link>
+              ))}
+            </div>
           )}
-          <form action={signOut} className="border-t border-panel-line">
+          <form action={signOut} className="border-t border-line-2 pt-1">
             <button className={`${item} text-text-2`}>로그아웃</button>
           </form>
         </div>

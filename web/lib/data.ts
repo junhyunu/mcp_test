@@ -120,6 +120,24 @@ export const loadProjects = cache(async (): Promise<ProjectCard[]> => {
   }));
 });
 
+/** 나에게 온 대기 중인 초대 (최근 것부터) */
+export type Invitation = { id: number; projectName: string; invitedBy: string; createdAt: string };
+
+type InvitationRow = { id: number; project_name: string; invited_by_name: string; created_at: string };
+
+/** 받은 초대. invitations 표는 칸 단위 권한이라 직접 읽지 않고 my_invitations() 로만 */
+export const loadInvitations = cache(async (): Promise<Invitation[]> => {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("my_invitations");
+  if (error) throw new Error(`받은 초대를 불러오지 못했습니다: ${error.message}`);
+  return ((data ?? []) as InvitationRow[]).map((i) => ({
+    id: Number(i.id),
+    projectName: i.project_name,
+    invitedBy: i.invited_by_name,
+    createdAt: i.created_at,
+  }));
+});
+
 type MemberRow = {
   member: string;
   role: string;

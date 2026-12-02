@@ -46,7 +46,7 @@ export function ThemeToggle() {
       }}
       aria-label={`화면 모드: ${NAME[mode]}. 눌러서 ${NAME[NEXT[mode]]}(으)로 바꾸기`}
       title={`화면 모드: ${NAME[mode]}`}
-      className="btn-ghost h-8 min-h-8 gap-1.5 px-2.5 text-text-2"
+      className="btn-ghost h-11 min-h-11 w-11 gap-1.5 px-0 text-text-2 max-sm:shadow-none sm:h-8 sm:min-h-8 sm:w-auto sm:px-2.5"
     >
       <svg aria-hidden viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.5">
         {mode === "light" ? (

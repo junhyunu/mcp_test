@@ -301,3 +301,15 @@ dialog.sheet::backdrop {
 @media (prefers-reduced-transparency: reduce) {
   .nav-material { background: var(--bg); backdrop-filter: none; }
 }
+
+/* 메뉴가 열릴 때: 위에서 살짝 내려오며 나타난다 (줄이기 설정이면 위 규칙이 0ms 로 만든다) */
+.menu-in {
+  animation: menu-in 140ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  transform-origin: top left;
+}
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}
