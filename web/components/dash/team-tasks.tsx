@@ -15,7 +15,7 @@ import {
 } from "@/lib/dashboard";
 import { displayName, shortDate, STATUS_DOT, STATUS_LIST, STATUS_TEXT, taskNo } from "@/lib/ui";
 import { Empty, Panel } from "@/components/dash/panel";
-import { FilledSelect } from "@/components/dash/filled-select";
+import { FilterMenu } from "@/components/dash/filter-menu";
 import { TaskRowActions } from "@/components/dash/row-actions";
 import { StatusSelect } from "@/components/dash/task-row";
 
@@ -41,7 +41,7 @@ export function TeamTasks({
 }) {
   const [filter, setFilter] = useState<TaskFilter>(initialFilter);
   const [sort, setSort] = useState<TaskSort>("번호순");
-  const [assigneeRaw, setAssignee] = useState(assigneeValue(ASSIGNEE_ALL)); // 드롭다운 값
+  const [assigneeRaw, setAssignee] = useState(assigneeValue(ASSIGNEE_ALL)); // 메뉴 값
   // 담당 항목: 전체 · 나 · 나 제외 · 담당자 없음 + 할 일을 맡은 팀원. 고른 사람이 목록에서 사라지면 전체로
   const options = assigneeOptions(tasks, members, me);
   const assignee = resolveAssignee(assigneeRaw, options);
@@ -102,36 +102,22 @@ export function TeamTasks({
           {/* 좁으면 둘째 줄 */}
           {tasks.length > 0 && (
             <div className="flex min-w-0 basis-full items-center gap-2 @min-[620px]:basis-auto">
-              <FilledSelect label="정렬" value={sort} onChange={(e) => setSort(e.target.value as TaskSort)}>
-                {TASK_SORTS.map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </FilledSelect>
-              <FilledSelect
+              <FilterMenu
+                label="정렬"
+                value={sort}
+                onChange={(v) => setSort(v as TaskSort)}
+                options={TASK_SORTS.map((s) => ({ value: s, label: s }))}
+              />
+              {/* 전체 · 나 · 나 제외 · 담당자 없음, 그 아래 구분선 + "팀원" 묶음 (모든 줄이 같은 x 에서 시작) */}
+              <FilterMenu
                 label="담당"
                 value={assigneeValue(assignee)}
-                onChange={(e) => setAssignee(e.target.value)}
+                onChange={setAssignee}
+                options={options.special}
+                group={{ label: "팀원", options: options.people }}
                 className="min-w-0"
-                selectClassName="max-w-[9.5rem]"
-              >
-                {options.special.map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.label}
-                  </option>
-                ))}
-                {/* 팀원은 묶음으로 나눠 보인다 (구분선 대신: 모든 브라우저 · 스크린리더에서 같게 보인다) */}
-                {options.people.length > 0 && (
-                  <optgroup label="팀원">
-                    {options.people.map((o) => (
-                      <option key={o.value} value={o.value}>
-                        {o.label}
-                      </option>
-                    ))}
-                  </optgroup>
-                )}
-              </FilledSelect>
+                valueClassName="min-w-12 max-w-[9.5rem]"
+              />
             </div>
           )}
           <span className="sr-only" aria-live="polite">

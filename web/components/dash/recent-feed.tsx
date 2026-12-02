@@ -2,10 +2,10 @@
 
 import { useState } from "react";
 import type { Member, Task, WorkLog } from "@/lib/data";
-import { feedLogs, logAuthors, shortTime, weekStartKst, type LogPeriod } from "@/lib/dashboard";
+import { FEED_ALL, feedLogs, feedMemberOptions, resolveFeedMember, shortTime, weekStartKst, type LogPeriod } from "@/lib/dashboard";
 import { displayName, taskNo } from "@/lib/ui";
 import { Empty, Panel } from "@/components/dash/panel";
-import { FilledSelect } from "@/components/dash/filled-select";
+import { FilterMenu } from "@/components/dash/filter-menu";
 import { LogRowActions } from "@/components/dash/row-actions";
 
 type Period = LogPeriod;
@@ -35,11 +35,11 @@ export function RecentFeed({
   const [from, setFrom] = useState(weekStartKst(today));
   const [to, setTo] = useState(today);
   const [shown, setShown] = useState(PAGE);
-  const [member, setMember] = useState(""); // "" = 전체
+  const [member, setMember] = useState(FEED_ALL);
 
-  // 팀원별 보기: 불러온 기록이 있는 사람만. 고른 사람의 기록이 모두 지워지면 전체로 돌아간다
-  const authors = logAuthors(logs, members);
-  const who = authors.some((a) => a.id === member) ? member : "";
+  // 팀원별 보기: 전체 · 나 + 불러온 기록이 있는 사람. 고른 사람의 기록이 모두 지워지면 전체로 돌아간다
+  const people = feedMemberOptions(logs, members, me);
+  const who = resolveFeedMember(member, people);
   const whoName = !who ? "" : who === me ? "나" : displayName(members.find((m) => m.github_id === who), who);
   // 날짜는 모두 한국 달력 기준
   const matched = feedLogs(logs, { today, period, from, to, member: who || null });
@@ -60,39 +60,30 @@ export function RecentFeed({
           </span>
           {/* 자리가 모자라면 이 묶음째 둘째 줄로 */}
           <div className="flex min-w-0 items-center gap-2">
-            {authors.length > 0 && (
-              <FilledSelect
+            {/* 전체 · 나, 그 아래 구분선 + "팀원" 묶음 (팀 할 일의 담당과 같은 짜임) */}
+            {people.special.length + people.people.length > 1 && (
+              <FilterMenu
                 label="팀원"
                 value={who}
-                onChange={(e) => {
-                  setMember(e.target.value);
+                onChange={(v) => {
+                  setMember(v);
                   setShown(PAGE);
                 }}
+                options={people.special}
+                group={{ label: "팀원", options: people.people }}
                 className="min-w-0"
-                selectClassName="max-w-[9.5rem]"
-              >
-                <option value="">전체</option>
-                {authors.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {`${displayName(a.member, a.id)}${a.id === me ? " · 나" : ""}`}
-                  </option>
-                ))}
-              </FilledSelect>
+                valueClassName="min-w-12 max-w-[9.5rem]"
+              />
             )}
-            <FilledSelect
+            <FilterMenu
               label="기간"
               value={period}
-              onChange={(e) => {
-                setPeriod(e.target.value as Period);
+              onChange={(v) => {
+                setPeriod(v as Period);
                 setShown(PAGE);
               }}
-            >
-              {PERIODS.map((p) => (
-                <option key={p} value={p}>
-                  {p}
-                </option>
-              ))}
-            </FilledSelect>
+              options={PERIODS.map((p) => ({ value: p, label: p }))}
+            />
           </div>
         </>
       }

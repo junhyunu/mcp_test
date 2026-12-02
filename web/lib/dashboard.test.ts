@@ -14,8 +14,11 @@ import {
   parseAssignee,
   type AssigneeFilter,
   dueSoon,
+  FEED_ALL,
   feedLogs,
+  feedMemberOptions,
   logAuthors,
+  resolveFeedMember,
   myToday,
   resolveAssignee,
   shortTime,
@@ -332,4 +335,56 @@ test("log_authors_only_people_with_logs_sorted_ko", () => {
   const ghost = logAuthors([...logs, log(6, "zz-ghost", "2026-11-12T00:00:00Z")], members);
   assert.equal(ghost.find((a) => a.id === "zz-ghost")?.member, undefined);
   assert.deepEqual(logAuthors([], members), []);
+});
+
+test("feed_member_options_viewer_first_then_people_sorted_ko", () => {
+  const members = [
+    member("me", { name: "전현우" }),
+    member("minji", { name: "김민지" }),
+    member("hayoon", { name: "박하윤" }),
+    member("gone", { name: "가람", left: true }),
+    member("kicked", { name: "최도윤", removed: true }),
+    member("idle", { name: "나비" }), // 기록 없음 → 빠진다
+  ];
+  const logs = [
+    log(1, "hayoon", "2026-11-17T05:00:00Z"),
+    log(2, "me", "2026-11-17T04:00:00Z"),
+    log(3, "kicked", "2026-11-16T04:00:00Z"),
+    log(4, "minji", "2026-11-15T04:00:00Z"),
+    log(5, "gone", "2026-11-14T04:00:00Z"),
+    log(6, "ghost", "2026-11-13T04:00:00Z"), // 팀원 목록에 없는 작성자 → 아이디가 이름
+  ];
+  const o = feedMemberOptions(logs, members, "me");
+  // 나는 맨 위 "나" 로만 (예전 "이름 · 나" 는 없다)
+  assert.deepEqual(o.special, [
+    { value: FEED_ALL, label: "전체" },
+    { value: "me", label: "나" },
+  ]);
+  assert.ok(!o.people.some((x) => x.value === "me" || x.label.includes("· 나")));
+  // 한국어 정렬 + 나간 · 내보낸 표시, 한글 뒤 라틴
+  assert.deepEqual(
+    o.people.map((x) => x.label),
+    ["가람 (나감)", "김민지", "박하윤", "최도윤 (내보냄)", "ghost"],
+  );
+  assert.deepEqual(o.people.map((x) => x.value), ["gone", "minji", "hayoon", "kicked", "ghost"]);
+
+  // 내 기록이 없으면 "나" 도 없다
+  const noMine = feedMemberOptions(logs.filter((l) => l.member !== "me"), members, "me");
+  assert.deepEqual(noMine.special.map((x) => x.label), ["전체"]);
+  // 보는 사람을 모르면 나도 팀원 목록에 이름으로
+  const anon = feedMemberOptions(logs, members, undefined);
+  assert.deepEqual(anon.special.map((x) => x.label), ["전체"]);
+  assert.ok(anon.people.some((x) => x.value === "me" && x.label === "전현우"));
+  // 기록이 없으면 전체만
+  assert.deepEqual(feedMemberOptions([], members, "me"), { special: [{ value: FEED_ALL, label: "전체" }], people: [] });
+});
+
+test("feed_member_falls_back_to_all_when_gone", () => {
+  const members = [member("me"), member("minji", { name: "김민지" })];
+  const before = feedMemberOptions([log(1, "minji", "2026-11-17T00:00:00Z"), log(2, "me", "2026-11-17T00:00:00Z")], members, "me");
+  assert.equal(resolveFeedMember("minji", before), "minji");
+  assert.equal(resolveFeedMember("me", before), "me");
+  const after = feedMemberOptions([log(3, "me", "2026-11-17T00:00:00Z")], members, "me");
+  assert.equal(resolveFeedMember("minji", after), FEED_ALL);
+  assert.equal(resolveFeedMember("엉뚱한 값", after), FEED_ALL);
 });

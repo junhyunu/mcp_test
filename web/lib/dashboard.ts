@@ -161,8 +161,10 @@ export function teamTaskList(
   return sort === "최신순" ? list.sort(newest) : list;
 }
 
-/** 담당 드롭다운 항목. value 는 드롭다운 값(assigneeValue) */
-export type AssigneeOption = { value: string; label: string };
+/** 거르기 메뉴 한 줄: 값 + 보이는 이름 */
+export type FilterOption = { value: string; label: string };
+/** 담당 메뉴 항목. value 는 메뉴 값(assigneeValue) */
+export type AssigneeOption = FilterOption;
 
 /**
  * 담당 드롭다운 항목.
@@ -250,4 +252,30 @@ export function logAuthors(logs: WorkLog[], members: Member[]): { id: string; me
   return [...ids]
     .map((id) => ({ id, member: members.find((m) => m.github_id === id) }))
     .sort((a, b) => label(a).localeCompare(label(b), "ko") || a.id.localeCompare(b.id));
+}
+
+/** 최근 기록 팀원 메뉴의 "전체" 값 */
+export const FEED_ALL = "";
+
+/**
+ * 최근 기록 팀원 메뉴 항목 (담당 메뉴와 같은 짜임).
+ * - special: 전체 · (내 기록이 있으면) 나
+ * - people: 기록이 있는 다른 사람 (나간 · 내보낸 사람 포함, 이름 뒤에 표시). 이름 가나다순(한국어 정렬).
+ * value 는 깃허브 아이디 (전체는 FEED_ALL). 아이디는 비어 있지 않으므로 전체와 겹치지 않는다
+ */
+export function feedMemberOptions(
+  logs: WorkLog[],
+  members: Member[],
+  me?: string | null,
+): { special: FilterOption[]; people: FilterOption[] } {
+  const authors = logAuthors(logs, members);
+  const special: FilterOption[] = [{ value: FEED_ALL, label: "전체" }];
+  if (me && authors.some((a) => a.id === me)) special.push({ value: me, label: "나" });
+  const people = authors.filter((a) => a.id !== me).map((a) => ({ value: a.id, label: displayName(a.member, a.id) }));
+  return { special, people };
+}
+
+/** 고른 팀원이 목록에서 사라졌으면(그 사람의 기록이 모두 지워짐 등) 전체로 */
+export function resolveFeedMember(value: string, options: { special: FilterOption[]; people: FilterOption[] }): string {
+  return [...options.special, ...options.people].some((o) => o.value === value) ? value : FEED_ALL;
 }
