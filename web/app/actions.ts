@@ -7,12 +7,28 @@ import { createClient } from "@/lib/supabase/server";
 import { friendlyError, ROLE_LIST } from "@/lib/ui";
 import { loginPath, safeNext } from "@/lib/next-path";
 import { originFrom } from "@/lib/origin";
+import {
+  afterPasswordReset,
+  callbackUrl,
+  confirmError,
+  CONFIRM_RESENT,
+  isRateLimited,
+  mailResult,
+  passwordError,
+  RATE_LIMIT_MESSAGE,
+  recoveryCallbackUrl,
+  RESET_SENT,
+  updatePasswordError,
+} from "@/lib/auth-form";
 
 /**
  * values: 실패했을 때 입력값을 돌려줘서, React 가 폼을 비워도 그 값으로 다시 채운다
  * field: 오류가 특정 칸 때문이면 그 칸 이름 (폼이 그 칸 바로 아래에 오류를 보여 준다)
+ * code: 화면이 다음 행동을 고를 때 쓰는 오류 종류 (예: 가입 확인 전 → 확인 메일 다시 보내기)
  */
-export type FormState = { error?: string; ok?: string; field?: string; values?: Record<string, string> } | undefined;
+export type FormState =
+  | { error?: string; ok?: string; field?: string; code?: "email_not_confirmed"; values?: Record<string, string> }
+  | undefined;
 
 const str = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
 
@@ -27,47 +43,103 @@ async function requestOrigin(): Promise<string> {
   });
 }
 
-/** /auth/callback 주소. next 는 safeNext 를 거친 값, flow 는 실패했을 때 어떤 문구를 보일지 */
-function callbackUrl(origin: string, next: string, flow: "signup" | "oauth"): string {
-  const qs = new URLSearchParams({ next: safeNext(next), flow });
-  return `${origin}/auth/callback?${qs}`;
-}
-
 // ---------- 로그인 · 가입 · 로그아웃 ----------
 
 export async function signIn(_: FormState, form: FormData): Promise<FormState> {
+  const email = str(form, "email");
   const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithPassword({
-    email: str(form, "email"),
-    password: String(form.get("password") ?? ""),
-  });
+  const { error } = await supabase.auth.signInWithPassword({ email, password: String(form.get("password") ?? "") });
   if (error) {
-    return {
-      error:
-        error.code === "email_not_confirmed"
-          ? "메일함에서 가입 확인 링크를 먼저 눌러 주세요."
-          : "이메일 또는 비밀번호가 맞지 않습니다.",
-    };
+    if (error.code === "email_not_confirmed") {
+      return { error: "메일함에서 가입 확인 링크를 먼저 눌러 주세요.", code: "email_not_confirmed", values: { email } };
+    }
+    if (isRateLimited(error)) return { error: RATE_LIMIT_MESSAGE, values: { email } };
+    return { error: "이메일 또는 비밀번호가 맞지 않아요.", values: { email } };
   }
   // 로그인 전에 가려던 곳(next=)으로 돌아간다. 우리 사이트 안 경로만
   redirect(safeNext(String(form.get("next") ?? "")));
 }
 
 export async function signUp(_: FormState, form: FormData): Promise<FormState> {
+  const email = str(form, "email");
   const password = String(form.get("password") ?? "");
-  if (password.length < 6) return { error: "비밀번호는 6자 이상이어야 합니다." };
+  const values = { email };
+  const weak = passwordError(password);
+  if (weak) return { error: weak, field: "password", values };
 
   // 메일의 확인 링크를 누른 뒤에도 가려던 곳(next)으로 돌아오게 콜백에 실어 보낸다
   const next = safeNext(str(form, "next"));
   const supabase = await createClient();
   const { data, error } = await supabase.auth.signUp({
-    email: str(form, "email"),
+    email,
     password,
     options: { emailRedirectTo: callbackUrl(await requestOrigin(), next, "signup") },
   });
-  if (error) return { error: `가입하지 못했습니다: ${error.message}` };
+  if (error) {
+    if (isRateLimited(error)) return { error: RATE_LIMIT_MESSAGE, values };
+    if (error.code === "weak_password") return { error: "더 길거나 섞인 비밀번호를 적어 주세요.", field: "password", values };
+    if (error.code === "email_address_invalid" || error.code === "validation_failed") {
+      return { error: "이메일 주소를 다시 확인해 주세요.", field: "email", values };
+    }
+    return { error: "가입하지 못했어요. 잠시 뒤 다시 시도해 주세요.", values };
+  }
   if (data.session) redirect(next);
-  return { ok: "확인 메일을 보냈습니다. 메일의 링크를 누르면 로그인됩니다." };
+  return { ok: "확인 메일을 보냈어요. 메일의 링크를 누르면 로그인돼요.", values };
+}
+
+/**
+ * 가입 확인 메일 다시 보내기. 가입 때와 같은 콜백(next · flow=signup)으로.
+ * 메일이 등록돼 있는지 · 이미 확인했는지 드러내지 않게, 너무 잦은 요청 말고는 늘 같은 문구
+ */
+export async function resendConfirmation(_: FormState, form: FormData): Promise<FormState> {
+  const email = str(form, "email");
+  if (!email) return { error: "이메일을 적어 주세요.", field: "email" };
+  const next = safeNext(str(form, "next"));
+  const supabase = await createClient();
+  const { error } = await supabase.auth.resend({
+    type: "signup",
+    email,
+    options: { emailRedirectTo: callbackUrl(await requestOrigin(), next, "signup") },
+  });
+  return { ...mailResult(error, CONFIRM_RESENT), values: { email } };
+}
+
+// ---------- 비밀번호 재설정 ----------
+
+/**
+ * 재설정 링크 보내기 (/forgot). 링크는 /auth/callback?flow=recovery 를 거쳐 /reset-password 로 온다.
+ * 메일이 등록돼 있든 없든 같은 문구 (너무 잦은 요청만 따로)
+ */
+export async function requestPasswordReset(_: FormState, form: FormData): Promise<FormState> {
+  const email = str(form, "email");
+  const values = { email };
+  if (!email) return { error: "이메일을 적어 주세요.", field: "email", values };
+  const supabase = await createClient();
+  const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: recoveryCallbackUrl(await requestOrigin(), str(form, "next")),
+  });
+  return { ...mailResult(error, RESET_SENT), values };
+}
+
+/** 새 비밀번호 저장 (/reset-password). 재설정 링크로 들어온 세션이 있어야 한다 */
+export async function updatePassword(_: FormState, form: FormData): Promise<FormState> {
+  const password = String(form.get("password") ?? "");
+  const confirm = String(form.get("confirm") ?? "");
+  const weak = passwordError(password);
+  if (weak) return { error: weak, field: "password" };
+  const differ = confirmError(password, confirm);
+  if (differ) return { error: differ, field: "confirm" };
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/forgot");
+
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) return updatePasswordError(error);
+  revalidatePath("/", "layout");
+  redirect(afterPasswordReset(str(form, "next")));
 }
 
 /** 구글 설정이 켜져 있는가. 꺼져 있으면 Supabase 가 JSON 오류 화면을 보여 주므로 미리 확인한다. 확인 못 하면 일단 보낸다 */

@@ -62,9 +62,15 @@ test("needsLogin: 로그인해야 하는 화면만", () => {
   for (const p of ["/projects", "/projects/", "/p", "/p/dayline", "/p/a/members", "/settings", "/settings/keys", "/welcome"]) {
     assert.equal(needsLogin(p), true, p);
   }
-  for (const p of ["/", "/login", "/auth/callback", "/join/Ab3", "/pricing", "/projectsx", "/welcomex", "/settingsx"]) {
+  for (const p of ["/", "/login", "/auth/callback", "/join/Ab3", "/pricing", "/projectsx", "/welcomex", "/settingsx", "/forgot", "/reset-password"]) {
     assert.equal(needsLogin(p), false, p);
   }
+});
+
+test("재설정 화면은 돌아갈 곳으로 쓸 수 있다 (로그인 화면과 달리 막지 않는다)", () => {
+  assert.equal(safeNext("/reset-password"), "/reset-password");
+  assert.equal(safeNext("/reset-password?next=%2Fjoin%2FAb3"), "/reset-password?next=%2Fjoin%2FAb3");
+  assert.equal(safeNext("/forgot"), "/forgot");
 });
 
 test("loginPath: next 는 safeNext 를 거쳐 인코딩된다", () => {

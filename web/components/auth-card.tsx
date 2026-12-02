@@ -1,0 +1,26 @@
+// 로그인 · 비밀번호 재설정 화면의 가운데 카드 (위 테두리 강조 · 제목 · 설명 · 본문)
+export function AuthCard({
+  id,
+  title,
+  description,
+  children,
+}: {
+  id: string;
+  title: string;
+  description: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <main className="mx-auto flex min-h-[calc(100dvh-56px)] max-w-[400px] flex-col justify-center px-4 py-10">
+      <section aria-labelledby={id} className="panel overflow-hidden border-t-2 border-t-accent">
+        <div className="border-b border-panel-line px-5 py-4">
+          <h1 id={id} className="text-[18px] font-semibold">
+            {title}
+          </h1>
+          <p className="mt-1 text-[13px] text-text-2">{description}</p>
+        </div>
+        {children}
+      </section>
+    </main>
+  );
+}

@@ -1,8 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState, useState } from "react";
 import { useFormStatus } from "react-dom";
-import { signIn, signInWithGoogle, signUp, type FormState } from "@/app/actions";
+import { resendConfirmation, signIn, signInWithGoogle, signUp, type FormState } from "@/app/actions";
+import { forgotPath, PASSWORD_HINT, type LoginErrorKey } from "@/lib/auth-form";
+import { PasswordField } from "@/components/password-field";
 
 /** 구글 표기 지침의 G 로고 (색 · 모양을 바꾸지 않는다) */
 function GoogleMark() {
@@ -35,18 +38,29 @@ type Props = {
   next: string;
   /** /login?mode=signup 이면 가입 탭부터 */
   initialMode?: "in" | "up";
-  /** 다른 화면에서 돌아오며 실린 오류: 구글 로그인 실패 · 가입 확인 링크 실패 */
-  error?: "oauth" | "confirm" | "callback";
+  /** 다른 화면에서 돌아오며 실린 오류: 구글 로그인 실패 · 가입 확인 링크 실패 · 재설정 링크 실패 */
+  error?: LoginErrorKey;
+  /** 로그인 탭의 처음 결과 (화면 미리 보기 · 시험에서만 쓴다. 실제 화면은 비워 둔다) */
+  initialState?: FormState;
 };
 
-export function LoginForm({ next, initialMode = "in", error }: Props) {
+/** 글자 링크: 보이는 글자는 작아도 누르는 자리는 40px(휴대폰 44px) */
+const textLink =
+  "inline-flex h-11 shrink-0 items-center rounded text-[13px] font-medium text-text-2 underline decoration-text-3 underline-offset-[3px] hover:text-text hover:decoration-text sm:h-10";
+
+export function LoginForm({ next, initialMode = "in", error, initialState }: Props) {
   const [mode, setMode] = useState<"in" | "up">(initialMode);
-  const [inState, inAction, inPending] = useActionState<FormState, FormData>(signIn, undefined);
+  const [inState, inAction, inPending] = useActionState<FormState, FormData>(signIn, initialState);
   const [upState, upAction, upPending] = useActionState<FormState, FormData>(signUp, undefined);
+  const [resendState, resendAction, resendPending] = useActionState<FormState, FormData>(resendConfirmation, undefined);
 
   const state = mode === "in" ? inState : upState;
   const pending = mode === "in" ? inPending : upPending;
   const label = mode === "in" ? "로그인" : "가입하기";
+  const fieldError = (f: string) => (state?.field === f ? state.error : undefined);
+  const generalError = state?.error && !state.field ? state.error : undefined;
+  // 가입 확인 전이라 로그인이 안 됐을 때만: 확인 메일 다시 보내기
+  const unconfirmed = mode === "in" && inState?.code === "email_not_confirmed" ? inState.values?.email : undefined;
 
   return (
     <div className="px-5 pb-5 pt-4">
@@ -68,8 +82,16 @@ export function LoginForm({ next, initialMode = "in", error }: Props) {
 
       {error === "confirm" && (
         <p className="mb-3 text-[13px] text-danger" role="alert">
-          가입 확인 링크가 만료됐거나 잘못됐습니다. 다시 가입해 주세요.
+          가입 확인 링크가 만료됐거나 잘못됐어요. 다시 가입하거나 로그인 뒤 확인 메일을 다시 받아 주세요.
         </p>
+      )}
+      {error === "recovery" && (
+        <div className="mb-3 flex flex-wrap items-center gap-x-2 text-[13px]" role="alert">
+          <p className="text-danger">재설정 링크가 만료됐거나 잘못됐어요. 다시 요청해 주세요.</p>
+          <Link href={forgotPath(next)} className={textLink}>
+            재설정 링크 다시 받기
+          </Link>
+        </div>
       )}
       {error === "callback" && (
         <p className="mb-3 text-[13px] text-danger" role="alert">
@@ -84,7 +106,7 @@ export function LoginForm({ next, initialMode = "in", error }: Props) {
             role="radio"
             aria-checked={mode === m}
             onClick={() => setMode(m)}
-            className={`h-10 rounded-[3px] text-[13px] font-medium transition-colors duration-150 ${
+            className={`h-11 rounded-[3px] text-[13px] sm:h-10 font-medium transition-colors duration-150 ${
               mode === m ? "bg-panel font-semibold shadow-[0_0_0_1px_var(--panel-line)]" : "text-text-2 hover:text-text"
             }`}
           >
@@ -93,28 +115,50 @@ export function LoginForm({ next, initialMode = "in", error }: Props) {
         ))}
       </div>
 
-      <form action={mode === "in" ? inAction : upAction} className="mt-4 flex flex-col gap-3">
+      {/* 탭마다 새 폼: 칸 오류 · 보기 상태가 다른 탭으로 넘어가지 않게 */}
+      <form key={mode} action={mode === "in" ? inAction : upAction} className="mt-4 flex flex-col gap-3">
         <input type="hidden" name="next" value={next} />
-        <label className="flex flex-col gap-1.5">
-          <span className="text-[12px] font-medium text-text-2">이메일</span>
-          <input name="email" type="email" autoComplete="email" required placeholder="name@example.com" className="input" />
-        </label>
-        <label className="flex flex-col gap-1.5">
-          <span className="text-[12px] font-medium text-text-2">비밀번호</span>
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="login-email" className="text-[12px] font-medium text-text-2">
+            이메일
+          </label>
           <input
-            name="password"
-            type="password"
-            autoComplete={mode === "in" ? "current-password" : "new-password"}
+            id="login-email"
+            name="email"
+            type="email"
+            autoComplete="email"
+            autoCapitalize="none"
+            spellCheck={false}
             required
-            minLength={6}
-            placeholder={mode === "up" ? "6자 이상" : ""}
-            className="input"
+            defaultValue={state?.values?.email}
+            placeholder="name@example.com"
+            aria-invalid={fieldError("email") ? true : undefined}
+            aria-describedby={fieldError("email") ? "login-email-error" : undefined}
+            className="input h-11 sm:h-10"
           />
-        </label>
+          {fieldError("email") && (
+            <p id="login-email-error" className="text-[13px] text-danger" role="alert">
+              {fieldError("email")}
+            </p>
+          )}
+        </div>
+        <PasswordField
+          id={mode === "in" ? "login-password" : "signup-password"}
+          autoComplete={mode === "in" ? "current-password" : "new-password"}
+          hint={mode === "up" ? PASSWORD_HINT : undefined}
+          error={fieldError("password")}
+          below={
+            mode === "in" ? (
+              <Link href={forgotPath(next)} className={`${textLink} -mt-1.5 -mb-2`}>
+                비밀번호를 잊었어요
+              </Link>
+            ) : undefined
+          }
+        />
 
-        <p className="min-h-5 text-[13px]" role={state?.error ? "alert" : "status"}>
-          {state?.error ? (
-            <span className="text-danger">{state.error}</span>
+        <p className="min-h-5 text-[13px]" role={generalError ? "alert" : "status"}>
+          {generalError ? (
+            <span className="text-danger">{generalError}</span>
           ) : state?.ok ? (
             <span className="text-st-done">{state.ok}</span>
           ) : mode === "up" ? (
@@ -126,6 +170,25 @@ export function LoginForm({ next, initialMode = "in", error }: Props) {
           {pending ? `${label} 중` : label}
         </button>
       </form>
+
+      {unconfirmed && (
+        // 로그인 폼 밖의 따로 된 폼 (폼 안에 폼을 둘 수 없다). 보낸 결과는 메일 등록 여부와 상관없이 같은 문구
+        <form action={resendAction} className="mt-3 flex flex-col gap-1 rounded bg-fill px-3 py-2">
+          <input type="hidden" name="next" value={next} />
+          <input type="hidden" name="email" value={unconfirmed} />
+          <p className="pt-1 text-[13px] text-text-2">확인 메일을 못 찾겠다면 새로 받을 수 있어요.</p>
+          <button disabled={resendPending} className="btn-ghost h-11 min-h-11 self-start px-3 sm:h-10 sm:min-h-10">
+            {resendPending ? "보내는 중" : "확인 메일 다시 보내기"}
+          </button>
+          <p className="text-[13px]" role={resendState?.error ? "alert" : "status"}>
+            {resendState?.error ? (
+              <span className="text-danger">{resendState.error}</span>
+            ) : resendState?.ok ? (
+              <span className="text-st-done">{resendState.ok}</span>
+            ) : null}
+          </p>
+        </form>
+      )}
     </div>
   );
 }

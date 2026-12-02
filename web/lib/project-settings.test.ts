@@ -36,6 +36,7 @@ test("leave_block_reasons", () => {
 test("done_notice_only_known_values", () => {
   assert.match(doneNotice("deleted") ?? "", /삭제했어요/);
   assert.match(doneNotice("left") ?? "", /나왔어요/);
+  assert.match(doneNotice("password") ?? "", /비밀번호를 바꿨어요/);
   assert.equal(doneNotice("<b>해킹</b>"), null);
   assert.equal(doneNotice("toString"), null); // 객체 기본 속성 이름도 거른다
   assert.equal(doneNotice(["deleted", "left"]), null);

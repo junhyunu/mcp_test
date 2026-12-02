@@ -15,10 +15,12 @@ type TopBarProps = {
   projects?: SwitcherProject[];
   /** 프로젝트 안 지금 보는 화면 (그 링크를 진하게) */
   section?: Section;
+  /** 로그인 화면 자신: 로그인 버튼을 숨긴다 */
+  hideLogin?: boolean;
 };
 
 // 모든 화면 공통 상단 바
-export function TopBar({ viewer, project, projects = [], section }: TopBarProps) {
+export function TopBar({ viewer, project, projects = [], section, hideLogin = false }: TopBarProps) {
   const me = viewer.kind === "member" ? viewer : undefined;
 
   // 프로젝트 안 링크: 팀원 · 설정 · (관리자) 관리. 좁은 화면에서는 이름 메뉴 안으로
@@ -34,9 +36,10 @@ export function TopBar({ viewer, project, projects = [], section }: TopBarProps)
     <header className="nav-material sticky top-0 z-20 border-b border-panel-line">
       {/* 56px: 누르는 것이 PC 40px · 휴대폰 44px 이라 위아래 여백을 둔다 */}
       <div className="mx-auto flex h-14 max-w-[1440px] items-center gap-1 pr-2 sm:gap-3 sm:px-6">
+        {/* 로고: 로그인 전이면 첫 화면(랜딩), 로그인했으면 내 프로젝트 */}
         <Link
-          href="/projects"
-          aria-label={project ? "dayLine 내 프로젝트" : undefined}
+          href={viewer.kind === "guest" ? "/" : "/projects"}
+          aria-label={project ? "dayLine 내 프로젝트" : viewer.kind === "guest" ? "dayLine 홈" : undefined}
           /* 휴대폰: 누르는 자리 44×44 (오른쪽 여백은 음수 여백으로 상쇄해 간격은 그대로) */
           className={`flex h-11 shrink-0 items-center gap-2 rounded pl-3 text-[15px] font-semibold tracking-tight sm:h-10 sm:pl-0 ${
             project ? "max-sm:-mr-[14px] max-sm:pr-[14px]" : ""
@@ -89,9 +92,11 @@ export function TopBar({ viewer, project, projects = [], section }: TopBarProps)
           )}
           <ThemeToggle />
           {viewer.kind === "guest" ? (
-            <Link href="/login" className="btn-primary h-11 min-h-11 sm:h-10 sm:min-h-10">
-              로그인
-            </Link>
+            !hideLogin && (
+              <Link href="/login" className="btn-primary h-11 min-h-11 sm:h-10 sm:min-h-10">
+                로그인
+              </Link>
+            )
           ) : (
             <>
               {me ? (

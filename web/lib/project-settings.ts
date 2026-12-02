@@ -31,10 +31,11 @@ export function leaveBlock(
   return active.length <= 1 ? "alone" : "last-admin";
 }
 
-/** /projects?done=… 로 돌아왔을 때 한 번 보여 줄 문구. 정해 둔 값만 받는다 (주소로 다른 글자를 띄울 수 없게) */
+/** /projects?done=… 로 돌아왔을 때(나가기 · 삭제 · 비밀번호 재설정 뒤) 한 번 보여 줄 문구. 정해 둔 값만 받는다 (주소로 다른 글자를 띄울 수 없게) */
 const DONE_NOTICES = {
   left: "프로젝트에서 나왔어요. 다시 들어가려면 초대 링크를 받거나 관리자에게 초대를 부탁해 주세요.",
   deleted: "프로젝트를 삭제했어요. 할 일 · 기록 · 팀원 · 초대가 모두 지워졌어요.",
+  password: "비밀번호를 바꿨어요. 다음에 로그인할 때 새 비밀번호를 써 주세요.",
 } as const;
 
 export function doneNotice(raw: string | string[] | undefined): string | null {
