@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { friendlyError, ROLE_LIST } from "@/lib/ui";
 import { loginPath, safeNext } from "@/lib/next-path";
+import { originFrom } from "@/lib/origin";
 
 /**
  * values: 실패했을 때 입력값을 돌려줘서, React 가 폼을 비워도 그 값으로 다시 채운다
@@ -18,13 +19,12 @@ const str = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
 /** 이 요청이 들어온 사이트 주소 (메일 · 구글 로그인 뒤 돌아올 곳을 만들 때). 서버 액션은 브라우저가 Origin 을 보낸다 */
 async function requestOrigin(): Promise<string> {
   const h = await headers();
-  const origin = h.get("origin");
-  // 일부 브라우저 · 리디렉션은 Origin 을 글자 그대로 "null" 로 보낸다 → 없는 것으로 본다
-  if (origin && origin !== "null") return origin;
-  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
-  const local = /^(localhost|127.0.0.1|[::1])(:d+)?$/.test(host);
-  const proto = h.get("x-forwarded-proto") ?? (local ? "http" : "https");
-  return `${proto}://${host}`;
+  return originFrom({
+    origin: h.get("origin"),
+    host: h.get("host"),
+    forwardedHost: h.get("x-forwarded-host"),
+    forwardedProto: h.get("x-forwarded-proto"),
+  });
 }
 
 /** /auth/callback 주소. next 는 safeNext 를 거친 값, flow 는 실패했을 때 어떤 문구를 보일지 */
