@@ -28,7 +28,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           <LoginForm
             next={next}
             initialMode={mode === "signup" ? "up" : "in"}
-            error={error === "oauth" || error === "confirm" ? error : undefined}
+            error={error === "oauth" || error === "confirm" || error === "callback" ? error : undefined}
           />
         </section>
       </main>

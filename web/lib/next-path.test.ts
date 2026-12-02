@@ -59,11 +59,11 @@ test("path_with_query", () => {
 });
 
 test("needsLogin: 로그인해야 하는 화면만", () => {
-  for (const p of ["/projects", "/projects/", "/p/dayline", "/p/a/members", "/settings", "/settings/keys", "/welcome"]) {
+  for (const p of ["/projects", "/projects/", "/p", "/p/dayline", "/p/a/members", "/settings", "/settings/keys", "/welcome"]) {
     assert.equal(needsLogin(p), true, p);
   }
-  for (const p of ["/", "/login", "/auth/callback", "/join/Ab3", "/pricing", "/p", "/projectsx", "/welcomex", "/settingsx"]) {
-    assert.equal(needsLogin(p), p === "/p", p);
+  for (const p of ["/", "/login", "/auth/callback", "/join/Ab3", "/pricing", "/projectsx", "/welcomex", "/settingsx"]) {
+    assert.equal(needsLogin(p), false, p);
   }
 });
 

@@ -19,9 +19,11 @@ const str = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
 async function requestOrigin(): Promise<string> {
   const h = await headers();
   const origin = h.get("origin");
-  if (origin) return origin;
+  // 일부 브라우저 · 리디렉션은 Origin 을 글자 그대로 "null" 로 보낸다 → 없는 것으로 본다
+  if (origin && origin !== "null") return origin;
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
-  const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
+  const local = /^(localhost|127.0.0.1|[::1])(:d+)?$/.test(host);
+  const proto = h.get("x-forwarded-proto") ?? (local ? "http" : "https");
   return `${proto}://${host}`;
 }
 

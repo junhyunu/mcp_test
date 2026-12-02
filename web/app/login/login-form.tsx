@@ -36,7 +36,7 @@ type Props = {
   /** /login?mode=signup 이면 가입 탭부터 */
   initialMode?: "in" | "up";
   /** 다른 화면에서 돌아오며 실린 오류: 구글 로그인 실패 · 가입 확인 링크 실패 */
-  error?: "oauth" | "confirm";
+  error?: "oauth" | "confirm" | "callback";
 };
 
 export function LoginForm({ next, initialMode = "in", error }: Props) {
@@ -69,6 +69,11 @@ export function LoginForm({ next, initialMode = "in", error }: Props) {
       {error === "confirm" && (
         <p className="mb-3 text-[13px] text-danger" role="alert">
           가입 확인 링크가 만료됐거나 잘못됐습니다. 다시 가입해 주세요.
+        </p>
+      )}
+      {error === "callback" && (
+        <p className="mb-3 text-[13px] text-danger" role="alert">
+          로그인을 마치지 못했어요. 다시 시도해 주세요.
         </p>
       )}
       <div role="radiogroup" aria-label="로그인 또는 가입" className="grid grid-cols-2 rounded bg-fill p-[3px]">
