@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { loadProject, loadProjects } from "@/lib/data";
 import { requireProject } from "@/lib/guard";
+import { pathWithQuery } from "@/lib/next-path";
 import { myToday } from "@/lib/dashboard";
 import { TopBar } from "@/components/top-bar";
 import { MyToday } from "@/components/dash/my-today";
@@ -16,8 +17,10 @@ export async function generateMetadata({ params }: PageProps<"/p/[slug]">): Prom
 }
 
 export default async function ProjectDashboard({ params, searchParams }: PageProps<"/p/[slug]">) {
-  const [{ slug }, { due }] = await Promise.all([params, searchParams]);
-  const { viewer, project, members, tasks, logs, today } = await requireProject(slug);
+  const [{ slug }, query] = await Promise.all([params, searchParams]);
+  const { due } = query;
+  // 로그인 뒤 이 화면(쿼리 포함)으로 돌아오게
+  const { viewer, project, members, tasks, logs, today } = await requireProject(slug, pathWithQuery(`/p/${slug}`, query));
   const projects = await loadProjects();
   const me = project.me;
   const mine = myToday(tasks, me.github_id, today);
