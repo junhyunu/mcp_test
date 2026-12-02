@@ -110,11 +110,11 @@ export function LinkPanel({ slug, link, now }: { slug: string; link: LiveLink | 
       </div>
       <div className="flex flex-col gap-3 p-3 break-keep">
         {link ? (
-          <LinkBox slug={slug} link={link} now={now} />
+          <LinkBox slug={slug} link={link} now={now} scope="panel" />
         ) : (
           <>
             <p className="text-[13px] text-text-2">지금 쓸 수 있는 초대 링크가 없어요. 링크를 만들어 단톡방 등에 보내 보세요.</p>
-            <LinkCreator slug={slug} compact />
+            <LinkCreator slug={slug} scope="panel" compact />
           </>
         )}
         <p className="text-[12px] leading-[18px] text-text-2">이 링크를 가진 사람은 누구나 참여할 수 있어요. 필요 없어지면 폐기하세요.</p>

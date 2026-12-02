@@ -25,8 +25,10 @@ export function DialogShell({
     if (!d) return;
     if (open && !d.open) {
       d.showModal();
-      // data-autofocus 가 있으면 그 칸, 없으면 첫 입력칸
-      (d.querySelector<HTMLElement>("[data-autofocus]") ?? d.querySelector<HTMLElement>("input, select, textarea"))?.focus();
+      // data-autofocus 가 있으면 그 칸, 없으면 첫 입력칸. 숨은 영역(hidden, 예: 고르지 않은 탭) 안의 것은 건너뛴다
+      const first = (sel: string) =>
+        Array.from(d.querySelectorAll<HTMLElement>(sel)).find((el) => !el.closest("[hidden]"));
+      (first("[data-autofocus]") ?? first("input, select, textarea"))?.focus();
     }
     if (!open && d.open) d.close();
   }, [open]);

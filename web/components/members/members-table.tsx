@@ -101,7 +101,7 @@ export function MembersTable({
                 type="button"
                 onClick={() => setNotice(null)}
                 aria-label="알림 닫기"
-                className="-my-2 -mr-2 grid size-11 shrink-0 place-items-center rounded text-text-2 hover:bg-panel-hover sm:size-9"
+                className="-my-2 -mr-2 grid size-11 shrink-0 place-items-center rounded text-text-2 hover:bg-panel-hover sm:size-10"
               >
                 <svg aria-hidden viewBox="0 0 12 12" width="10" height="10" stroke="currentColor" strokeWidth="1.6">
                   <path d="M2 2l8 8M10 2l-8 8" strokeLinecap="round" />
@@ -589,40 +589,45 @@ function StepDownDialog({
   onClose: () => void;
   onDone: (text: string) => void;
 }) {
+  return (
+    <DialogShell open={member !== null} onClose={onClose} title="관리자 내려놓기">
+      {/* 열 때마다 새로 그려 지난번 오류가 남지 않게 */}
+      {member && <StepDownBody key={member.id} slug={slug} member={member} onClose={onClose} onDone={onDone} />}
+    </DialogShell>
+  );
+}
+
+function StepDownBody({ slug, member, onClose, onDone }: { slug: string; member: MemberRow; onClose: () => void; onDone: (text: string) => void }) {
   const [error, setError] = useState("");
   const [pending, startTransition] = useTransition();
   return (
-    <DialogShell open={member !== null} onClose={onClose} title="관리자 내려놓기">
-      {member && (
-        <div className="flex flex-col gap-4 break-keep">
-          <p className="text-[14px]">관리자를 내려놓을까요? 다시 관리자가 되려면 다른 관리자가 지정해 줘야 해요.</p>
-          {error && (
-            <p role="alert" className="text-[13px] text-danger">
-              {error}
-            </p>
-          )}
-          <div className="flex justify-end gap-2">
-            <button type="button" data-autofocus onClick={onClose} className="btn-ghost h-11 min-h-11 text-text-2 sm:h-10 sm:min-h-10">
-              취소
-            </button>
-            <button
-              type="button"
-              disabled={pending}
-              onClick={() => {
-                setError("");
-                startTransition(async () => {
-                  const r = await setMemberAdmin(slug, member.id, false);
-                  if (r?.error) setError(r.error);
-                  else onDone("관리자를 내려놓았어요.");
-                });
-              }}
-              className="btn-ghost h-11 min-h-11 text-danger shadow-[inset_0_0_0_1px_var(--danger)] sm:h-10 sm:min-h-10"
-            >
-              {pending ? "내려놓는 중…" : "관리자 내려놓기"}
-            </button>
-          </div>
-        </div>
+    <div className="flex flex-col gap-4 break-keep">
+      <p className="text-[14px]">관리자를 내려놓을까요? 다시 관리자가 되려면 다른 관리자가 지정해 줘야 해요.</p>
+      {error && (
+        <p role="alert" className="text-[13px] text-danger">
+          {error}
+        </p>
       )}
-    </DialogShell>
+      <div className="flex justify-end gap-2">
+        <button type="button" data-autofocus onClick={onClose} className="btn-ghost h-11 min-h-11 text-text-2 sm:h-10 sm:min-h-10">
+          취소
+        </button>
+        <button
+          type="button"
+          disabled={pending}
+          onClick={() => {
+            setError("");
+            startTransition(async () => {
+              const r = await setMemberAdmin(slug, member.id, false);
+              if (r?.error) setError(r.error);
+              else onDone("관리자를 내려놓았어요.");
+            });
+          }}
+          className="btn-ghost h-11 min-h-11 text-danger shadow-[inset_0_0_0_1px_var(--danger)] sm:h-10 sm:min-h-10"
+        >
+          {pending ? "내려놓는 중…" : "관리자 내려놓기"}
+        </button>
+      </div>
+    </div>
   );
 }

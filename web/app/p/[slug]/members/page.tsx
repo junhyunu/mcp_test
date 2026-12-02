@@ -72,7 +72,9 @@ export default async function MembersPage({ params, searchParams }: PageProps<"/
         projects={projects}
         section="members"
       />
-      <InviteProvider slug={project.slug} link={link} now={now.toISOString()} defaultOpen={isAdmin && query.invite === "1"}>
+      <InviteProvider slug={project.slug} link={link} now={now.toISOString()} defaultOpen={query.invite === "1"}
+        canInvite={isAdmin}
+      >
         <main className="mx-auto max-w-[1200px] px-4 pb-16 pt-4 sm:px-6 sm:pt-6">
           <header className="flex min-h-11 items-center gap-3">
             <h1 className="text-[20px] font-bold leading-7 tracking-[-0.015em]">

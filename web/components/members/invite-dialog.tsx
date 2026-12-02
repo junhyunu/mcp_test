@@ -11,6 +11,15 @@ import type { FormState } from "@/app/actions";
 export type LiveLink = { url: string; expiresAt: string; uses: number };
 
 type Tab = "link" | "direct";
+
+/** 링크 상자가 어디에 그려졌는지 (같은 화면에 창 안 · 패널 두 벌이 있을 수 있다) */
+export type LinkScope = "dialog" | "panel";
+
+/**
+ * 링크를 만들거나 폐기하면 화면이 다시 읽혀 상자가 통째로 바뀐다(만들기 ↔ 링크 상자).
+ * 바뀐 쪽이 처음 그려질 때 포커스를 받을 수 있게, 누른 쪽이 어디로 넘길지 적어 둔다
+ */
+const focusHandoff: { current: { scope: LinkScope; to: "box" | "creator" } | null } = { current: null };
 type Ctx = { openInvite: (tab?: Tab) => void };
 const InviteContext = createContext<Ctx>({ openInvite: () => {} });
 
@@ -23,15 +32,18 @@ export function InviteProvider({
   link,
   now,
   defaultOpen,
+  canInvite,
   children,
 }: {
   slug: string;
   link: LiveLink | null;
   now: string;
   defaultOpen: boolean;
+  /** 관리자만 참. 거짓이면 초대 창 자체를 그리지 않는다 */
+  canInvite: boolean;
   children: React.ReactNode;
 }) {
-  const [open, setOpen] = useState(defaultOpen);
+  const [open, setOpen] = useState(canInvite && defaultOpen);
   const [tab, setTab] = useState<Tab>("link");
   // 창을 다시 열 때마다 폼을 새로 그린다 (이전 입력 · 안내가 남지 않게)
   const [round, setRound] = useState(0);
@@ -54,9 +66,11 @@ export function InviteProvider({
   return (
     <InviteContext.Provider value={{ openInvite }}>
       {children}
-      <DialogShell open={open} onClose={close} title="팀원 초대">
-        <InviteTabs key={round} slug={slug} link={link} now={now} tab={tab} onTab={setTab} />
-      </DialogShell>
+      {canInvite && (
+        <DialogShell open={open} onClose={close} title="팀원 초대">
+          <InviteTabs key={round} slug={slug} link={link} now={now} tab={tab} onTab={setTab} />
+        </DialogShell>
+      )}
     </InviteContext.Provider>
   );
 }
@@ -166,37 +180,61 @@ function InviteTabs({
 function LinkTab({ slug, link, now }: { slug: string; link: LiveLink | null; now: string }) {
   return (
     <div className="flex flex-col gap-3">
-      {link ? <LinkBox slug={slug} link={link} now={now} /> : <LinkCreator slug={slug} />}
+      {link ? <LinkBox slug={slug} link={link} now={now} scope="dialog" /> : <LinkCreator slug={slug} scope="dialog" />}
       <p className="text-[12px] leading-[18px] text-text-2">이 링크를 가진 사람은 누구나 참여할 수 있어요. 필요 없어지면 폐기하세요.</p>
     </div>
   );
 }
 
 /** 링크 만들기: 기간(1일 · 7일 · 30일, 기본 7일) */
-export function LinkCreator({ slug, compact = false }: { slug: string; compact?: boolean }) {
+export function LinkCreator({ slug, scope, compact = false }: { slug: string; scope: LinkScope; compact?: boolean }) {
   const [days, setDays] = useState<LinkDays>(7);
   const [error, setError] = useState("");
   const [pending, startTransition] = useTransition();
   const name = useId();
+  const box = useRef<HTMLDivElement>(null);
+  const createButton = useRef<HTMLButtonElement>(null);
+  // 누르는 동안 버튼이 꺼져 포커스가 빠지므로, 실패하면 다시 켜진 뒤 버튼으로 되돌린다
+  const refocus = useRef(false);
+  useEffect(() => {
+    if (!pending && refocus.current) {
+      refocus.current = false;
+      createButton.current?.focus();
+    }
+  }, [pending]);
+
+  // 링크를 폐기해서 이 자리로 바뀌었으면 고른 기간에 포커스
+  useEffect(() => {
+    const h = focusHandoff.current;
+    if (h?.scope === scope && h.to === "creator") {
+      focusHandoff.current = null;
+      box.current?.querySelector<HTMLInputElement>("input:checked")?.focus();
+    }
+  }, [scope]);
 
   const create = () => {
     setError("");
+    focusHandoff.current = { scope, to: "box" };
     startTransition(async () => {
       const r = await createInviteLink(slug, days);
-      if (r?.error) setError(r.error);
-      // 성공하면 화면이 다시 읽혀 이 자리가 링크 상자로 바뀐다
+      if (r?.error) {
+        focusHandoff.current = null;
+        setError(r.error);
+        refocus.current = true;
+      }
+      // 성공하면 화면이 다시 읽혀 이 자리가 링크 상자로 바뀌고, 새 주소 칸이 포커스를 받는다
     });
   };
 
   return (
-    <div className="flex flex-col gap-3">
+    <div ref={box} className="flex flex-col gap-3">
       <fieldset className="flex flex-col gap-1.5" disabled={pending}>
         <legend className="mb-1.5 text-[12px] font-medium text-text-2">링크를 쓸 수 있는 기간</legend>
         <div className={`grid grid-cols-3 gap-1 rounded-md bg-fill p-1 ${compact ? "sm:w-72" : ""}`}>
           {LINK_DAYS.map((d) => (
             <label
               key={d}
-              className="relative flex h-10 cursor-pointer items-center justify-center rounded text-[13px] font-medium text-text-2 has-[:checked]:bg-panel has-[:checked]:font-semibold has-[:checked]:text-text has-[:checked]:shadow-[0_0_0_1px_var(--panel-line)] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent sm:h-9"
+              className="relative flex h-11 cursor-pointer items-center justify-center rounded text-[13px] font-medium text-text-2 has-[:checked]:bg-panel has-[:checked]:font-semibold has-[:checked]:text-text has-[:checked]:shadow-[0_0_0_1px_var(--panel-line)] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent sm:h-10"
             >
               <input
                 type="radio"
@@ -217,7 +255,7 @@ export function LinkCreator({ slug, compact = false }: { slug: string; compact?:
           {error}
         </p>
       )}
-      <button type="button" onClick={create} disabled={pending} className="btn-primary h-11 min-h-11 self-start sm:h-10 sm:min-h-10">
+      <button ref={createButton} type="button" onClick={create} disabled={pending} className="btn-primary h-11 min-h-11 self-start sm:h-10 sm:min-h-10">
         {pending ? "만드는 중…" : "링크 만들기"}
       </button>
     </div>
@@ -228,10 +266,13 @@ export function LinkCreator({ slug, compact = false }: { slug: string; compact?:
  * 살아 있는 링크: 주소 + [복사] · 만료일 · 참여 수 · [폐기].
  * 폐기는 되돌릴 수 없으므로 그 자리에서 한 번 더 묻는다 (확인 버튼 "링크 폐기").
  */
-export function LinkBox({ slug, link, now }: { slug: string; link: LiveLink; now: string }) {
+export function LinkBox({ slug, link, now, scope }: { slug: string; link: LiveLink; now: string; scope: LinkScope }) {
   const input = useRef<HTMLInputElement>(null);
   const revokeButton = useRef<HTMLButtonElement>(null);
   const cancelButton = useRef<HTMLButtonElement>(null);
+  const confirmButton = useRef<HTMLButtonElement>(null);
+  // 실패하면 버튼이 다시 켜진 뒤 "링크 폐기"로 포커스를 되돌린다
+  const refocus = useRef(false);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState("");
   const [pending, startTransition] = useTransition();
@@ -239,18 +280,38 @@ export function LinkBox({ slug, link, now }: { slug: string; link: LiveLink; now
   const expiry = expiryLabel(link.expiresAt, new Date(now));
   const id = useId();
 
+  // 링크를 막 만들어 이 자리로 바뀌었으면 새 주소 칸에 포커스
+  useEffect(() => {
+    const h = focusHandoff.current;
+    if (h?.scope === scope && h.to === "box") {
+      focusHandoff.current = null;
+      input.current?.focus();
+    }
+  }, [scope]);
+
   useEffect(() => {
     if (confirming) cancelButton.current?.focus();
     else if (wasConfirming.current) revokeButton.current?.focus();
     wasConfirming.current = confirming;
   }, [confirming]);
 
+  useEffect(() => {
+    if (!pending && refocus.current) {
+      refocus.current = false;
+      confirmButton.current?.focus();
+    }
+  }, [pending]);
+
   const revoke = () => {
     setError("");
+    focusHandoff.current = { scope, to: "creator" };
     startTransition(async () => {
       const r = await revokeInviteLink(slug);
-      if (r?.error) setError(r.error);
-      else setConfirming(false);
+      if (r?.error) {
+        focusHandoff.current = null;
+        setError(r.error);
+        refocus.current = true;
+      } else setConfirming(false);
     });
   };
 
@@ -305,6 +366,14 @@ export function LinkBox({ slug, link, now }: { slug: string; link: LiveLink; now
         <div
           role="group"
           aria-labelledby={`${id}-confirm`}
+          // Esc 는 확인만 취소한다 (창 전체를 닫지 않는다). 안의 어느 버튼에 포커스가 있어도
+          onKeyDown={(e) => {
+            if (e.key === "Escape") {
+              e.preventDefault();
+              e.stopPropagation();
+              if (!pending) setConfirming(false);
+            }
+          }}
           className="flex flex-col gap-2.5 rounded-md p-3 shadow-[inset_0_0_0_1px_var(--danger)] sm:flex-row sm:items-center"
         >
           <p id={`${id}-confirm`} className="min-w-0 flex-1 text-[13px]">
@@ -316,18 +385,12 @@ export function LinkBox({ slug, link, now }: { slug: string; link: LiveLink; now
               type="button"
               disabled={pending}
               onClick={() => setConfirming(false)}
-              onKeyDown={(e) => {
-                if (e.key === "Escape") {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  setConfirming(false);
-                }
-              }}
               className="btn-ghost h-11 min-h-11 flex-1 text-text-2 sm:h-10 sm:min-h-10"
             >
               취소
             </button>
             <button
+              ref={confirmButton}
               type="button"
               disabled={pending}
               onClick={revoke}
