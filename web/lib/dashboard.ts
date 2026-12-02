@@ -1,6 +1,6 @@
 // 대시보드 계산 (순수 함수, 서버 · 클라이언트 · node --test 어디서나 실행)
 // 날짜는 모두 한국 시간 기준 YYYY-MM-DD 문자열로 다룬다.
-import type { Task } from "./data";
+import type { Member, Status, Task, WorkLog } from "./data";
 
 const TZ = "Asia/Seoul";
 const DAY = 86_400_000;
@@ -79,4 +79,67 @@ export function teamCounts(tasks: Task[]): { total: number; done: number; doing:
   const done = tasks.filter((t) => t.status === "완료").length;
   const doing = tasks.filter((t) => t.status === "진행 중").length;
   return { total, done, doing, todo: total - done - doing, pct: total ? Math.round((done / total) * 1000) / 10 : 0 };
+}
+
+// ---------- 팀 할 일: 거르기 · 정렬 ----------
+
+export type TaskFilter = "전체" | Status | "마감 7일";
+/** 번호순 = 원래 순서(프로젝트 안 번호 순), 최신순 = 만든 시각 늦은 순 */
+export type TaskSort = "번호순" | "최신순";
+export const TASK_SORTS: TaskSort[] = ["번호순", "최신순"];
+
+export function matchesTaskFilter(t: Task, f: TaskFilter, today: string): boolean {
+  if (f === "전체") return true;
+  if (f === "마감 7일") return t.status !== "완료" && !!t.due_date && daysBetween(today, t.due_date) <= 7;
+  return t.status === f;
+}
+
+const newest = (a: Task, b: Task) =>
+  (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0) || b.no - a.no;
+
+/**
+ * 팀 할 일 표에 보일 목록.
+ * - filter: 상태 · 마감 7일
+ * - excludeMe: 이 팀원이 담당인 것을 뺀다 (담당자 없는 할 일은 남는다)
+ * - sort: 번호순이면 받은 순서 그대로, 최신순이면 만든 시각 늦은 순(같으면 번호 큰 것 먼저)
+ */
+export function teamTaskList(
+  tasks: Task[],
+  { today, filter = "전체", sort = "번호순", excludeMe }: { today: string; filter?: TaskFilter; sort?: TaskSort; excludeMe?: string | null },
+): Task[] {
+  const list = tasks.filter((t) => matchesTaskFilter(t, filter, today) && !(excludeMe && t.assignee === excludeMe));
+  return sort === "최신순" ? list.sort(newest) : list;
+}
+
+// ---------- 최근 기록: 기간 · 팀원 ----------
+
+export type LogPeriod = "전체" | "오늘" | "이번 주" | "이번 달" | "직접 설정";
+
+/** 기록 시각이 기간 안인지 (한국 달력 기준). 직접 설정은 from ~ to (빈 쪽은 열림) */
+export function inLogPeriod(loggedAt: string, period: LogPeriod, today: string, from = "", to = ""): boolean {
+  if (period === "전체") return true;
+  const ymd = kstDate(loggedAt);
+  if (period === "오늘") return ymd === today;
+  if (period === "이번 주") return ymd >= weekStartKst(today);
+  if (period === "이번 달") return ymd.slice(0, 7) === today.slice(0, 7);
+  return (!from || ymd >= from) && (!to || ymd <= to);
+}
+
+/** 최근 기록에 보일 목록: 기간 + 팀원(없으면 전체). 받은 순서(최근 것부터)를 지킨다 */
+export function feedLogs(
+  logs: WorkLog[],
+  { today, period = "전체", from, to, member }: { today: string; period?: LogPeriod; from?: string; to?: string; member?: string | null },
+): WorkLog[] {
+  return logs.filter((l) => (!member || l.member === member) && inLogPeriod(l.logged_at, period, today, from, to));
+}
+
+/**
+ * 팀원별 보기 목록: 불러온 기록이 한 건이라도 있는 사람만 (나간 · 내보낸 사람 포함).
+ * 순서는 팀원 목록(합류 순), 팀원 목록에 없는 작성자는 뒤에 아이디로.
+ */
+export function logAuthors(logs: WorkLog[], members: Member[]): { id: string; member?: Member }[] {
+  const ids = new Set(logs.map((l) => l.member));
+  const known = members.filter((m) => ids.has(m.github_id)).map((m) => ({ id: m.github_id, member: m }));
+  const rest = [...ids].filter((id) => !members.some((m) => m.github_id === id)).map((id) => ({ id }));
+  return [...known, ...rest];
 }

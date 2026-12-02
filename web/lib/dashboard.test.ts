@@ -1,8 +1,8 @@
 // 대시보드 계산 테스트. 실행: node --test lib/dashboard.test.ts
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { Task } from "./data";
-import { dueSoon, myToday, shortTime, teamCounts, weekStartKst } from "./dashboard.ts";
+import type { Member, Task, WorkLog } from "./data";
+import { dueSoon, feedLogs, logAuthors, myToday, shortTime, teamCounts, teamTaskList, weekStartKst } from "./dashboard.ts";
 
 const task = (p: Partial<Task> & { id: number }): Task => ({
   no: p.id, // 프로젝트 안 번호 (기본은 id 와 같게)
@@ -12,6 +12,7 @@ const task = (p: Partial<Task> & { id: number }): Task => ({
   status: "할 일",
   due_date: null,
   done_at: null,
+  created_at: "2026-11-01T00:00:00Z",
   ...p,
 });
 test("week_boundary_kst", () => {
@@ -85,4 +86,120 @@ test("due_tie_uses_project_no", () => {
   // 마감이 같으면 프로젝트 안 번호(no) 순. 내부 키(id) 순서와 달라도 no 를 따른다
   const tasks = [task({ id: 5, no: 3, due_date: "2026-11-18" }), task({ id: 10, no: 2, due_date: "2026-11-18" })];
   assert.deepEqual(dueSoon(tasks, "2026-11-17").items.map((t) => t.no), [2, 3]);
+});
+
+// ---------- 팀 할 일: 정렬 · 나 제외 ----------
+
+const ids = (ts: { id: number }[]) => ts.map((t) => t.id);
+
+test("team_tasks_default_order_unchanged", () => {
+  // 번호순(기본)은 받은 순서 그대로 (DB 가 no 순으로 준다). 만든 시각은 보지 않는다
+  const tasks = [
+    task({ id: 1, created_at: "2026-11-20T00:00:00Z" }),
+    task({ id: 2, created_at: "2026-11-01T00:00:00Z" }),
+    task({ id: 3, created_at: "2026-11-10T00:00:00Z" }),
+  ];
+  assert.deepEqual(ids(teamTaskList(tasks, { today: "2026-11-17" })), [1, 2, 3]);
+  assert.deepEqual(ids(teamTaskList(tasks, { today: "2026-11-17", sort: "번호순" })), [1, 2, 3]);
+  assert.deepEqual(ids(tasks), [1, 2, 3]); // 원본 배열은 건드리지 않는다
+});
+
+test("team_tasks_newest_first_tie_by_no", () => {
+  const tasks = [
+    task({ id: 1, no: 1, created_at: "2026-11-10T00:00:00Z" }),
+    task({ id: 2, no: 2, created_at: "2026-11-20T00:00:00Z" }),
+    task({ id: 3, no: 3, created_at: "2026-11-10T00:00:00Z" }), // 1 과 같은 시각 → 번호 큰 3 이 먼저
+    task({ id: 4, no: 4, created_at: "2026-11-10T09:00:00+09:00" }), // = 11-10T00:00Z, 표기만 다름
+  ];
+  const r = teamTaskList(tasks, { today: "2026-11-17", sort: "최신순" });
+  assert.deepEqual(ids(r), [2, 4, 3, 1]);
+  assert.deepEqual(ids(tasks), [1, 2, 3, 4]);
+});
+
+test("team_tasks_exclude_me_keeps_unassigned", () => {
+  const tasks = [
+    task({ id: 1, assignee: "me" }),
+    task({ id: 2, assignee: "you" }),
+    task({ id: 3, assignee: null }), // 담당자 없음 → 남는다
+  ];
+  assert.deepEqual(ids(teamTaskList(tasks, { today: "2026-11-17", excludeMe: "me" })), [2, 3]);
+  // 끄면(또는 내가 누군지 모르면) 그대로
+  assert.deepEqual(ids(teamTaskList(tasks, { today: "2026-11-17", excludeMe: null })), [1, 2, 3]);
+});
+
+test("team_tasks_combine_status_due_sort_exclude", () => {
+  const today = "2026-11-17";
+  const tasks = [
+    task({ id: 1, no: 1, status: "진행 중", assignee: "me", created_at: "2026-11-15T00:00:00Z" }),
+    task({ id: 2, no: 2, status: "진행 중", assignee: "you", created_at: "2026-11-05T00:00:00Z" }),
+    task({ id: 3, no: 3, status: "진행 중", assignee: null, created_at: "2026-11-12T00:00:00Z" }),
+    task({ id: 4, no: 4, status: "할 일", assignee: "you", due_date: "2026-11-19", created_at: "2026-11-16T00:00:00Z" }),
+    task({ id: 5, no: 5, status: "할 일", assignee: "me", due_date: "2026-11-18", created_at: "2026-11-14T00:00:00Z" }),
+    task({ id: 6, no: 6, status: "완료", assignee: "you", due_date: "2026-11-18", created_at: "2026-11-17T00:00:00Z" }), // 완료 → 마감 7일 아님
+    task({ id: 7, no: 7, status: "할 일", assignee: "you", due_date: "2026-12-30", created_at: "2026-11-17T00:00:00Z" }), // 먼 마감
+  ];
+  const status = teamTaskList(tasks, { today, filter: "진행 중", sort: "최신순", excludeMe: "me" });
+  assert.deepEqual(ids(status), [3, 2]);
+  const due = teamTaskList(tasks, { today, filter: "마감 7일", sort: "최신순" });
+  assert.deepEqual(ids(due), [4, 5]);
+  assert.deepEqual(ids(teamTaskList(tasks, { today, filter: "마감 7일", excludeMe: "me" })), [4]);
+});
+
+test("team_tasks_empty_results", () => {
+  const tasks = [task({ id: 1, assignee: "me", status: "진행 중" })];
+  assert.deepEqual(teamTaskList(tasks, { today: "2026-11-17", excludeMe: "me" }), []);
+  assert.deepEqual(teamTaskList(tasks, { today: "2026-11-17", filter: "완료", sort: "최신순" }), []);
+  assert.deepEqual(teamTaskList([], { today: "2026-11-17", sort: "최신순", excludeMe: "me" }), []);
+});
+
+// ---------- 최근 기록: 팀원별 보기 ----------
+
+const log = (id: number, member: string, logged_at: string): WorkLog => ({ id, task_id: 1, member, note: null, logged_at });
+const member = (github_id: string, p: Partial<Member> = {}): Member => ({
+  github_id,
+  name: github_id,
+  role: "개발",
+  is_admin: false,
+  left: false,
+  removed: false,
+  joined_at: "2026-11-01T00:00:00Z",
+  ...p,
+});
+
+test("feed_member_filter", () => {
+  const logs = [log(3, "you", "2026-11-17T05:00:00Z"), log(2, "me", "2026-11-17T04:00:00Z"), log(1, "you", "2026-11-10T04:00:00Z")];
+  const today = "2026-11-17";
+  assert.deepEqual(ids(feedLogs(logs, { today })), [3, 2, 1]);
+  assert.deepEqual(ids(feedLogs(logs, { today, member: null })), [3, 2, 1]);
+  assert.deepEqual(ids(feedLogs(logs, { today, member: "you" })), [3, 1]); // 최근 것부터 순서 유지
+  // 기간과 함께: 오늘 · 이번 주 · 직접 설정
+  assert.deepEqual(ids(feedLogs(logs, { today, member: "you", period: "오늘" })), [3]);
+  assert.deepEqual(ids(feedLogs(logs, { today, member: "you", period: "직접 설정", from: "2026-11-09", to: "2026-11-11" })), [1]);
+  // 빈 결과: 그 기간에 그 사람 기록이 없음 · 기록 없는 사람
+  assert.deepEqual(feedLogs(logs, { today, member: "me", period: "직접 설정", from: "2026-11-01", to: "2026-11-12" }), []);
+  assert.deepEqual(feedLogs(logs, { today, member: "nobody" }), []);
+  assert.deepEqual(feedLogs([], { today, member: "me" }), []);
+});
+
+test("feed_period_kst_boundary", () => {
+  // KST 17일 00:30 = UTC 16일 15:30 → 한국 날짜로 '오늘'
+  const logs = [log(1, "me", "2026-11-16T15:30:00Z"), log(2, "me", "2026-11-16T14:30:00Z")];
+  assert.deepEqual(ids(feedLogs(logs, { today: "2026-11-17", period: "오늘" })), [1]);
+  // 이번 달: 11/30 KST 는 11월, 12/1 KST(= UTC 11/30 15:00) 는 아님
+  const m = [log(1, "me", "2026-11-30T14:00:00Z"), log(2, "me", "2026-11-30T15:00:00Z")];
+  assert.deepEqual(ids(feedLogs(m, { today: "2026-11-17", period: "이번 달" })), [1]);
+});
+
+test("log_authors_only_people_with_logs", () => {
+  const members = [
+    member("me"),
+    member("idle"), // 기록 없음 → 목록에 없음
+    member("gone", { left: true }),
+    member("kicked", { removed: true }),
+  ];
+  const logs = [log(1, "kicked", "2026-11-17T00:00:00Z"), log(2, "me", "2026-11-16T00:00:00Z"), log(3, "gone", "2026-11-15T00:00:00Z"), log(4, "ghost", "2026-11-14T00:00:00Z")];
+  // 팀원 목록 순서(합류 순), 팀원 목록에 없는 작성자는 뒤에
+  assert.deepEqual(logAuthors(logs, members).map((a) => a.id), ["me", "gone", "kicked", "ghost"]);
+  assert.equal(logAuthors(logs, members)[3].member, undefined);
+  assert.deepEqual(logAuthors([], members), []);
 });

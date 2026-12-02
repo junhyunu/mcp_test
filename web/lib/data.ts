@@ -34,6 +34,8 @@ export type Task = {
   due_date: string | null;
   /** 완료로 바뀐 시각 (DB 트리거가 기록) */
   done_at: string | null;
+  /** 만든 시각 (최신순 정렬) */
+  created_at: string;
 };
 export type WorkLog = {
   id: number;
@@ -180,7 +182,7 @@ export const loadProject = cache(async (slug: string) => {
       .order("joined_at"),
     supabase
       .from("tasks")
-      .select("id,no,title,role,assignee,status,due_date,done_at")
+      .select("id,no,title,role,assignee,status,due_date,done_at,created_at")
       .eq("project_id", p.id)
       .order("no"),
     supabase
