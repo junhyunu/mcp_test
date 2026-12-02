@@ -135,11 +135,12 @@ export function feedLogs(
 
 /**
  * 팀원별 보기 목록: 불러온 기록이 한 건이라도 있는 사람만 (나간 · 내보낸 사람 포함).
- * 순서는 팀원 목록(합류 순), 팀원 목록에 없는 작성자는 뒤에 아이디로.
+ * 이름 가나다순(한국어 정렬). 팀원 목록에 없는 작성자는 아이디를 이름으로 본다.
  */
 export function logAuthors(logs: WorkLog[], members: Member[]): { id: string; member?: Member }[] {
   const ids = new Set(logs.map((l) => l.member));
-  const known = members.filter((m) => ids.has(m.github_id)).map((m) => ({ id: m.github_id, member: m }));
-  const rest = [...ids].filter((id) => !members.some((m) => m.github_id === id)).map((id) => ({ id }));
-  return [...known, ...rest];
+  const label = (a: { id: string; member?: Member }) => a.member?.name ?? a.id;
+  return [...ids]
+    .map((id) => ({ id, member: members.find((m) => m.github_id === id) }))
+    .sort((a, b) => label(a).localeCompare(label(b), "ko") || a.id.localeCompare(b.id));
 }

@@ -190,16 +190,27 @@ test("feed_period_kst_boundary", () => {
   assert.deepEqual(ids(feedLogs(m, { today: "2026-11-17", period: "이번 달" })), [1]);
 });
 
-test("log_authors_only_people_with_logs", () => {
+test("log_authors_only_people_with_logs_sorted_ko", () => {
   const members = [
-    member("me"),
-    member("idle"), // 기록 없음 → 목록에 없음
-    member("gone", { left: true }),
-    member("kicked", { removed: true }),
+    member("me", { name: "하윤" }),
+    member("idle", { name: "가람" }), // 기록 없음 → 목록에 없음
+    member("gone", { name: "민지", left: true }),
+    member("kicked", { name: "서준", removed: true }),
+    member("en", { name: "Alex" }),
   ];
-  const logs = [log(1, "kicked", "2026-11-17T00:00:00Z"), log(2, "me", "2026-11-16T00:00:00Z"), log(3, "gone", "2026-11-15T00:00:00Z"), log(4, "ghost", "2026-11-14T00:00:00Z")];
-  // 팀원 목록 순서(합류 순), 팀원 목록에 없는 작성자는 뒤에
-  assert.deepEqual(logAuthors(logs, members).map((a) => a.id), ["me", "gone", "kicked", "ghost"]);
-  assert.equal(logAuthors(logs, members)[3].member, undefined);
+  const logs = [
+    log(1, "kicked", "2026-11-17T00:00:00Z"),
+    log(2, "me", "2026-11-16T00:00:00Z"),
+    log(3, "gone", "2026-11-15T00:00:00Z"),
+    log(4, "en", "2026-11-14T00:00:00Z"),
+    log(5, "me", "2026-11-13T00:00:00Z"), // 같은 사람은 한 번만
+  ];
+  // 한국어 정렬: 한글 가나다(민지 < 서준 < 하윤) 다음 라틴
+  const r = logAuthors(logs, members);
+  assert.deepEqual(r.map((a) => a.id), ["gone", "kicked", "me", "en"]);
+  assert.equal(r[0].member?.left, true);
+  // 팀원 목록에 없는 작성자는 아이디로 정렬에 낀다
+  const ghost = logAuthors([...logs, log(6, "zz-ghost", "2026-11-12T00:00:00Z")], members);
+  assert.equal(ghost.find((a) => a.id === "zz-ghost")?.member, undefined);
   assert.deepEqual(logAuthors([], members), []);
 });

@@ -5,6 +5,7 @@ import type { Task, WorkLog } from "@/lib/data";
 import { shortDate, STATUS_DOT, STATUS_LIST, STATUS_TEXT, taskNo, type StatusName } from "@/lib/ui";
 import { updateTask } from "@/app/p/[slug]/actions";
 import { TaskRowActions } from "@/components/dash/row-actions";
+import { FilledSelect } from "@/components/dash/filled-select";
 
 
 /** 상태 바꾸기 (내 할 일). 실패하면 원래 값으로 돌아간다 */
@@ -15,36 +16,34 @@ export function StatusSelect({ slug, task }: { slug: string; task: Task }) {
 
   return (
     <span className="inline-flex flex-col items-end">
-      <label className="relative">
-        <span className="sr-only">{task.title} 상태</span>
-        <select
-          value={value}
-          disabled={pending}
-          onChange={(e) => {
-            const next = e.target.value as StatusName;
-            const prev = value;
-            setValue(next);
-            setError(undefined);
-            startTransition(async () => {
-              const res = await updateTask(slug, task.id, { status: next });
-              if (res?.error) {
-                setValue(prev);
-                setError(res.error);
-              }
-            });
-          }}
-          className={`h-7 cursor-pointer appearance-none rounded bg-fill py-0 pl-2 pr-6 text-[12px] font-semibold ${STATUS_TEXT[value]}`}
-        >
-          {STATUS_LIST.map((s) => (
-            <option key={s} value={s}>
-              {s}
-            </option>
-          ))}
-        </select>
-        <svg aria-hidden viewBox="0 0 10 16" width="6" height="10" className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-text-2">
-          <path d="M1 5.5 5 1.5l4 4M1 10.5l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      </label>
+      {/* 보이는 알약은 28px, 누르는 자리는 40px(휴대폰 44px). 줄 높이는 늘리지 않는다 */}
+      <FilledSelect
+        label={`${task.title} 상태`}
+        hideLabel
+        tight
+        tone={STATUS_TEXT[value]}
+        value={value}
+        disabled={pending}
+        onChange={(e) => {
+          const next = e.target.value as StatusName;
+          const prev = value;
+          setValue(next);
+          setError(undefined);
+          startTransition(async () => {
+            const res = await updateTask(slug, task.id, { status: next });
+            if (res?.error) {
+              setValue(prev);
+              setError(res.error);
+            }
+          });
+        }}
+      >
+        {STATUS_LIST.map((s) => (
+          <option key={s} value={s}>
+            {s}
+          </option>
+        ))}
+      </FilledSelect>
       {error && (
         <span role="alert" className="mt-1 text-[11px] text-danger">
           {error}
