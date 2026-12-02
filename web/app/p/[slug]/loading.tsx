@@ -21,7 +21,7 @@ function Ghost({ className = "", rows = 4 }: { className?: string; rows?: number
 export default function Loading() {
   return (
     <>
-      <div className="nav-material sticky top-0 z-20 h-14 border-b border-panel-line sm:h-12" />
+      <div className="nav-material sticky top-0 z-20 h-14 border-b border-panel-line" />
       <main
         aria-busy="true"
         className="mx-auto max-w-[1440px] px-4 pb-16 pt-5 motion-safe:animate-pulse sm:px-6"

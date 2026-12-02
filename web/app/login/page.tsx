@@ -17,7 +17,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
   return (
     <>
       <TopBar viewer={viewer} />
-      <main className="mx-auto flex min-h-[calc(100dvh-48px)] max-w-[400px] flex-col justify-center px-4 py-10">
+      <main className="mx-auto flex min-h-[calc(100dvh-56px)] max-w-[400px] flex-col justify-center px-4 py-10">
         <section aria-labelledby="login-title" className="panel overflow-hidden border-t-2 border-t-accent">
           <div className="border-b border-panel-line px-5 py-4">
             <h1 id="login-title" className="text-[18px] font-semibold">

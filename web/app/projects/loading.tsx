@@ -28,7 +28,7 @@ function GhostCard() {
 export default function Loading() {
   return (
     <>
-      <div className="nav-material sticky top-0 z-20 h-12 border-b border-panel-line" />
+      <div className="nav-material sticky top-0 z-20 h-14 border-b border-panel-line" />
       <main aria-busy="true" className="mx-auto max-w-[1200px] px-4 pb-16 pt-4 motion-safe:animate-pulse sm:px-6 sm:pt-6">
         <p className="sr-only" role="status">
           내 프로젝트를 불러오는 중

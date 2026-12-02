@@ -45,9 +45,9 @@ export function DialogShell({
     >
       {open && (
         <>
-          <div className="flex items-center justify-between border-b border-panel-line px-4 py-3">
+          <div className="flex items-center justify-between border-b border-panel-line py-2 pl-4 pr-2">
             <h2 className="text-[14px] font-semibold">{title}</h2>
-            <button type="button" onClick={onClose} aria-label="닫기" className="btn-ghost h-7 min-h-7 w-7 px-0 text-text-2">
+            <button type="button" onClick={onClose} aria-label="닫기" className="btn-ghost size-11 min-h-11 px-0 text-text-2 sm:size-10 sm:min-h-10">
               <svg aria-hidden viewBox="0 0 12 12" width="10" height="10" stroke="currentColor" strokeWidth="1.6">
                 <path d="M2 2l8 8M10 2l-8 8" strokeLinecap="round" />
               </svg>

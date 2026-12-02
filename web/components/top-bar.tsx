@@ -32,13 +32,13 @@ export function TopBar({ viewer, project, projects = [], section }: TopBarProps)
 
   return (
     <header className="nav-material sticky top-0 z-20 border-b border-panel-line">
-      {/* 휴대폰: 프로젝트 안에서는 56px (전환기 · 메뉴 버튼이 44px) */}
-      <div className={`mx-auto flex max-w-[1440px] items-center gap-1 pr-2 sm:h-12 sm:gap-3 sm:px-6 ${project ? "h-14" : "h-12"}`}>
+      {/* 56px: 누르는 것이 PC 40px · 휴대폰 44px 이라 위아래 여백을 둔다 */}
+      <div className="mx-auto flex h-14 max-w-[1440px] items-center gap-1 pr-2 sm:gap-3 sm:px-6">
         <Link
           href="/projects"
           aria-label={project ? "dayLine 내 프로젝트" : undefined}
           /* 휴대폰: 누르는 자리 44×44 (오른쪽 여백은 음수 여백으로 상쇄해 간격은 그대로) */
-          className={`flex h-11 shrink-0 items-center gap-2 rounded pl-3 text-[15px] font-semibold tracking-tight sm:h-auto sm:pl-0 ${
+          className={`flex h-11 shrink-0 items-center gap-2 rounded pl-3 text-[15px] font-semibold tracking-tight sm:h-10 sm:pl-0 ${
             project ? "max-sm:-mr-[14px] max-sm:pr-[14px]" : ""
           }`}
         >
@@ -89,7 +89,7 @@ export function TopBar({ viewer, project, projects = [], section }: TopBarProps)
           )}
           <ThemeToggle />
           {viewer.kind === "guest" ? (
-            <Link href="/login" className="btn-primary h-8 min-h-8">
+            <Link href="/login" className="btn-primary h-11 min-h-11 sm:h-10 sm:min-h-10">
               로그인
             </Link>
           ) : (
@@ -98,7 +98,7 @@ export function TopBar({ viewer, project, projects = [], section }: TopBarProps)
                 <Link
                   href="/settings"
                   aria-label={`내 정보: ${me.name}`}
-                  className="hidden h-8 max-w-[16ch] items-center gap-1.5 rounded px-2 text-[13px] text-text-2 hover:bg-panel-hover hover:text-text sm:flex"
+                  className="hidden h-10 max-w-[16ch] items-center gap-1.5 rounded px-2 text-[13px] text-text-2 hover:bg-panel-hover hover:text-text sm:flex"
                 >
                   <svg aria-hidden viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.5" className="shrink-0">
                     <circle cx="8" cy="5.5" r="2.75" />
@@ -111,7 +111,7 @@ export function TopBar({ viewer, project, projects = [], section }: TopBarProps)
               )}
               {me && <UserMenu name={me.name} links={projectLinks} />}
               <form action={signOut} className={me ? "hidden sm:block" : ""}>
-                <button className="btn-ghost h-8 min-h-8 px-2.5 text-text-2">로그아웃</button>
+                <button className="btn-ghost h-11 min-h-11 px-2.5 text-text-2 sm:h-10 sm:min-h-10">로그아웃</button>
               </form>
             </>
           )}

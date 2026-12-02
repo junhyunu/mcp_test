@@ -137,7 +137,7 @@ export function ProjectSwitcher({ current, projects }: { current: ProjectRef; pr
           onKeyDown={onMenuKey}
           className="menu-in absolute left-2 right-2 top-[calc(100%-4px)] z-30 overflow-hidden rounded-lg bg-panel shadow-[0_0_0_1px_var(--panel-line),0_16px_40px_-8px_rgba(0,0,0,0.28)] sm:left-[-8px] sm:right-auto sm:top-[calc(100%+6px)] sm:w-[320px]"
         >
-          <p id={labelId} className="label px-3.5 pb-1 pt-2.5">
+          <p id={labelId} role="none" className="label px-3.5 pb-1 pt-2.5">
             내 프로젝트
           </p>
           <div className="max-h-[min(55vh,400px)] overflow-y-auto overscroll-contain p-1 [scrollbar-width:thin]" role="none">

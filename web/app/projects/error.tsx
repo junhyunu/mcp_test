@@ -9,7 +9,7 @@ export default function ProjectsError({ error, retry }: { error: Error & { diges
   }, [error]);
 
   return (
-    <main className="mx-auto flex min-h-[calc(100dvh-48px)] break-keep max-w-[440px] flex-col justify-center px-4 py-10">
+    <main className="mx-auto flex min-h-[calc(100dvh-56px)] break-keep max-w-[440px] flex-col justify-center px-4 py-10">
       <section role="alert" aria-labelledby="err-title" className="panel border-t-2 border-t-danger px-5 py-6">
         <h1 id="err-title" className="text-[18px] font-semibold">
           내 프로젝트를 불러오지 못했어요

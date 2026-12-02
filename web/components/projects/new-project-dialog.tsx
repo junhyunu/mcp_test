@@ -147,7 +147,7 @@ function NewProjectForm({ defaultRole, close }: { defaultRole: string; close: ()
           maxLength={40}
           autoComplete="off"
           placeholder="예: 졸업작품"
-          className="input h-10 sm:h-9"
+          className="input h-11 sm:h-10"
         />
         <FieldError field="name" message={errorFor("name")} />
       </div>
@@ -157,8 +157,10 @@ function NewProjectForm({ defaultRole, close }: { defaultRole: string; close: ()
           주소
         </label>
         <div
-          className={`input flex h-10 items-center gap-0 px-0 focus-within:shadow-[inset_0_0_0_1.5px_var(--accent)] sm:h-9 ${
-            errorFor("slug") ? "shadow-[inset_0_0_0_1.5px_var(--danger)]" : ""
+          className={`input flex h-11 items-center gap-0 px-0 sm:h-10 ${
+            errorFor("slug")
+              ? "shadow-[inset_0_0_0_1.5px_var(--danger)] focus-within:shadow-[inset_0_0_0_2px_var(--danger)]"
+              : "focus-within:shadow-[inset_0_0_0_1.5px_var(--accent)]"
           }`}
         >
           <span aria-hidden className="num select-none pl-2.5 text-[13px] text-text-2">
@@ -169,8 +171,10 @@ function NewProjectForm({ defaultRole, close }: { defaultRole: string; close: ()
             name="slug"
             value={slug}
             onChange={(e) => {
-              setSlug(e.target.value.toLowerCase());
-              setSlugEdited(true);
+              const v = e.target.value.toLowerCase();
+              setSlug(v);
+              // 칸을 비우면 다시 이름을 따라간다
+              setSlugEdited(v !== "");
               clear("slug");
             }}
             onBlur={() => {
@@ -181,7 +185,7 @@ function NewProjectForm({ defaultRole, close }: { defaultRole: string; close: ()
             autoCapitalize="none"
             spellCheck={false}
             inputMode="url"
-            className="num h-full min-w-0 flex-1 bg-transparent pl-0.5 pr-2.5 text-[13px] outline-none"
+            className="num h-full min-w-0 flex-1 bg-transparent pl-0.5 pr-2.5 text-[13px] outline-none!"
           />
         </div>
         <p id="np-slug-hint" className="text-[12px] text-text-2">
@@ -205,7 +209,7 @@ function NewProjectForm({ defaultRole, close }: { defaultRole: string; close: ()
           maxLength={120}
           autoComplete="off"
           placeholder="무엇을 만드는 프로젝트인지 한 줄로"
-          className="input h-10 sm:h-9"
+          className="input h-11 sm:h-10"
         />
         <FieldError field="description" message={errorFor("description")} />
       </div>
@@ -222,7 +226,7 @@ function NewProjectForm({ defaultRole, close }: { defaultRole: string; close: ()
             setRole(e.target.value);
             clear("role");
           }}
-          className="input h-10 sm:h-9"
+          className="input h-11 sm:h-10"
         >
           <option value="" disabled>
             고르세요
