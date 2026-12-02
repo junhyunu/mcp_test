@@ -1,5 +1,6 @@
 -- dayLine 여러 프로젝트 격리 테스트
--- (supabase/2026-12-02_multi_project_1_schema.sql → 2026-12-02_multi_project_2_keys.sql 적용 후 실행)
+-- (supabase/2026-12-02_multi_project_1_schema.sql → 2026-12-02_multi_project_2_keys.sql
+--  → 2026-12-02_multi_project_4_counts.sql → 2026-12-03_multi_project_5_invite_fix.sql 적용 후 실행)
 --
 -- 전체가 DO 블록 하나라서, 성공해도 마지막에 일부러 예외를 던져 모든 변경을 되돌린다.
 --   성공: ERROR  ALL_TESTS_PASSED
@@ -62,6 +63,7 @@ declare
   ub constant uuid := '00000000-0000-4000-8000-0000000000b1';
   uc constant uuid := '00000000-0000-4000-8000-0000000000c1';
   ud constant uuid := '00000000-0000-4000-8000-0000000000d1';
+  ue constant uuid := '00000000-0000-4000-8000-0000000000e1';   -- 프로필 없는 계정 (t_invite_github_id_with_at_sign 에서 만든다)
   msg_not_mine  constant text := '없거나 내 프로젝트가 아닙니다';
   msg_admin     constant text := '관리자만 할 수 있습니다';
   msg_slug      constant text := '이미 쓰는 주소입니다';
@@ -71,6 +73,10 @@ declare
   msg_key       constant text := '키가 올바르지 않습니다';
   msg_own       constant text := '내 것이 아니거나 없는 항목입니다';
   msg_others    constant text := '다른 팀원의 작업 기록이 있어 관리자만 지울 수 있습니다';
+  msg_id_chars  constant text := '깃허브 아이디에는 @ 나 공백을 쓸 수 없습니다';
+  msg_id_long   constant text := '깃허브 아이디는 39자까지 쓸 수 있습니다';
+  msg_id_taken  constant text := '이미 쓰는 아이디입니다';
+  msg_name_long constant text := '이름은 40자까지 쓸 수 있습니다';
   -- 실제 키가 아니다. 테스트 안에서만 쓰는 지어낸 글자
   key_a constant text := 'test-made-up-key-a';
   key_b constant text := 'test-made-up-key-b';
@@ -93,7 +99,7 @@ declare
   a1 bigint; a2 bigint; a3 bigint; b1 bigint; c1 bigint; c2 bigint; ab1 bigint;
   la bigint; lb bigint; lc bigint; la2 bigint; lc2 bigint;
   code_b text; code1 text; code2 text; code3 text; code4 text;
-  inv_d bigint; inv_b bigint; inv_n bigint; inv_c bigint; inv_a bigint; inv_old bigint; inv_at bigint;
+  inv_d bigint; inv_b bigint; inv_n bigint; inv_c bigint; inv_a bigint; inv_old bigint; inv_at bigint; inv_e bigint; inv_old_at bigint;
   tmp bigint;
   n int; n_t int; n_l int; n_m int;
   v text; tbl text; j jsonb; j2 jsonb;
@@ -811,34 +817,199 @@ begin
   if n <> 1 then raise exception 'FAIL t_remove_with_data_spares_others_logs: account profile gone'; end if;
 
   -- ------------------------------------------------------------
-  -- t_invite_github_id_with_at_sign : '@' 가 있어도 누군가의 깃허브 아이디면 그 계정에 묶는 깃허브 초대
+  -- t_invite_github_id_with_at_sign : '@' 가 있는 입력은 "같은 사람"일 때만 깃허브 초대, 아니면 이메일 초대
+  --   '@' 가 든 아이디는 이제 정상 경로로 만들 수 없다. 규칙 전에 만든 줄을 흉내 내려고 주인 자리에서 트리거를 잠깐 끄고 바꾼다
   -- ------------------------------------------------------------
   perform pg_temp.as_user(ud);
-  update public.members set github_id = 'Test-D@Id.invalid' where github_id = 'test-d2';
   if jsonb_array_length(public.my_invitations()) <> 0 then
     raise exception 'FAIL t_invite_github_id_with_at_sign: unexpected invitations before=%', public.my_invitations();
   end if;
+  perform pg_temp.as_owner();
+  insert into auth.users (id, email, aud, role, email_confirmed_at)
+  values (ue, 'test-e@example.invalid', 'authenticated', 'authenticated', now());   -- 가로채기를 당할 사람(프로필 없음)
+  -- (1) D 의 아이디가 D 본인의 로그인 이메일이다. 이메일이 확인되기 전에는 이메일 초대로 저장된다
+  alter table public.members disable trigger members_check_profile;
+  update public.members set github_id = 'Test-D@Example.invalid' where github_id = 'test-d2';
+  alter table public.members enable trigger members_check_profile;
   perform pg_temp.as_user(ua);
-  perform public.invite_member('test-pa', 'test-d@id.invalid');          -- 누군가의 아이디와 같다 → 깃허브
+  perform public.invite_member('test-pa', 'test-d@example.invalid');
+  perform pg_temp.as_owner();
+  select count(*) into n from public.invitations
+   where project_id = pa and invitee = 'test-d@example.invalid' and invitee_kind = 'email'
+     and invitee_user is null and status = '대기';
+  if n <> 1 then raise exception 'FAIL t_invite_github_id_with_at_sign: unconfirmed own email not stored as email, rows=%', n; end if;
+  perform pg_temp.as_user(ud);
+  if jsonb_array_length(public.my_invitations()) <> 0 then
+    raise exception 'FAIL t_invite_github_id_with_at_sign: unconfirmed email sees the invitation';
+  end if;
+  perform pg_temp.as_user(ua);
+  select id into tmp from public.invitations where project_id = pa and invitee = 'test-d@example.invalid' and status = '대기';
+  perform public.cancel_invitation(tmp);
+  --     이메일이 확인되면(= 같은 사람) 그 계정에 묶는 깃허브 초대
+  perform pg_temp.as_owner();
+  update auth.users set email_confirmed_at = now() where id = ud;   -- 테스트 계정만. 끝에서 되돌려진다
+  perform pg_temp.as_user(ua);
+  perform public.invite_member('test-pa', ' Test-D@Example.invalid ');
   perform public.invite_member('test-pa', 'test-zz@nowhere.invalid');    -- 아무의 아이디도 아니다 → 이메일
   perform pg_temp.as_owner();
   select id into inv_at from public.invitations
-   where project_id = pa and invitee = 'test-d@id.invalid' and invitee_kind = 'github'
+   where project_id = pa and invitee = 'test-d@example.invalid' and invitee_kind = 'github'
      and invitee_user = ud and status = '대기';
-  if inv_at is null then raise exception 'FAIL t_invite_github_id_with_at_sign: not a github invitation bound to D'; end if;
+  if inv_at is null then raise exception 'FAIL t_invite_github_id_with_at_sign: own confirmed email id is not a github invitation bound to D'; end if;
   select count(*) into n from public.invitations
    where project_id = pa and invitee = 'test-zz@nowhere.invalid' and invitee_kind = 'email'
      and invitee_user is null and status = '대기';
   if n <> 1 then raise exception 'FAIL t_invite_github_id_with_at_sign: plain email rows=%', n; end if;
   perform pg_temp.as_user(ud);
-  j := public.my_invitations();      -- D 의 로그인 이메일은 다른 주소이고 확인도 안 됐다. 그래도 계정에 묶여 보인다
+  j := public.my_invitations();
   if jsonb_array_length(j) <> 1 or (j->0->>'id')::bigint <> inv_at then
     raise exception 'FAIL t_invite_github_id_with_at_sign: my_invitations=%', j;
   end if;
-  update public.members set github_id = 'test-d2' where github_id = 'Test-D@Id.invalid';   -- 되돌린다
-  if jsonb_array_length(public.my_invitations()) <> 1 then
-    raise exception 'FAIL t_invite_github_id_with_at_sign: invitation lost after renaming back';
+
+  -- (2) D 가 아이디를 남(E)의 이메일로 바꿔 둔 상태. E 에게 보낸 이메일 초대는 D 에게 묶이지 않는다
+  perform pg_temp.as_owner();
+  alter table public.members disable trigger members_check_profile;
+  update public.members set github_id = 'Test-E@Example.invalid' where github_id = 'Test-D@Example.invalid';
+  alter table public.members enable trigger members_check_profile;
+  -- 이 규칙 전에 이미 D 에게 묶여 버린 대기 중 초대(다른 주소)도 하나 둔다
+  insert into public.invitations (project_id, invitee, invitee_kind, invitee_user, invited_by)
+  values (pa, 'test-old@example.invalid', 'github', ud, 'test-a') returning id into inv_old_at;
+  perform pg_temp.as_user(ua);
+  perform public.invite_member('test-pa', 'Test-E@Example.invalid');
+  perform public.invite_member('test-pa', 'test-e@example.invalid');     -- 다시 보내도 오류 없이 한 줄
+  perform pg_temp.as_owner();
+  select count(*), max(id) into n, inv_e from public.invitations
+   where project_id = pa and invitee = 'test-e@example.invalid' and status = '대기';
+  if n <> 1 then raise exception 'FAIL t_invite_github_id_with_at_sign: victim email rows=%', n; end if;
+  select count(*) into n from public.invitations
+   where id = inv_e and invitee_kind = 'email' and invitee_user is null;
+  if n <> 1 then raise exception 'FAIL t_invite_github_id_with_at_sign: invitation to the victim email was bound to the id holder'; end if;
+  perform pg_temp.as_user(ud);                 -- 아이디를 바꿔 둔 D: 본인 초대(inv_at, inv_old_at)만 보인다
+  j := public.my_invitations();
+  if jsonb_array_length(j) <> 2 or exists (select 1 from jsonb_array_elements(j) e where (e->>'id')::bigint = inv_e) then
+    raise exception 'FAIL t_invite_github_id_with_at_sign: id holder sees the victim invitation=%', j;
   end if;
+  perform pg_temp.must_fail('t_invite_github_id_with_at_sign (id holder accepts)',
+    format('select public.answer_invitation(%s, true, null)', inv_e), '없거나 내 초대가 아닙니다');
+  perform pg_temp.as_user(ue);                 -- 그 이메일이 확인된 계정에만 보인다
+  j := public.my_invitations();
+  if jsonb_array_length(j) <> 1 or (j->0->>'id')::bigint <> inv_e then
+    raise exception 'FAIL t_invite_github_id_with_at_sign: victim my_invitations=%', j;
+  end if;
+  perform pg_temp.as_user(ub);                 -- 다른 계정에는 안 보인다
+  if exists (select 1 from jsonb_array_elements(public.my_invitations()) e where (e->>'id')::bigint in (inv_e, inv_at)) then
+    raise exception 'FAIL t_invite_github_id_with_at_sign: another account sees it';
+  end if;
+  -- 규칙 전에 D 에게 묶였던 초대: 다시 보내면 이메일 초대로 바뀌고 D 에게서 떨어진다 (줄은 그대로 하나)
+  perform pg_temp.as_user(ua);
+  perform public.invite_member('test-pa', 'test-old@example.invalid');
+  perform pg_temp.as_owner();
+  select count(*) into n from public.invitations where project_id = pa and invitee = 'test-old@example.invalid';
+  if n <> 1 then raise exception 'FAIL t_invite_github_id_with_at_sign: old bound invitation rows=%', n; end if;
+  select count(*) into n from public.invitations
+   where id = inv_old_at and invitee_kind = 'email' and invitee_user is null and status = '대기';
+  if n <> 1 then raise exception 'FAIL t_invite_github_id_with_at_sign: old bound invitation not turned into an email invitation'; end if;
+  perform pg_temp.as_user(ud);
+  j := public.my_invitations();
+  if jsonb_array_length(j) <> 1 or (j->0->>'id')::bigint <> inv_at then
+    raise exception 'FAIL t_invite_github_id_with_at_sign: after re-invite D sees=%', j;
+  end if;
+
+  -- ------------------------------------------------------------
+  -- t_github_id_rules : 새 아이디 · 바꾸는 아이디만 검사한다. 예전 줄('@' 가 든 아이디)은 다른 칸을 그대로 고칠 수 있다
+  --   지금 D 의 아이디는 'Test-E@Example.invalid' (규칙 전에 만든 줄 흉내)
+  -- ------------------------------------------------------------
+  update public.members set name = 'D 새 이름', role = '개발' where user_id = ud;      -- 이름 · 직군만
+  get diagnostics n = row_count;
+  if n <> 1 then raise exception 'FAIL t_github_id_rules: legacy row name/role update rows=%', n; end if;
+  -- 웹의 내 정보 저장처럼 아이디를 같은 값으로 함께 보내도 된다
+  update public.members set github_id = 'Test-E@Example.invalid', name = 'D', role = '마케팅' where user_id = ud;
+  get diagnostics n = row_count;
+  if n <> 1 then raise exception 'FAIL t_github_id_rules: legacy row update with the same id rows=%', n; end if;
+  perform pg_temp.must_fail('t_github_id_rules (legacy row to another @ id)',
+    $q$update public.members set github_id = 'test-d@other.invalid' where github_id = 'Test-E@Example.invalid'$q$, msg_id_chars);
+  perform pg_temp.must_fail('t_github_id_rules (legacy row, case only)',
+    $q$update public.members set github_id = 'test-e@example.invalid' where github_id = 'Test-E@Example.invalid'$q$, msg_id_chars);
+  update public.members set github_id = 'test-d2' where github_id = 'Test-E@Example.invalid';   -- 규칙에 맞는 아이디로는 바꿀 수 있다
+  get diagnostics n = row_count;
+  if n <> 1 then raise exception 'FAIL t_github_id_rules: legacy row to a valid id rows=%', n; end if;
+  if jsonb_array_length(public.my_invitations()) <> 1 then
+    raise exception 'FAIL t_github_id_rules: invitation lost after renaming back';
+  end if;
+  -- 바꾸는 아이디
+  perform pg_temp.must_fail('t_github_id_rules (update @)',
+    $q$update public.members set github_id = 'd@id' where github_id = 'test-d2'$q$, msg_id_chars);
+  perform pg_temp.must_fail('t_github_id_rules (update space)',
+    $q$update public.members set github_id = 'test d' where github_id = 'test-d2'$q$, msg_id_chars);
+  perform pg_temp.must_fail('t_github_id_rules (update tab)',
+    format('update public.members set github_id = %L where github_id = %L', 'test' || chr(9) || 'd', 'test-d2'), msg_id_chars);
+  perform pg_temp.must_fail('t_github_id_rules (update trailing space)',
+    $q$update public.members set github_id = 'test-d3 ' where github_id = 'test-d2'$q$, msg_id_chars);
+  perform pg_temp.must_fail('t_github_id_rules (update empty)',
+    $q$update public.members set github_id = '' where github_id = 'test-d2'$q$, '깃허브 아이디를 적어 주세요');
+  perform pg_temp.must_fail('t_github_id_rules (update 40 chars)',
+    format('update public.members set github_id = %L where github_id = %L', repeat('d', 40), 'test-d2'), msg_id_long);
+  perform pg_temp.must_fail('t_github_id_rules (update case-only duplicate)',
+    $q$update public.members set github_id = 'TEST-A' where github_id = 'test-d2'$q$, msg_id_taken);
+  perform pg_temp.must_fail('t_github_id_rules (update exact duplicate)',
+    $q$update public.members set github_id = 'test-a' where github_id = 'test-d2'$q$, msg_id_taken);
+  update public.members set github_id = repeat('d', 39) where github_id = 'test-d2';            -- 39자는 된다
+  update public.members set github_id = 'Test-D2' where github_id = repeat('d', 39);            -- 내 아이디의 대소문자만 바꾸는 것도 된다
+  update public.members set github_id = 'test-d2' where github_id = 'Test-D2';
+  get diagnostics n = row_count;
+  if n <> 1 then raise exception 'FAIL t_github_id_rules: valid renames rows=%', n; end if;
+  -- 새 아이디 (프로필 등록)
+  perform pg_temp.as_user(ue);
+  perform pg_temp.must_fail('t_github_id_rules (register @)',
+    $q$select public.register_member('test-e@example.invalid', 'E', '개발')$q$, msg_id_chars);
+  perform pg_temp.must_fail('t_github_id_rules (register space)',
+    $q$select public.register_member('test e', 'E', '개발')$q$, msg_id_chars);
+  perform pg_temp.must_fail('t_github_id_rules (register 40 chars)',
+    format('select public.register_member(%L, %L, %L)', repeat('e', 40), 'E', '개발'), msg_id_long);
+  perform pg_temp.must_fail('t_github_id_rules (register case-only duplicate)',
+    $q$select public.register_member('Test-A', 'E', '개발')$q$, msg_id_taken);
+  perform pg_temp.as_owner();
+  select count(*) into n from public.members where user_id = ue;
+  if n <> 0 then raise exception 'FAIL t_github_id_rules: a rejected profile was registered'; end if;
+  select count(*) into n from public.members where user_id = ud and github_id = 'test-d2' and name = 'D' and role = '마케팅';
+  if n <> 1 then raise exception 'FAIL t_github_id_rules: D profile not back to the start'; end if;
+  -- 트리거 함수는 직접 부를 수 없고, 초대 함수의 실행 권한은 그대로다
+  if has_function_privilege('authenticated', 'public._members_check_profile()', 'execute')
+     or has_function_privilege('anon', 'public._members_check_profile()', 'execute')
+     or not has_function_privilege('authenticated', 'public.invite_member(text, text)', 'execute')
+     or has_function_privilege('anon', 'public.invite_member(text, text)', 'execute') then
+    raise exception 'FAIL t_github_id_rules: function privileges changed';
+  end if;
+
+  -- ------------------------------------------------------------
+  -- t_profile_name_length : 이름은 앞뒤 공백을 뺀 1~40자. 새로 넣거나 바꿀 때만 검사한다
+  -- ------------------------------------------------------------
+  perform pg_temp.as_user(ud);
+  perform pg_temp.must_fail('t_profile_name_length (update 41 chars)',
+    format('update public.members set name = %L where github_id = %L', repeat('가', 41), 'test-d2'), msg_name_long);
+  perform pg_temp.must_fail('t_profile_name_length (update blank)',
+    $q$update public.members set name = '   ' where github_id = 'test-d2'$q$, '이름을 적어 주세요');
+  update public.members set name = repeat('가', 40) where github_id = 'test-d2';
+  get diagnostics n = row_count;
+  if n <> 1 then raise exception 'FAIL t_profile_name_length: 40 chars rows=%', n; end if;
+  -- 규칙 전에 들어간 긴 이름(흉내)은 직군 · 아이디를 바꿀 때 걸리지 않는다
+  perform pg_temp.as_owner();
+  alter table public.members disable trigger members_check_profile;
+  update public.members set name = repeat('가', 41) where github_id = 'test-d2';
+  alter table public.members enable trigger members_check_profile;
+  perform pg_temp.as_user(ud);
+  update public.members set role = '개발' where github_id = 'test-d2';
+  update public.members set github_id = 'test-d2', name = repeat('가', 41), role = '마케팅' where github_id = 'test-d2';
+  get diagnostics n = row_count;
+  if n <> 1 then raise exception 'FAIL t_profile_name_length: legacy long name blocks other updates, rows=%', n; end if;
+  update public.members set name = 'D' where github_id = 'test-d2';   -- 되돌린다
+  perform pg_temp.as_user(ue);
+  perform pg_temp.must_fail('t_profile_name_length (register 41 chars)',
+    format('select public.register_member(%L, %L, %L)', 'test-e', repeat('가', 41), '개발'), msg_name_long);
+  perform pg_temp.as_owner();
+  select count(*) into n from public.members where user_id = ue;
+  if n <> 0 then raise exception 'FAIL t_profile_name_length: a rejected profile was registered'; end if;
+  update auth.users set email_confirmed_at = null where id = ud;      -- 뒤 테스트를 위해 되돌린다
 
   -- ============================================================
   -- 키로 부르는 함수 (mylog_* · team_*). 비로그인(anon) 자리에서 키만으로 부른다.
