@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import type { Task, WorkLog } from "@/lib/data";
-import { deleteLog, deleteTask, updateLog, updateTask } from "@/app/actions";
+import { deleteLog, deleteTask, updateLog, updateTask } from "@/app/p/[slug]/actions";
 import { ConfirmButton } from "@/components/confirm-button";
 import { Dialog } from "@/components/dash/dialog";
 
@@ -63,7 +63,7 @@ function SaveRow({ pending, error, close }: { pending: boolean; error?: string; 
 
 // ---------- 할 일 ----------
 
-function EditTaskForm({ task, close }: { task: Task; close: () => void }) {
+function EditTaskForm({ slug, task, close }: { slug: string; task: Task; close: () => void }) {
   const [error, setError] = useState<string>();
   const [pending, startTransition] = useTransition();
 
@@ -75,7 +75,7 @@ function EditTaskForm({ task, close }: { task: Task; close: () => void }) {
         const f = new FormData(e.currentTarget);
         startTransition(async () => {
           setError(undefined);
-          const res = await updateTask(task.id, { title: String(f.get("title") ?? ""), due_date: String(f.get("due_date") ?? "") || null });
+          const res = await updateTask(slug, task.id, { title: String(f.get("title") ?? ""), due_date: String(f.get("due_date") ?? "") || null });
           if (res?.error) setError(res.error);
           else close();
         });
@@ -99,15 +99,15 @@ function taskDeleteMessage(taskLogs: WorkLog[], me: string) {
   return taskLogs.length > 0 ? `이 할 일을 지울까요? 작업 기록 ${taskLogs.length}개도 함께 지워집니다.` : "이 할 일을 지울까요?";
 }
 
-export function TaskRowActions({ task, logs, me }: { task: Task; logs: WorkLog[]; me: string }) {
+export function TaskRowActions({ slug, task, logs, me }: { slug: string; task: Task; logs: WorkLog[]; me: string }) {
   return (
     <span className="flex shrink-0 items-start">
       <Dialog title="할 일 수정" trigger={<PencilIcon />} triggerLabel={`${task.title} 수정`} triggerClassName={`${ICON_BTN} hover:text-text`}>
-        {(close) => <EditTaskForm task={task} close={close} />}
+        {(close) => <EditTaskForm slug={slug} task={task} close={close} />}
       </Dialog>
       <ConfirmButton
         message={taskDeleteMessage(logs.filter((l) => l.task_id === task.id), me)}
-        onConfirm={() => deleteTask(task.id)}
+        onConfirm={() => deleteTask(slug, task.id)}
         label={`${task.title} 삭제`}
         className={`${ICON_BTN} hover:text-danger`}
       >
@@ -119,7 +119,7 @@ export function TaskRowActions({ task, logs, me }: { task: Task; logs: WorkLog[]
 
 // ---------- 작업 기록 ----------
 
-function EditLogForm({ log, close }: { log: WorkLog; close: () => void }) {
+function EditLogForm({ slug, log, close }: { slug: string; log: WorkLog; close: () => void }) {
   const [error, setError] = useState<string>();
   const [pending, startTransition] = useTransition();
 
@@ -131,7 +131,7 @@ function EditLogForm({ log, close }: { log: WorkLog; close: () => void }) {
         const f = new FormData(e.currentTarget);
         startTransition(async () => {
           setError(undefined);
-          const res = await updateLog(log.id, { note: String(f.get("note") ?? "") });
+          const res = await updateLog(slug, log.id, { note: String(f.get("note") ?? "") });
           if (res?.error) setError(res.error);
           else close();
         });
@@ -145,13 +145,13 @@ function EditLogForm({ log, close }: { log: WorkLog; close: () => void }) {
   );
 }
 
-export function LogRowActions({ log }: { log: WorkLog }) {
+export function LogRowActions({ slug, log }: { slug: string; log: WorkLog }) {
   return (
     <span className="flex shrink-0 items-start">
       <Dialog title="작업 기록 수정" trigger={<PencilIcon />} triggerLabel="작업 기록 수정" triggerClassName={`${ICON_BTN} hover:text-text`}>
-        {(close) => <EditLogForm log={log} close={close} />}
+        {(close) => <EditLogForm slug={slug} log={log} close={close} />}
       </Dialog>
-      <ConfirmButton message="이 작업 기록을 지울까요?" onConfirm={() => deleteLog(log.id)} label="작업 기록 삭제" className={`${ICON_BTN} hover:text-danger`}>
+      <ConfirmButton message="이 작업 기록을 지울까요?" onConfirm={() => deleteLog(slug, log.id)} label="작업 기록 삭제" className={`${ICON_BTN} hover:text-danger`}>
         <TrashIcon />
       </ConfirmButton>
     </span>

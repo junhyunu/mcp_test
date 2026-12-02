@@ -1,8 +1,9 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import type { Task } from "@/lib/data";
-import { addTask, logWork, type FormState } from "@/app/actions";
+import type { FormState } from "@/app/actions";
+import { addTask, logWork } from "@/app/p/[slug]/actions";
 import { Dialog } from "@/components/dash/dialog";
 import { taskNo } from "@/lib/ui";
 
@@ -41,8 +42,9 @@ function useCloseOnOk(state: FormState, close: () => void) {
 }
 
 // 할 일 추가 (담당자 = 나, 직군 = 내 직군)
-export function AddTaskForm({ close }: { close: () => void }) {
-  const [state, action, pending] = useActionState<FormState, FormData>(addTask, undefined);
+export function AddTaskForm({ slug, close }: { slug: string; close: () => void }) {
+  const bound = useMemo(() => addTask.bind(null, slug), [slug]);
+  const [state, action, pending] = useActionState<FormState, FormData>(bound, undefined);
   const form = useCloseOnOk(state, close);
 
   return (
@@ -68,8 +70,9 @@ export function AddTaskForm({ close }: { close: () => void }) {
 }
 
 // 작업 기록
-export function LogWorkForm({ close, tasks, me }: { close: () => void; tasks: Task[]; me: string }) {
-  const [state, action, pending] = useActionState<FormState, FormData>(logWork, undefined);
+export function LogWorkForm({ slug, close, tasks, me }: { slug: string; close: () => void; tasks: Task[]; me: string }) {
+  const bound = useMemo(() => logWork.bind(null, slug), [slug]);
+  const [state, action, pending] = useActionState<FormState, FormData>(bound, undefined);
   const form = useCloseOnOk(state, close);
   const open = tasks.filter((t) => t.status !== "완료");
   const mine = open.filter((t) => t.assignee === me);
@@ -100,7 +103,7 @@ export function LogWorkForm({ close, tasks, me }: { close: () => void; tasks: Ta
             <optgroup label="내 할 일">
               {mine.map((t) => (
                 <option key={t.id} value={t.id}>
-                  {taskNo(t.id)} {t.title}
+                  {taskNo(t.no)} {t.title}
                 </option>
               ))}
             </optgroup>
@@ -109,7 +112,7 @@ export function LogWorkForm({ close, tasks, me }: { close: () => void; tasks: Ta
             <optgroup label="다른 할 일">
               {others.map((t) => (
                 <option key={t.id} value={t.id}>
-                  {taskNo(t.id)} {t.title}
+                  {taskNo(t.no)} {t.title}
                 </option>
               ))}
             </optgroup>
@@ -151,18 +154,28 @@ export function LogWorkForm({ close, tasks, me }: { close: () => void; tasks: Ta
 }
 
 // 서버 컴포넌트에서 바로 쓰는 버튼 + 작은 창
-export function AddTaskDialog({ className = "btn-ghost" }: { className?: string }) {
+export function AddTaskDialog({ slug, className = "btn-ghost" }: { slug: string; className?: string }) {
   return (
     <Dialog title="할 일 추가" trigger="할 일 추가" triggerClassName={className}>
-      {(close) => <AddTaskForm close={close} />}
+      {(close) => <AddTaskForm slug={slug} close={close} />}
     </Dialog>
   );
 }
 
-export function LogWorkDialog({ tasks, me, className = "btn-primary" }: { tasks: Task[]; me: string; className?: string }) {
+export function LogWorkDialog({
+  slug,
+  tasks,
+  me,
+  className = "btn-primary",
+}: {
+  slug: string;
+  tasks: Task[];
+  me: string;
+  className?: string;
+}) {
   return (
     <Dialog title="작업 기록" trigger="작업 기록" triggerClassName={className}>
-      {(close) => <LogWorkForm close={close} tasks={tasks} me={me} />}
+      {(close) => <LogWorkForm slug={slug} close={close} tasks={tasks} me={me} />}
     </Dialog>
   );
 }

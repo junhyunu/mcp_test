@@ -25,10 +25,14 @@ export const ROLE_TINT: Record<string, string> = {
 
 export const ROLE_LIST = ["개발", "디자인", "PO", "마케팅"] as const;
 
-/** 이름 뒤에 탈퇴 표시 */
-export function displayName(m: { name: string; left: boolean } | undefined, fallback = "담당자 없음"): string {
+/** 이름 뒤에 나감 · 내보냄 표시 */
+export function displayName(
+  m: { name: string; left: boolean; removed?: boolean } | undefined,
+  fallback = "담당자 없음",
+): string {
   if (!m) return fallback;
-  return m.left ? `${m.name} (탈퇴)` : m.name;
+  if (m.removed) return `${m.name} (내보냄)`;
+  return m.left ? `${m.name} (나감)` : m.name;
 }
 
 /** Postgres 오류를 화면 문구로 */
@@ -37,11 +41,12 @@ export function friendlyError(e: { code?: string; message: string }): string {
   if (e.code === "23514") return "빈 칸이나 허용되지 않는 값이 있습니다.";
   if (e.code === "23503") return "연결된 항목이 없습니다. 새로고침 후 다시 해 주세요.";
   if (e.code === "42501") return "권한이 없습니다.";
+  // DB 함수 · 트리거가 직접 낸 오류(P0001 등)는 이미 한국어 문구다
   return e.message;
 }
 
 /** 2026-11-20 → 11/20 */
 export const shortDate = (ymd: string) => `${Number(ymd.slice(5, 7))}/${Number(ymd.slice(8, 10))}`;
 
-/** 4 → #04 */
-export const taskNo = (id: number) => `#${String(id).padStart(2, "0")}`;
+/** 프로젝트 안 번호 4 → #04 (tasks.no. 내부 키 tasks.id 는 화면에 쓰지 않는다) */
+export const taskNo = (no: number) => `#${String(no).padStart(2, "0")}`;

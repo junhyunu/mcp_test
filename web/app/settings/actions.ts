@@ -1,7 +1,6 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { friendlyError, ROLE_LIST } from "@/lib/ui";
 import type { FormState } from "@/app/actions";
@@ -18,7 +17,7 @@ export async function updateMyInfo(_: FormState, form: FormData): Promise<FormSt
 
   const supabase = await createClient();
   const { data: me } = await supabase.rpc("current_member");
-  if (!me) return { error: "팀원으로 등록된 계정이 아닙니다.", values };
+  if (!me) return { error: "프로필을 등록한 계정이 아닙니다.", values };
 
   // 아이디를 바꾸면 할 일 · 기록 · 키의 아이디도 DB 가 함께 바꾼다
   const { data, error } = await supabase
@@ -30,15 +29,6 @@ export async function updateMyInfo(_: FormState, form: FormData): Promise<FormSt
   if (!data?.length) return { error: "내 정보만 고칠 수 있습니다.", values };
   revalidatePath("/", "layout");
   return { ok: "저장했습니다." };
-}
-
-/** 팀 탈퇴: 계정 연결만 끊고 할 일 · 기록은 남긴다. 키는 모두 폐기 */
-export async function leaveTeam(): Promise<FormState> {
-  const supabase = await createClient();
-  const { error } = await supabase.rpc("leave_team");
-  if (error) return { error: friendlyError(error) };
-  revalidatePath("/", "layout");
-  redirect("/");
 }
 
 // ---------- Claude 연결 키 ----------

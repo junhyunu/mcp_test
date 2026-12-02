@@ -3,7 +3,7 @@
 import { useActionState, useState } from "react";
 import { signIn, signUp, type FormState } from "@/app/actions";
 
-export function LoginForm() {
+export function LoginForm({ next }: { next?: string }) {
   const [mode, setMode] = useState<"in" | "up">("in");
   const [inState, inAction, inPending] = useActionState<FormState, FormData>(signIn, undefined);
   const [upState, upAction, upPending] = useActionState<FormState, FormData>(signUp, undefined);
@@ -32,6 +32,7 @@ export function LoginForm() {
       </div>
 
       <form action={mode === "in" ? inAction : upAction} className="mt-4 flex flex-col gap-3">
+        {next && <input type="hidden" name="next" value={next} />}
         <label className="flex flex-col gap-1.5">
           <span className="text-[12px] font-medium text-text-2">이메일</span>
           <input name="email" type="email" autoComplete="email" required placeholder="name@example.com" className="input" />

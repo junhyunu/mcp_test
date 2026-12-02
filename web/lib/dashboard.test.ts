@@ -5,6 +5,7 @@ import type { Task } from "./data";
 import { dueSoon, myToday, shortTime, teamCounts, weekStartKst } from "./dashboard.ts";
 
 const task = (p: Partial<Task> & { id: number }): Task => ({
+  no: p.id, // 프로젝트 안 번호 (기본은 id 와 같게)
   title: `할 일 ${p.id}`,
   role: "개발",
   assignee: "me",
@@ -78,4 +79,10 @@ test("short_time_kst", () => {
   assert.equal(shortTime("2026-11-17T14:59:00Z", today), "어제"); // KST 17일 23:59
   assert.equal(shortTime("2026-11-17T15:01:00Z", today).includes("오전"), true); // KST 18일 00:01 → 오늘
   assert.equal(shortTime("2026-11-06T03:00:00Z", today), "11/6");
+});
+
+test("due_tie_uses_project_no", () => {
+  // 마감이 같으면 프로젝트 안 번호(no) 순. 내부 키(id) 순서와 달라도 no 를 따른다
+  const tasks = [task({ id: 5, no: 3, due_date: "2026-11-18" }), task({ id: 10, no: 2, due_date: "2026-11-18" })];
+  assert.deepEqual(dueSoon(tasks, "2026-11-17").items.map((t) => t.no), [2, 3]);
 });

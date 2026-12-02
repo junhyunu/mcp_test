@@ -1,11 +1,10 @@
 "use client";
 
 import { useActionState } from "react";
-import type { Member } from "@/lib/data";
+import type { Role } from "@/lib/data";
 import { ROLE_LIST } from "@/lib/ui";
-import { leaveTeam, updateMyInfo } from "@/app/settings/actions";
+import { updateMyInfo } from "@/app/settings/actions";
 import type { FormState } from "@/app/actions";
-import { ConfirmButton } from "@/components/confirm-button";
 
 function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
@@ -17,7 +16,7 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
   );
 }
 
-export function MyInfoForm({ me }: { me: Member }) {
+export function MyInfoForm({ me }: { me: { github_id: string; name: string; role: Role } }) {
   const [state, action, pending] = useActionState<FormState, FormData>(updateMyInfo, undefined);
 
   return (
@@ -29,7 +28,7 @@ export function MyInfoForm({ me }: { me: Member }) {
         <Field label="이름">
           <input name="name" required maxLength={20} defaultValue={state?.values?.name ?? me.name} className="input" />
         </Field>
-        <Field label="직군">
+        <Field label="기본 직군" hint="새 프로젝트에 들어갈 때 미리 골라 두는 직군입니다.">
           <select name="role" defaultValue={state?.values?.role ?? me.role} className="input">
             {ROLE_LIST.map((r) => (
               <option key={r} value={r}>
@@ -48,17 +47,5 @@ export function MyInfoForm({ me }: { me: Member }) {
         </p>
       </div>
     </form>
-  );
-}
-
-export function LeaveTeam() {
-  return (
-    <ConfirmButton
-      message="팀을 탈퇴할까요? 계정 연결이 끊기고 Claude 연결 키가 폐기됩니다. 할 일과 작업 기록은 남습니다."
-      onConfirm={leaveTeam}
-      className="btn-ghost text-danger"
-    >
-      팀 탈퇴
-    </ConfirmButton>
   );
 }

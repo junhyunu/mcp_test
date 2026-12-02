@@ -52,7 +52,19 @@ export function KpiProgress({ tasks }: { tasks: Task[] }) {
 }
 
 // ---------- 마감 임박 ----------
-export function KpiDue({ tasks, members, today, me }: { tasks: Task[]; members: Member[]; today: string; me?: string }) {
+export function KpiDue({
+  slug,
+  tasks,
+  members,
+  today,
+  me,
+}: {
+  slug: string;
+  tasks: Task[];
+  members: Member[];
+  today: string;
+  me?: string;
+}) {
   const d = dueSoon(tasks, today, me);
   const name = (id: string | null) => displayName(members.find((m) => m.github_id === id));
 
@@ -80,7 +92,7 @@ export function KpiDue({ tasks, members, today, me }: { tasks: Task[]; members: 
         </ul>
       )}
       {d.more > 0 && (
-        <Link href="/?due=7#team-tasks" className="border-t border-line-2 px-3 py-2 text-[12px] font-medium text-accent hover:underline">
+        <Link href={`/p/${slug}?due=7#team-tasks`} className="border-t border-line-2 px-3 py-2 text-[12px] font-medium text-accent hover:underline">
           외 <span className="num">{d.more}</span>개 더 보기
         </Link>
       )}

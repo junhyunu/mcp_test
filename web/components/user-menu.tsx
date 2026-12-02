@@ -4,8 +4,8 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { signOut } from "@/app/actions";
 
-// 좁은 화면 전용: 이름을 누르면 내 정보 · 관리자 · 로그아웃이 펼쳐진다
-export function UserMenu({ name, isAdmin }: { name: string; isAdmin: boolean }) {
+// 좁은 화면 전용: 이름을 누르면 내 정보 · (프로젝트 관리자면) 관리자 · 로그아웃이 펼쳐진다
+export function UserMenu({ name, adminHref }: { name: string; adminHref?: string }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
 
@@ -50,8 +50,8 @@ export function UserMenu({ name, isAdmin }: { name: string; isAdmin: boolean }) 
           <Link href="/settings" onClick={() => setOpen(false)} className={item}>
             내 정보
           </Link>
-          {isAdmin && (
-            <Link href="/admin" onClick={() => setOpen(false)} className={item}>
+          {adminHref && (
+            <Link href={adminHref} onClick={() => setOpen(false)} className={item}>
               관리자
             </Link>
           )}

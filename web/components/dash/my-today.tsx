@@ -1,6 +1,4 @@
-import Link from "next/link";
 import type { Member, Task, WorkLog } from "@/lib/data";
-import { RegisterForm } from "@/components/register-form";
 import { Panel } from "@/components/dash/panel";
 import { AddTaskDialog, LogWorkDialog } from "@/components/dash/forms";
 import { kstDate } from "@/lib/dashboard";
@@ -12,6 +10,7 @@ import { shortDate, taskNo } from "@/lib/ui";
 const SEP = "relative before:absolute before:left-0 before:top-1/4 before:h-1/2 before:w-px before:bg-line-3";
 
 export function MyToday({
+  slug,
   me,
   open,
   doneThisWeek,
@@ -19,6 +18,7 @@ export function MyToday({
   logs,
   today,
 }: {
+  slug: string;
   me: Member;
   open: Task[];
   doneThisWeek: Task[];
@@ -53,8 +53,8 @@ export function MyToday({
       </div>
 
       <div className="flex gap-2 border-b border-line-2 px-3 py-2.5">
-        <AddTaskDialog className="btn-ghost flex-1" />
-        <LogWorkDialog tasks={tasks} me={me.github_id} className="btn-primary flex-1" />
+        <AddTaskDialog slug={slug} className="btn-ghost flex-1" />
+        <LogWorkDialog slug={slug} tasks={tasks} me={me.github_id} className="btn-primary flex-1" />
       </div>
 
       <div className="scroll-thin max-h-[460px] min-h-0 flex-1">
@@ -63,7 +63,7 @@ export function MyToday({
         ) : (
           <ul aria-label="내 할 일">
             {open.map((t) => (
-              <MyTaskRow key={`${t.id}|${t.title}|${t.due_date}|${t.status}`} task={t} logs={logs} me={me.github_id} today={today} />
+              <MyTaskRow key={`${t.id}|${t.title}|${t.due_date}|${t.status}`} slug={slug} task={t} logs={logs} me={me.github_id} today={today} />
             ))}
           </ul>
         )}
@@ -76,7 +76,7 @@ export function MyToday({
             <ul className="pb-1">
               {doneThisWeek.map((t) => (
                 <li key={t.id} className="flex items-center gap-3 px-4 py-1.5 text-[13px] text-text-2">
-                  <span className="num w-8 text-[12px] text-text-3">{taskNo(t.id)}</span>
+                  <span className="num w-8 text-[12px] text-text-3">{taskNo(t.no)}</span>
                   <span className="flex-1 truncate line-through decoration-text-3">{t.title}</span>
                   {t.done_at && <span className="num text-[12px]">{shortDate(kstDate(t.done_at))}</span>}
                 </li>
@@ -86,25 +86,6 @@ export function MyToday({
         )}
       </div>
 
-    </Panel>
-  );
-}
-
-// 로그인 안 했거나 아직 팀원 등록 전일 때 같은 자리
-export function MyTodayPlaceholder({ kind }: { kind: "guest" | "unlinked" }) {
-  return (
-    <Panel id="my-today" label="내 오늘" className="border-t-2 border-t-accent lg:row-span-2" bodyClassName="p-4">
-      {kind === "guest" ? (
-        <div className="flex h-full flex-col justify-center gap-3 py-8">
-          <p className="text-[18px] font-semibold">로그인하면 내 할 일이 여기 보여요</p>
-          <p className="text-[13px] text-text-2">내 할 일 · 진행 중 · 이번 주 완료를 한곳에서 관리합니다. 팀 현황은 로그인 없이도 볼 수 있어요.</p>
-          <Link href="/login" className="btn-primary w-fit">
-            로그인
-          </Link>
-        </div>
-      ) : (
-        <RegisterForm />
-      )}
     </Panel>
   );
 }

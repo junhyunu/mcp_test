@@ -1,5 +1,7 @@
 import "server-only";
+import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
+import { isValidSlug } from "@/lib/slug";
 
 export type Role = "개발" | "디자인" | "PO" | "마케팅";
 export type Status = "할 일" | "진행 중" | "완료";
@@ -7,17 +9,24 @@ export type Status = "할 일" | "진행 중" | "완료";
 export const ROLES: Role[] = ["개발", "디자인", "PO", "마케팅"];
 export const STATUSES: Status[] = ["할 일", "진행 중", "완료"];
 
+/** 프로젝트 팀원 한 사람 (project_members + 계정 이름) */
 export type Member = {
   github_id: string;
   name: string;
+  /** 이 프로젝트에서의 직군 */
   role: Role;
-  claimed: boolean;
   is_admin: boolean;
-  /** 팀을 떠난 사람 (데이터는 남음) */
+  /** 프로젝트를 나간 사람 (데이터는 남음) */
   left: boolean;
+  /** 관리자가 내보낸 사람 */
+  removed: boolean;
+  joined_at: string;
 };
 export type Task = {
+  /** 내부 키. 화면에 번호로 쓰지 않는다 */
   id: number;
+  /** 프로젝트 안 번호 (#04) */
+  no: number;
   title: string;
   role: Role;
   assignee: string | null;
@@ -36,53 +45,154 @@ export type WorkLog = {
 
 export type Viewer =
   | { kind: "guest" }
-  | { kind: "unlinked"; email: string }
-  | { kind: "member"; email: string; member: string; admin: boolean };
+  | { kind: "unlinked"; email: string; suggestedName: string }
+  | { kind: "member"; email: string; member: string; name: string; role: Role };
+
+export type ProjectRef = { slug: string; name: string; isAdmin: boolean };
+export type ProjectCard = ProjectRef & {
+  role: Role;
+  memberCount: number;
+  total: number;
+  done: number;
+  myOpen: number;
+  myDue7: number;
+  lastLogAt: string | null;
+};
+export type Project = { id: number; slug: string; name: string; description: string | null; me: Member };
 
 export { kstDate, addDays, daysBetween } from "./dashboard";
 import { kstDate } from "./dashboard";
 
-export async function loadDashboard() {
+/** 지금 보는 사람: 로그인 안 함 · 로그인했지만 프로필 없음 · 프로필 있음. 한 요청 안에서는 한 번만 읽는다 */
+export const loadViewer = cache(async (): Promise<Viewer> => {
   const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { kind: "guest" };
 
-  const [membersRes, tasksRes, logsRes, userRes] = await Promise.all([
-    supabase.from("members").select("github_id,name,role,user_id,is_admin,left_at").order("role"),
-    supabase.from("tasks").select("id,title,role,assignee,status,due_date,done_at").order("id"),
-    supabase.from("work_logs").select("id,task_id,member,note,logged_at").order("logged_at", { ascending: false }),
-    supabase.auth.getUser(),
+  const { data, error } = await supabase
+    .from("members")
+    .select("github_id,name,role")
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (error) throw new Error(`내 정보를 불러오지 못했습니다: ${error.message}`);
+
+  const email = user.email ?? "";
+  if (!data) {
+    const meta = (user.user_metadata ?? {}) as Record<string, unknown>;
+    const fromMeta = [meta.full_name, meta.name].find((v): v is string => typeof v === "string" && v.trim() !== "");
+    return { kind: "unlinked", email, suggestedName: (fromMeta ?? email.split("@")[0] ?? "").trim().slice(0, 20) };
+  }
+  return { kind: "member", email, member: data.github_id, name: data.name, role: data.role as Role };
+});
+
+type ProjectRow = {
+  slug: string;
+  name: string;
+  role: string;
+  is_admin: boolean;
+  member_count: number;
+  total: number;
+  done: number;
+  my_open: number;
+  my_due7: number;
+  last_log_at: string | null;
+};
+
+/** 내 프로젝트 목록 (내가 가장 최근에 기록한 순). 팀원이 아니면 빈 목록 */
+export const loadProjects = cache(async (): Promise<ProjectCard[]> => {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("my_projects");
+  if (error) throw new Error(`프로젝트 목록을 불러오지 못했습니다: ${error.message}`);
+  return ((data ?? []) as ProjectRow[]).map((p) => ({
+    slug: p.slug,
+    name: p.name,
+    isAdmin: Boolean(p.is_admin),
+    role: p.role as Role,
+    memberCount: Number(p.member_count ?? 0),
+    total: Number(p.total ?? 0),
+    done: Number(p.done ?? 0),
+    myOpen: Number(p.my_open ?? 0),
+    myDue7: Number(p.my_due7 ?? 0),
+    lastLogAt: p.last_log_at ?? null,
+  }));
+});
+
+type MemberRow = {
+  member: string;
+  role: string;
+  is_admin: boolean;
+  joined_at: string;
+  left_at: string | null;
+  removed: boolean;
+  members: { name: string } | { name: string }[] | null;
+};
+
+/**
+ * 한 프로젝트의 대시보드 데이터. 내가 그 프로젝트의 (나가지 않은) 팀원이 아니면 null.
+ * 없는 프로젝트와 내 프로젝트가 아닌 것을 구분하지 않는다 (RLS 가 둘 다 안 보이게 한다).
+ */
+export const loadProject = cache(async (slug: string) => {
+  if (!isValidSlug(slug)) return null;
+  const viewer = await loadViewer();
+  if (viewer.kind !== "member") return null;
+
+  const supabase = await createClient();
+  const { data: p, error: pError } = await supabase
+    .from("projects")
+    .select("id,slug,name,description")
+    .eq("slug", slug)
+    .maybeSingle();
+  if (pError) throw new Error(`프로젝트를 불러오지 못했습니다: ${pError.message}`);
+  if (!p) return null;
+
+  // RLS 가 막아 주지만, 쿼리에도 프로젝트를 건다
+  const [membersRes, tasksRes, logsRes] = await Promise.all([
+    supabase
+      .from("project_members")
+      .select("member,role,is_admin,joined_at,left_at,removed,members(name)")
+      .eq("project_id", p.id)
+      .order("joined_at"),
+    supabase
+      .from("tasks")
+      .select("id,no,title,role,assignee,status,due_date,done_at")
+      .eq("project_id", p.id)
+      .order("no"),
+    supabase
+      .from("work_logs")
+      .select("id,task_id,member,note,logged_at")
+      .eq("project_id", p.id)
+      .order("logged_at", { ascending: false }),
   ]);
-
   const error = membersRes.error ?? tasksRes.error ?? logsRes.error;
   if (error) throw new Error(`데이터를 불러오지 못했습니다: ${error.message}`);
 
-  const user = userRes.data.user;
-  const rawMembers = membersRes.data ?? [];
-  const mine = user ? rawMembers.find((m) => m.user_id === user.id) : undefined;
+  const members: Member[] = ((membersRes.data ?? []) as unknown as MemberRow[]).map((m) => {
+    const account = Array.isArray(m.members) ? m.members[0] : m.members;
+    return {
+      github_id: m.member,
+      name: account?.name ?? m.member,
+      role: m.role as Role,
+      is_admin: Boolean(m.is_admin),
+      left: m.left_at !== null,
+      removed: Boolean(m.removed),
+      joined_at: m.joined_at,
+    };
+  });
 
-  const viewer: Viewer = !user
-    ? { kind: "guest" }
-    : mine
-      ? { kind: "member", email: user.email ?? "", member: mine.github_id, admin: Boolean(mine.is_admin) }
-      : { kind: "unlinked", email: user.email ?? "" };
+  const me = members.find((m) => m.github_id === viewer.member && !m.left);
+  if (!me) return null;
 
-  // user_id 는 화면에 내보내지 않고, 연결 여부만 남긴다
-  const members: Member[] = rawMembers.map((m) => ({
-    github_id: m.github_id,
-    name: m.name,
-    role: m.role as Role,
-    claimed: m.user_id !== null,
-    is_admin: Boolean(m.is_admin),
-    left: m.left_at !== null,
-  }));
-
+  const project: Project = { id: p.id as number, slug: p.slug, name: p.name, description: p.description ?? null, me };
   return {
+    project,
     members,
     tasks: (tasksRes.data ?? []) as Task[],
     logs: (logsRes.data ?? []) as WorkLog[],
-    viewer,
     today: kstDate(new Date()),
   };
-}
+});
 
 export type ApiKey = {
   id: number;
@@ -102,4 +212,3 @@ export async function loadKeys(): Promise<ApiKey[]> {
   if (error) throw new Error(`키 목록을 불러오지 못했습니다: ${error.message}`);
   return (data ?? []) as ApiKey[];
 }
-

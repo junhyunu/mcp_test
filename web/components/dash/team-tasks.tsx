@@ -13,6 +13,7 @@ const FILTERS: Filter[] = ["전체", ...STATUS_LIST, "마감 7일"];
 
 // 팀 할 일 표: 누구나 보기, 내 것만 상태 변경 · 삭제
 export function TeamTasks({
+  slug,
   tasks,
   members,
   logs,
@@ -20,6 +21,7 @@ export function TeamTasks({
   today,
   initialFilter = "전체",
 }: {
+  slug: string;
   tasks: Task[];
   members: Member[];
   logs: WorkLog[];
@@ -86,7 +88,7 @@ export function TeamTasks({
                 <tr key={`${t.id}|${t.status}|${t.title}|${t.due_date}`} className="group/row row-hover border-b border-line-3 last:border-b-0">
                   <td className="num whitespace-nowrap px-3 py-2 text-[12px] text-text-3">
                     <span className={`mr-2 inline-block size-1.5 rounded-full align-middle ${STATUS_DOT[t.status]}`} aria-hidden />
-                    {taskNo(t.id)}
+                    {taskNo(t.no)}
                   </td>
                   <td className="max-w-0 px-2 py-2.5">
                     <p className="truncate">{t.title}</p>
@@ -101,8 +103,8 @@ export function TeamTasks({
                   <td className="px-3 py-2 text-right">
                     {mine ? (
                       <span className="inline-flex items-center justify-end gap-1">
-                        <TaskRowActions task={t} logs={logs} me={me!} />
-                        <StatusSelect task={t} />
+                        <TaskRowActions slug={slug} task={t} logs={logs} me={me!} />
+                        <StatusSelect slug={slug} task={t} />
                       </span>
                     ) : (
                       <span className={`text-[12px] font-semibold ${STATUS_TEXT[t.status]}`}>{t.status}</span>

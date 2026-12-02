@@ -16,12 +16,14 @@ const dateInput = "num h-7 min-w-0 flex-1 rounded bg-fill px-2 text-[12px] text-
 
 // 최근 기록 (팀 전체): 기간으로 거르고, 길면 더 보기
 export function RecentFeed({
+  slug,
   logs,
   tasks,
   members,
   me,
   today,
 }: {
+  slug: string;
   logs: WorkLog[];
   tasks: Task[];
   members: Member[];
@@ -119,12 +121,12 @@ export function RecentFeed({
                 <li key={`${l.id}|${l.note}`} className="group/row row-hover row-line flex gap-2 px-3 py-2">
                   <div className="min-w-0 flex-1">
                     <p className="text-[13px] font-medium">{displayName(members.find((m) => m.github_id === l.member), l.member)}</p>
-                    <p className="truncate text-[12px] text-text-2">{t ? `${taskNo(t.id)} ${t.title}` : "지워진 할 일"}</p>
+                    <p className="truncate text-[12px] text-text-2">{t ? `${taskNo(t.no)} ${t.title}` : "지워진 할 일"}</p>
                     {l.note && <p className="text-[12px] text-text-2">{l.note}</p>}
                   </div>
                   {/* 오른쪽: 위에 수정 · 삭제, 아래에 시간 */}
                   <div className="flex shrink-0 flex-col items-end justify-between gap-1">
-                    {l.member === me && <LogRowActions log={l} />}
+                    {l.member === me && <LogRowActions slug={slug} log={l} />}
                     <time dateTime={l.logged_at} title={time.format(new Date(l.logged_at))} className="num mt-auto text-[11px] text-text-3">
                       {shortTime(l.logged_at, today)}
                     </time>

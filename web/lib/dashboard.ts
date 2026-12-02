@@ -42,7 +42,7 @@ const inWeek = (ymd: string, today: string) => {
 };
 
 const byDue = (a: Task, b: Task) =>
-  (a.due_date ?? "9999-12-31").localeCompare(b.due_date ?? "9999-12-31") || a.id - b.id;
+  (a.due_date ?? "9999-12-31").localeCompare(b.due_date ?? "9999-12-31") || a.no - b.no;
 
 /** 내 오늘: 미완료(진행 중 → 할 일, 각각 마감 빠른 순) + 이번 주에 완료한 것 */
 export function myToday(tasks: Task[], me: string, today: string): { open: Task[]; doneThisWeek: Task[] } {

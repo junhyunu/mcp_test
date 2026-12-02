@@ -1,18 +1,18 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
-import { loadDashboard, loadKeys } from "@/lib/data";
+import { loadKeys } from "@/lib/data";
+import { requireMember } from "@/lib/guard";
 import { TopBar } from "@/components/top-bar";
 import { KeyManager } from "@/components/settings/key-manager";
 
+export const metadata = { title: "Claude 연결 키" };
+
 export default async function KeysPage() {
-  const { members, viewer } = await loadDashboard();
-  if (viewer.kind !== "member") redirect("/");
-  const me = members.find((m) => m.github_id === viewer.member);
+  const viewer = await requireMember("/settings/keys");
   const keys = await loadKeys();
 
   return (
     <>
-      <TopBar viewer={viewer} me={me} />
+      <TopBar viewer={viewer} />
       <main className="mx-auto max-w-[960px] px-4 pb-16 pt-5 sm:px-6">
         <nav aria-label="위치" className="mb-1 text-[12px] text-text-2">
           <Link href="/settings" className="hover:text-text hover:underline">
