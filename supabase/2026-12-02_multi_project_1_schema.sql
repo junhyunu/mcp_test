@@ -10,9 +10,11 @@
 -- ■ 바뀌는 것
 --   · 새 테이블 4개: projects, project_members, invite_links, invitations (모두 RLS 켬)
 --   · tasks 에 project_id · no(프로젝트 안 번호) 칸, work_logs 에 project_id 칸 추가
+--   · 할 일 번호는 projects.next_task_no(프로젝트마다 다음 번호)에서 받는다. 지운 번호는 다시 쓰지 않는다
 --   · 지금 데이터는 모두 'dayline' 프로젝트로 옮긴다
 --       members 전 줄 → project_members (role · is_admin · left_at 그대로)
 --       tasks · work_logs 전 줄 → project_id = dayline, tasks.no = id 순서대로 1부터
+--       dayline 의 next_task_no = 마지막 번호 + 1
 --       api_keys 는 손대지 않는다
 --   · members.role 은 "기본 직군"으로 뜻이 바뀐다. members.is_admin · left_at 칸은 남지만 권한 판단에 쓰지 않는다
 --   · 할 일 직군은 members.role 이 아니라 project_members.role 을 따른다
@@ -60,7 +62,9 @@ create table public.projects (
   name        text not null check (char_length(btrim(name)) between 1 and 40),
   description text check (description is null or char_length(description) <= 120),
   created_by  text references public.members (github_id) on update cascade on delete set null,
-  created_at  timestamptz not null default now()
+  created_at  timestamptz not null default now(),
+  -- 다음에 만들 할 일의 번호. 할 일을 지워도 줄어들지 않는다(번호를 다시 쓰지 않는다)
+  next_task_no int not null default 1 check (next_task_no > 0)
 );
 alter table public.projects enable row level security;
 
@@ -138,6 +142,10 @@ update public.tasks t
 update public.work_logs
    set project_id = (select p.id from public.projects p where p.slug = 'dayline');
 
+update public.projects p
+   set next_task_no = coalesce((select max(t.no) from public.tasks t where t.project_id = p.id), 0) + 1
+ where p.slug = 'dayline';
+
 -- ============================================================
 -- 4. 필수 · 유일 · 외래 키 (옛 외래 키 2개는 프로젝트 팀원을 가리키는 것으로 교체)
 -- ============================================================
@@ -177,12 +185,15 @@ create index work_logs_project_member_idx on public.work_logs (project_id, membe
 -- ============================================================
 -- 5. 트리거
 -- ============================================================
--- 할 일 번호: 그 프로젝트 행을 잠근 뒤 마지막 번호 + 1 (동시에 넣어도 번호가 겹치지 않게)
+-- 할 일 번호: 그 프로젝트 행을 잠근 뒤 projects.next_task_no 를 받아 쓰고 1 올린다.
+-- 동시에 넣어도 겹치지 않고, 할 일을 지워도 그 번호를 다시 쓰지 않는다
 create function public._task_assign_no() returns trigger
 language plpgsql security definer set search_path = '' as $$
+declare v_no int;
 begin
-  perform 1 from public.projects p where p.id = new.project_id for update;
-  select coalesce(max(t.no), 0) + 1 into new.no from public.tasks t where t.project_id = new.project_id;
+  select p.next_task_no into v_no from public.projects p where p.id = new.project_id for update;
+  update public.projects set next_task_no = v_no + 1 where id = new.project_id;
+  new.no := v_no;
   return new;
 end $$;
 
@@ -308,7 +319,7 @@ end $$;
 
 -- slug → 프로젝트 id. 없는 프로젝트와 내가 팀원이 아닌 프로젝트는 같은 오류를 낸다
 create function public._project_id(p_slug text, p_need_admin boolean) returns bigint
-language plpgsql stable security definer set search_path = '' as $$
+language plpgsql security definer set search_path = '' as $$
 declare
   v_me    text := public.current_member();
   v_id    bigint;
@@ -320,6 +331,19 @@ begin
    where p.slug = p_slug and pm.member = v_me and pm.left_at is null;
   if v_id is null then raise exception '없거나 내 프로젝트가 아닙니다'; end if;
   if p_need_admin and not v_admin then raise exception '관리자만 할 수 있습니다'; end if;
+  return v_id;
+end $$;
+
+-- 위와 같되 프로젝트 행을 잠근 뒤에 권한을 "다시" 확인한다.
+-- 팀원 · 관리자 구성을 바꾸는 함수가 쓴다. 잠금을 기다리는 사이 내가 관리자에서 내려왔거나
+-- 내보내졌다면 여기서 멈춘다(그래야 "관리자는 항상 1명 이상"이 동시에 불러도 깨지지 않는다)
+create function public._project_id_locked(p_slug text, p_need_admin boolean) returns bigint
+language plpgsql security definer set search_path = '' as $$
+declare v_id bigint;
+begin
+  v_id := public._project_id(p_slug, p_need_admin);        -- 내 프로젝트가 아니면 잠그지도 않는다
+  perform 1 from public.projects p where p.id = v_id for update;
+  v_id := public._project_id(p_slug, p_need_admin);        -- 잠금을 얻은 뒤의 상태로 다시 확인
   return v_id;
 end $$;
 
@@ -355,6 +379,37 @@ begin
          and exists (select 1 from public.work_logs w where w.task_id = t.id and w.member <> p_member)));
 end $$;
 
+-- 프로젝트에 들어가기(링크 참여 · 초대 수락이 같이 쓴다). 새로 들어왔거나 다시 들어왔으면 참.
+--   팀원 줄이 없으면 만든다. 동시에 같은 줄이 만들어졌으면 오류 없이 그 줄을 다시 읽는다
+--   이미 팀원이면 아무것도 바꾸지 않고 거짓
+--   나갔던 사람은 다시 들어온다. 내보내졌던 사람은 초대 수락으로만(링크로는 오류)
+create function public._join_project(p_pid bigint, p_member text, p_role text, p_via_link boolean) returns boolean
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_left    timestamptz;
+  v_removed boolean;
+  v_old     text;
+begin
+  insert into public.project_members (project_id, member, role)
+  values (p_pid, p_member,
+          public._valid_role(p_role, (select m.role from public.members m where m.github_id = p_member)))
+  on conflict (project_id, member) do nothing;
+  if found then return true; end if;
+
+  select pm.left_at, pm.removed, pm.role into v_left, v_removed, v_old
+    from public.project_members pm
+   where pm.project_id = p_pid and pm.member = p_member
+     for update;
+  if v_left is null then return false; end if;
+  if p_via_link and v_removed then
+    raise exception '관리자가 다시 초대해야 참여할 수 있습니다';
+  end if;
+  update public.project_members
+     set left_at = null, removed = false, role = public._valid_role(p_role, v_old)
+   where project_id = p_pid and member = p_member;
+  return true;
+end $$;
+
 -- ---------- 6-3. 웹이 부르는 함수 ----------
 -- 프로필 등록: 계정당 한 줄
 create or replace function public.register_member(p_github_id text, p_name text, p_role text) returns text
@@ -382,7 +437,9 @@ begin
   return v_id;
 end $$;
 
--- 내 프로젝트 목록: 내가 가장 최근에 기록한 순
+-- 내 프로젝트 목록: 내가 가장 최근에 기록한 순, 그다음은 최근에 만든 프로젝트 순
+--   last_log_at    : 그 프로젝트에서 팀 전체의 마지막 기록 시각 (카드에 보여 주는 값)
+--   my_last_log_at : 그 프로젝트에 내가 마지막으로 기록한 시각 (정렬 기준)
 create function public.my_projects() returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare
@@ -395,10 +452,11 @@ begin
              jsonb_build_object(
                'slug', x.slug, 'name', x.name, 'role', x.role, 'is_admin', x.is_admin,
                'member_count', x.member_count, 'total', x.total, 'done', x.done,
-               'my_open', x.my_open, 'my_due7', x.my_due7, 'last_log_at', x.last_log_at)
-             order by x.last_log_at desc nulls last, x.joined_at desc, x.slug)
+               'my_open', x.my_open, 'my_due7', x.my_due7,
+               'last_log_at', x.last_log_at, 'my_last_log_at', x.my_last_log_at)
+             order by x.my_last_log_at desc nulls last, x.created_at desc, x.slug)
       from (
-        select p.slug, p.name, pm.role, pm.is_admin, pm.joined_at,
+        select p.slug, p.name, pm.role, pm.is_admin, p.created_at,
                (select count(*) from public.project_members o
                  where o.project_id = p.id and o.left_at is null) as member_count,
                (select count(*) from public.tasks t where t.project_id = p.id) as total,
@@ -409,9 +467,10 @@ begin
                (select count(*) from public.tasks t
                  where t.project_id = p.id and t.assignee = v_me and t.status <> '완료'
                    and t.due_date is not null and t.due_date <= v_today + 7) as my_due7,
-               -- 이 프로젝트에 내가 마지막으로 기록한 시각
                (select max(w.logged_at) from public.work_logs w
-                 where w.project_id = p.id and w.member = v_me) as last_log_at
+                 where w.project_id = p.id) as last_log_at,
+               (select max(w.logged_at) from public.work_logs w
+                 where w.project_id = p.id and w.member = v_me) as my_last_log_at
           from public.project_members pm
           join public.projects p on p.id = pm.project_id
          where pm.member = v_me and pm.left_at is null
@@ -474,7 +533,7 @@ end $$;
 -- 프로젝트 삭제: 그 프로젝트의 할 일 · 기록 · 팀원 · 초대가 함께 지워진다. 계정 · 키는 남는다
 create function public.delete_project(p_project text) returns void
 language plpgsql security definer set search_path = '' as $$
-declare v_pid bigint := public._project_id(p_project, true);
+declare v_pid bigint := public._project_id_locked(p_project, true);
 begin
   delete from public.projects where id = v_pid;
 end $$;
@@ -483,13 +542,15 @@ end $$;
 create function public.create_invite_link(p_project text, p_days int) returns text
 language plpgsql security definer set search_path = '' as $$
 declare
-  v_pid  bigint := public._project_id(p_project, true);
+  v_pid  bigint;
   v_code text;
 begin
   if p_days is null or p_days not in (1, 7, 30) then
+    -- 내 프로젝트가 아니면 기간 오류보다 권한 오류가 먼저다
+    perform public._project_id(p_project, true);
     raise exception '기간은 1일 · 7일 · 30일 중에서 고르세요';
   end if;
-  perform 1 from public.projects where id = v_pid for update;
+  v_pid := public._project_id_locked(p_project, true);     -- 잠금 순서: 프로젝트 → 링크
   update public.invite_links set revoked_at = now() where project_id = v_pid and revoked_at is null;
   v_code := translate(encode(extensions.gen_random_bytes(24), 'base64'), '+/=', '-_');
   insert into public.invite_links (project_id, code, created_by, expires_at)
@@ -542,84 +603,84 @@ end $$;
 create function public.join_by_link(p_code text, p_role text) returns text
 language plpgsql security definer set search_path = '' as $$
 declare
-  v_me      text := public._require_me();
-  v_link    bigint;
-  v_pid     bigint;
-  v_slug    text;
-  v_found   boolean := false;
-  v_left    timestamptz;
-  v_removed boolean;
-  v_old     text;
+  v_me   text := public._require_me();
+  v_link bigint;
+  v_pid  bigint;
+  v_slug text;
 begin
-  select l.id, l.project_id into v_link, v_pid
+  -- 잠금 순서는 create_invite_link 와 같게: 프로젝트 → 링크
+  select l.project_id into v_pid from public.invite_links l where l.code = p_code;
+  if v_pid is not null then
+    perform 1 from public.projects p where p.id = v_pid for update;
+  end if;
+  select l.id into v_link
     from public.invite_links l
    where l.code = p_code and l.revoked_at is null and l.expires_at > now()
      for update;
   if v_link is null then raise exception '이 초대 링크는 더 이상 쓸 수 없습니다'; end if;
   select p.slug into v_slug from public.projects p where p.id = v_pid;
 
-  select true, pm.left_at, pm.removed, pm.role into v_found, v_left, v_removed, v_old
-    from public.project_members pm
-   where pm.project_id = v_pid and pm.member = v_me
-     for update;
-  if coalesce(v_found, false) then
-    if v_left is null then return v_slug; end if;
-    if v_removed then raise exception '관리자가 다시 초대해야 참여할 수 있습니다'; end if;
-    update public.project_members
-       set left_at = null, role = public._valid_role(p_role, v_old)
-     where project_id = v_pid and member = v_me;
-  else
-    insert into public.project_members (project_id, member, role)
-    values (v_pid, v_me,
-            public._valid_role(p_role, (select m.role from public.members m where m.github_id = v_me)));
+  if public._join_project(v_pid, v_me, p_role, true) then
+    update public.invite_links set uses = uses + 1 where id = v_link;
   end if;
-  update public.invite_links set uses = uses + 1 where id = v_link;
   return v_slug;
 end $$;
 
--- 지정 초대. '@' 가 있으면 이메일, 없으면 깃허브 아이디.
--- 깃허브 아이디는 지금 그 아이디를 쓰는 계정에 묶는다. 상대가 가입했든 아니든 응답은 같다
+-- 지정 초대. 무엇으로 볼지는 이 순서로 정한다. 어느 경우든 응답은 같다(가입 여부를 캐낼 수 없게)
+--   (가) 입력이 지금 누군가의 깃허브 아이디와 같으면(대소문자 무시) 깃허브 초대, 그 계정에 묶는다
+--        ('@' 가 들어 있는 아이디도 여기에 든다)
+--   (나) 아니고 '@' 가 있으면 이메일 초대
+--   (다) 아니면 깃허브 초대인데 받을 계정이 없다(invitee_user 가 비어 있다)
+-- 받을 계정이 없던 대기 중 초대를 다시 보내면, 지금 그 아이디를 쓰는 계정에 묶는다
 create function public.invite_member(p_project text, p_invitee text) returns void
 language plpgsql security definer set search_path = '' as $$
 declare
-  v_pid  bigint := public._project_id(p_project, true);
-  v_raw  text := btrim(coalesce(p_invitee, ''));
-  v_inv  text := lower(btrim(coalesce(p_invitee, '')));
-  v_kind text;
-  v_user uuid;
+  v_pid   bigint := public._project_id(p_project, true);
+  v_raw   text := btrim(coalesce(p_invitee, ''));
+  v_inv   text := lower(btrim(coalesce(p_invitee, '')));
+  v_kind  text;
+  v_gid   text;
+  v_user  uuid;
 begin
   if v_inv = '' then raise exception '초대할 아이디나 이메일을 적어 주세요'; end if;
-  if position('@' in v_inv) > 0 then
+
+  select m.github_id, m.user_id into v_gid, v_user
+    from public.members m
+   where lower(m.github_id) = v_inv
+   order by (m.github_id = v_raw) desc, m.github_id
+   limit 1;
+  if v_gid is not null then
+    v_kind := 'github';
+  elsif position('@' in v_inv) > 0 then
     v_kind := 'email';
   else
     v_kind := 'github';
-    -- 팀원 목록은 관리자에게 이미 보이므로 알려 줘도 새로 드러나는 것이 없다
-    if exists (select 1 from public.project_members pm
-                where pm.project_id = v_pid and lower(pm.member) = v_inv and pm.left_at is null) then
-      raise exception '이미 이 프로젝트의 팀원입니다';
-    end if;
-    select m.user_id into v_user
-      from public.members m
-     where lower(m.github_id) = v_inv
-     order by (m.github_id = v_raw) desc, m.github_id
-     limit 1;
   end if;
-  -- 이미 대기 중인 초대가 있으면 그대로 둔다
+
+  -- 팀원 목록은 관리자에게 이미 보이므로 알려 줘도 새로 드러나는 것이 없다
+  if v_kind = 'github'
+     and exists (select 1 from public.project_members pm
+                  where pm.project_id = v_pid and lower(pm.member) = v_inv and pm.left_at is null) then
+    raise exception '이미 이 프로젝트의 팀원입니다';
+  end if;
+
   insert into public.invitations (project_id, invitee, invitee_kind, invitee_user, invited_by)
   values (v_pid, v_inv, v_kind, v_user, public.current_member())
-  on conflict do nothing;
+  on conflict (project_id, invitee) where status = '대기'
+  do update set invitee_user = excluded.invitee_user
+   where invitations.invitee_kind = 'github'
+     and invitations.invitee_user is null
+     and excluded.invitee_kind = 'github'
+     and excluded.invitee_user is not null;
 end $$;
 
 -- 초대 수락 · 거절: 초대받은 본인만. 수락하면 slug, 거절하면 null
 create function public.answer_invitation(p_id bigint, p_accept boolean, p_role text) returns text
 language plpgsql security definer set search_path = '' as $$
 declare
-  v_me    text := public._require_me();
-  v_pid   bigint;
-  v_slug  text;
-  v_found boolean := false;
-  v_old   text;
-  v_role  text;
+  v_me   text := public._require_me();
+  v_pid  bigint;
+  v_slug text;
 begin
   select i.project_id into v_pid
     from public.invitations i
@@ -633,20 +694,8 @@ begin
     return null;
   end if;
 
-  select true, pm.role into v_found, v_old
-    from public.project_members pm
-   where pm.project_id = v_pid and pm.member = v_me
-     for update;
-  if coalesce(v_found, false) then
-    -- 나갔거나 내보내졌던 사람: 다시 들어온다
-    v_role := public._valid_role(p_role, v_old);
-    update public.project_members
-       set left_at = null, removed = false, role = v_role
-     where project_id = v_pid and member = v_me;
-  else
-    v_role := public._valid_role(p_role, (select m.role from public.members m where m.github_id = v_me));
-    insert into public.project_members (project_id, member, role) values (v_pid, v_me, v_role);
-  end if;
+  -- 나갔거나 내보내졌던 사람도 초대를 수락하면 다시 들어온다
+  perform public._join_project(v_pid, v_me, p_role, false);
   update public.invitations set status = '수락', answered_at = now() where id = p_id;
   select p.slug into v_slug from public.projects p where p.id = v_pid;
   return v_slug;
@@ -673,10 +722,10 @@ end $$;
 create function public.leave_project(p_project text) returns void
 language plpgsql security definer set search_path = '' as $$
 declare
-  v_pid bigint := public._project_id(p_project, false);
+  -- 프로젝트 행을 잠근 뒤의 상태로 확인한다
+  v_pid bigint := public._project_id_locked(p_project, false);
   v_me  text := public.current_member();
 begin
-  perform 1 from public.projects where id = v_pid for update;
   if exists (select 1 from public.project_members pm
               where pm.project_id = v_pid and pm.member = v_me and pm.is_admin)
      and not exists (select 1 from public.project_members pm
@@ -690,7 +739,7 @@ end $$;
 
 -- 내보내기 전에 보여 줄 숫자 (데이터까지 지울 때 기준)
 create function public.remove_member_preview(p_project text, p_member text) returns jsonb
-language plpgsql stable security definer set search_path = '' as $$
+language plpgsql security definer set search_path = '' as $$
 declare v_pid bigint := public._project_id(p_project, true);
 begin
   if not exists (select 1 from public.project_members pm where pm.project_id = v_pid and pm.member = p_member) then
@@ -701,21 +750,24 @@ end $$;
 
 -- 내보내기. 내보낸 사람은 링크로 못 돌아온다(관리자가 다시 초대해야 한다).
 -- p_delete_data 가 참이면 그 사람의 기록과, 남의 기록이 없는 그 사람의 할 일을 지운다.
--- 남의 기록이 붙은 할 일은 담당자만 비우고 남긴다. 남의 기록은 지우지 않는다
+-- 남의 기록이 붙은 할 일은 담당자만 비우고 남긴다. 남의 기록은 지우지 않는다.
+-- 그 사람에게 가 있던 대기 중 초대도 취소한다(내보낸 뒤에는 새로 초대해야 들어온다)
 create function public.remove_member(p_project text, p_member text, p_delete_data boolean) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
-  v_pid bigint := public._project_id(p_project, true);
+  -- 프로젝트 행을 잠근 뒤의 상태로 "내가 관리자인지"를 확인한다
+  v_pid bigint := public._project_id_locked(p_project, true);
   v_me  text := public.current_member();
+  v_uid uuid;
   v_out jsonb := jsonb_build_object('deleted_tasks', 0, 'deleted_logs', 0, 'unassigned_tasks', 0);
 begin
   if p_member = v_me then
     raise exception '나 자신은 내보낼 수 없습니다. 프로젝트 나가기를 쓰세요';
   end if;
-  perform 1 from public.projects where id = v_pid for update;
   if not exists (select 1 from public.project_members pm where pm.project_id = v_pid and pm.member = p_member) then
     raise exception '이 프로젝트의 팀원이 아닙니다';
   end if;
+  select m.user_id into v_uid from public.members m where m.github_id = p_member;
 
   if coalesce(p_delete_data, false) then
     v_out := public._remove_counts(v_pid, p_member);
@@ -730,6 +782,20 @@ begin
   update public.project_members
      set left_at = coalesce(left_at, now()), removed = true, is_admin = false
    where project_id = v_pid and member = p_member;
+
+  -- 그 사람에게 가 있던 대기 중 초대는 취소
+  update public.invitations i
+     set status = '취소', answered_at = now()
+   where i.project_id = v_pid and i.status = '대기'
+     and ((i.invitee_kind = 'github' and (i.invitee_user = v_uid or i.invitee = lower(p_member)))
+       or (i.invitee_kind = 'email'
+           and i.invitee = (select lower(u.email) from auth.users u where u.id = v_uid)));
+
+  -- 마지막 안전장치: 관리자는 항상 1명 이상
+  if not exists (select 1 from public.project_members pm
+                  where pm.project_id = v_pid and pm.is_admin and pm.left_at is null) then
+    raise exception '마지막 관리자는 나가거나 내려놓을 수 없습니다';
+  end if;
   return v_out;
 end $$;
 
@@ -737,11 +803,11 @@ end $$;
 create function public.set_member_admin(p_project text, p_member text, p_on boolean) returns void
 language plpgsql security definer set search_path = '' as $$
 declare
-  v_pid   bigint := public._project_id(p_project, true);
+  -- 프로젝트 행을 잠근 뒤의 상태로 "내가 관리자인지"를 확인한다
+  v_pid   bigint := public._project_id_locked(p_project, true);
   v_on    boolean := coalesce(p_on, false);
   v_admin boolean;
 begin
-  perform 1 from public.projects where id = v_pid for update;
   select pm.is_admin into v_admin
     from public.project_members pm
    where pm.project_id = v_pid and pm.member = p_member and pm.left_at is null;
@@ -752,6 +818,19 @@ begin
     raise exception '마지막 관리자는 나가거나 내려놓을 수 없습니다';
   end if;
   update public.project_members set is_admin = v_on where project_id = v_pid and member = p_member;
+end $$;
+
+-- 남의 직군 바꾸기: 관리자만 (그 사람의 할 일 직군도 따라간다)
+create function public.set_member_role(p_project text, p_member text, p_role text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_pid  bigint := public._project_id(p_project, true);
+  v_role text := public._valid_role(p_role, null);
+begin
+  update public.project_members
+     set role = v_role
+   where project_id = v_pid and member = p_member and left_at is null;
+  if not found then raise exception '이 프로젝트의 팀원이 아닙니다'; end if;
 end $$;
 
 -- 이 프로젝트에서의 내 직군 바꾸기 (내 할 일의 직군도 따라간다)
@@ -906,7 +985,8 @@ grant execute on function
   public.cancel_invitation(bigint),
   public.leave_project(text),
   public.remove_member_preview(text, text), public.remove_member(text, text, boolean),
-  public.set_member_admin(text, text, boolean), public.set_my_role(text, text)
+  public.set_member_admin(text, text, boolean), public.set_member_role(text, text, text),
+  public.set_my_role(text, text)
   to authenticated;
 
 commit;

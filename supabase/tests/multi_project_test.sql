@@ -71,7 +71,8 @@ declare
   a1 bigint; a2 bigint; a3 bigint; b1 bigint; c1 bigint; c2 bigint; ab1 bigint;
   la bigint; lb bigint; lc bigint; la2 bigint; lc2 bigint;
   code_b text; code1 text; code2 text; code3 text; code4 text;
-  inv_d bigint; inv_b bigint; inv_n bigint; inv_c bigint; inv_a bigint;
+  inv_d bigint; inv_b bigint; inv_n bigint; inv_c bigint; inv_a bigint; inv_old bigint; inv_at bigint;
+  tmp bigint;
   n int; n_t int; n_l int; n_m int;
   v text; tbl text; j jsonb; j2 jsonb;
 begin
@@ -116,7 +117,7 @@ begin
      or (j->0->>'member_count')::int <> 1 then
     raise exception 'FAIL t_create_project_makes_admin: my_projects=%', j;
   end if;
-  if not (j->0 ?& array['slug','name','role','is_admin','member_count','total','done','my_open','my_due7','last_log_at']) then
+  if not (j->0 ?& array['slug','name','role','is_admin','member_count','total','done','my_open','my_due7','last_log_at','my_last_log_at']) then
     raise exception 'FAIL t_create_project_makes_admin: keys=%', j->0;
   end if;
 
@@ -150,6 +151,13 @@ begin
   if n <> 2 then raise exception 'FAIL t_task_no_sequential: second no=%', n; end if;
   insert into public.tasks (project_id, title, assignee) values (pa, 'A3', 'test-a') returning id, no into a3, n;
   if n <> 3 then raise exception 'FAIL t_task_no_sequential: third no=%', n; end if;
+  -- 가장 큰 번호의 할 일을 지우고 다시 만들면 지운 번호가 아니라 새 번호를 받는다
+  insert into public.tasks (project_id, title, assignee) values (pa, '지울 일', 'test-a') returning id, no into tmp, n;
+  if n <> 4 then raise exception 'FAIL t_task_no_sequential: fourth no=%', n; end if;
+  delete from public.tasks where id = tmp;
+  insert into public.tasks (project_id, title, assignee) values (pa, '지운 뒤', 'test-a') returning id, no into tmp, n;
+  if n <> 5 then raise exception 'FAIL t_task_no_sequential: number reused after delete, no=%', n; end if;
+  delete from public.tasks where id = tmp;
   perform pg_temp.as_user(ub);
   insert into public.tasks (project_id, title, assignee) values (pb, 'B1', 'test-b') returning id, no into b1, n;
   if n <> 1 then raise exception 'FAIL t_task_no_sequential: other project no=%', n; end if;
@@ -435,6 +443,23 @@ begin
    where project_id = pa and invitee = 'test-nobody-zz' and invitee_kind = 'github'
      and invitee_user is null and status = '대기';
   if n <> 1 then raise exception 'FAIL t_github_invite_unknown_same_response: rows=%', n; end if;
+  perform pg_temp.as_user(ud);
+  update public.members set github_id = 'test-nobody-zz' where github_id = 'test-d2';   -- D 가 그 아이디를 쓰기 시작
+  if jsonb_array_length(public.my_invitations()) <> 1 then
+    raise exception 'FAIL t_github_invite_unknown_same_response: taking the id alone delivered the invitation';
+  end if;
+  perform pg_temp.as_user(ua);
+  perform public.invite_member('test-pa', 'Test-Nobody-ZZ');                           -- 다시 보낸다
+  perform pg_temp.as_owner();
+  select count(*) into n from public.invitations where project_id = pa and invitee = 'test-nobody-zz';
+  if n <> 1 then raise exception 'FAIL t_github_invite_unknown_same_response: rows after re-invite=%', n; end if;
+  select count(*) into n from public.invitations where id = inv_n and status = '대기' and invitee_user = ud;
+  if n <> 1 then raise exception 'FAIL t_github_invite_unknown_same_response: re-invite did not bind the account'; end if;
+  perform pg_temp.as_user(ud);
+  if jsonb_array_length(public.my_invitations()) <> 2 then
+    raise exception 'FAIL t_github_invite_unknown_same_response: D does not see the rebound invitation';
+  end if;
+  update public.members set github_id = 'test-d2' where github_id = 'test-nobody-zz';   -- 뒤 테스트를 위해 되돌린다
 
   -- ------------------------------------------------------------
   -- t_cannot_answer_others_invitation
@@ -516,6 +541,16 @@ begin
    where project_id = pa and member = 'test-b' and not is_admin and left_at is null and role = '디자인';
   if n <> 1 then raise exception 'FAIL t_accept_joins_decline_does_not: B member rows=%', n; end if;
 
+  -- t_my_projects_log_times : last_log_at 은 팀 전체, my_last_log_at 은 내 것. 내가 기록한 프로젝트가 먼저
+  --   B 는 test-pb 에만 기록했고, test-pa 에는 A 의 기록만 있다
+  perform pg_temp.as_user(ub);
+  j := public.my_projects();
+  if jsonb_array_length(j) <> 2
+     or j->0->>'slug' <> 'test-pb' or j->0->>'my_last_log_at' is null or j->0->>'last_log_at' is null
+     or j->1->>'slug' <> 'test-pa' or j->1->>'my_last_log_at' is not null or j->1->>'last_log_at' is null then
+    raise exception 'FAIL t_my_projects_log_times: my_projects=%', j;
+  end if;
+
   -- t_profile_visible_only_to_teammates (뒤 절반) : B 가 들어오자 보인다. D 는 여전히 안 보인다
   perform pg_temp.as_user(ua);
   select count(*) into n from public.members where github_id = 'test-b';
@@ -538,7 +573,7 @@ begin
   -- ------------------------------------------------------------
   perform pg_temp.as_user(uc);
   insert into public.tasks (project_id, title, assignee) values (pa, 'C1', 'test-c') returning id, no into c1, n;
-  if n <> 4 then raise exception 'FAIL t_task_no_sequential: fourth no=%', n; end if;
+  if n <> 6 then raise exception 'FAIL t_task_no_sequential: no after two deleted numbers=%', n; end if;
   insert into public.work_logs (project_id, task_id, member, note) values (pa, c1, 'test-c', 'C 기록')
   returning id into lc;
   perform public.leave_project('test-pa');
@@ -581,6 +616,32 @@ begin
   if n <> 1 then raise exception 'FAIL t_leave_keeps_data_and_hides_project: member row after rejoin'; end if;
 
   -- ------------------------------------------------------------
+  -- t_admin_sets_member_role : 관리자는 남의 직군을 바꾸고, 일반 팀원은 못 바꾼다. 할 일 직군이 따라간다
+  -- ------------------------------------------------------------
+  perform pg_temp.as_user(uc);
+  perform pg_temp.must_fail('t_admin_sets_member_role (plain member)',
+    $q$select public.set_member_role('test-pa', 'test-a', 'PO')$q$, msg_admin);
+  perform pg_temp.must_fail('t_admin_sets_member_role (plain member, own row)',
+    $q$select public.set_member_role('test-pa', 'test-c', '개발')$q$, msg_admin);
+  perform pg_temp.as_user(ua);
+  perform pg_temp.must_fail('t_admin_sets_member_role (없는 직군)',
+    $q$select public.set_member_role('test-pa', 'test-c', '영업')$q$);
+  perform pg_temp.must_fail('t_admin_sets_member_role (팀원이 아닌 사람)',
+    $q$select public.set_member_role('test-pa', 'test-d2', '개발')$q$);
+  perform pg_temp.must_fail('t_admin_sets_member_role (남의 프로젝트)',
+    $q$select public.set_member_role('test-pb', 'test-b', '개발')$q$, msg_not_mine);
+  select role into v from public.tasks where id = c1;
+  if v <> 'PO' then raise exception 'FAIL t_admin_sets_member_role: task role before=%', v; end if;
+  perform public.set_member_role('test-pa', 'test-c', '마케팅');
+  perform pg_temp.as_owner();
+  select role into v from public.project_members where project_id = pa and member = 'test-c';
+  if v <> '마케팅' then raise exception 'FAIL t_admin_sets_member_role: member role=%', v; end if;
+  select role into v from public.tasks where id = c1;
+  if v <> '마케팅' then raise exception 'FAIL t_admin_sets_member_role: task role=%', v; end if;
+  select role into v from public.members where github_id = 'test-c';
+  if v <> 'PO' then raise exception 'FAIL t_admin_sets_member_role: default role changed to %', v; end if;
+
+  -- ------------------------------------------------------------
   -- t_last_admin_cannot_leave
   -- ------------------------------------------------------------
   perform pg_temp.as_user(ua);
@@ -614,6 +675,17 @@ begin
   perform pg_temp.as_user(ua);
   perform pg_temp.must_fail('t_removed_cannot_rejoin_by_link (remove myself)',
     $q$select public.remove_member('test-pa', 'test-a', false)$q$);
+  -- 내보내기 전에 C 에게 가 있던 대기 중 초대(이메일). C 의 이메일은 확인된 상태로 만든다
+  perform public.invite_member('test-pa', 'test-c@example.invalid');
+  perform pg_temp.as_owner();
+  update auth.users set email_confirmed_at = now() where id = uc;   -- 테스트 계정만. 끝에서 되돌려진다
+  select id into inv_old from public.invitations
+   where project_id = pa and invitee = 'test-c@example.invalid' and invitee_kind = 'email' and status = '대기';
+  if inv_old is null then raise exception 'FAIL t_removed_cannot_rejoin_by_link: pending invitation row'; end if;
+  perform pg_temp.as_user(uc);
+  select count(*) into n from jsonb_array_elements(public.my_invitations()) e where (e->>'id')::bigint = inv_old;
+  if n <> 1 then raise exception 'FAIL t_removed_cannot_rejoin_by_link: pending invitation not visible before removal'; end if;
+  perform pg_temp.as_user(ua);
   j := public.remove_member('test-pa', 'test-c', false);             -- 기록은 남기기
   if j <> '{"deleted_tasks": 0, "deleted_logs": 0, "unassigned_tasks": 0}'::jsonb then
     raise exception 'FAIL t_removed_cannot_rejoin_by_link: keep-data result=%', j;
@@ -632,6 +704,18 @@ begin
   end if;
   perform pg_temp.must_fail('t_removed_cannot_rejoin_by_link',
     format('select public.join_by_link(%L, null)', code4), msg_blocked);
+  -- 내보내기 전에 대기 중이던 초대로는 들어올 수 없다
+  perform pg_temp.must_fail('t_removed_cannot_rejoin_by_link (old pending invitation)',
+    format('select public.answer_invitation(%s, true, null)', inv_old));
+  if jsonb_array_length(public.my_invitations()) <> 0 then
+    raise exception 'FAIL t_removed_cannot_rejoin_by_link: old invitation still listed=%', public.my_invitations();
+  end if;
+  perform pg_temp.as_owner();
+  select count(*) into n from public.invitations where id = inv_old and status = '취소' and answered_at is not null;
+  if n <> 1 then raise exception 'FAIL t_removed_cannot_rejoin_by_link: old pending invitation not cancelled'; end if;
+  select count(*) into n from public.project_members where project_id = pa and member = 'test-c' and left_at is null;
+  if n <> 0 then raise exception 'FAIL t_removed_cannot_rejoin_by_link: back in through the old invitation'; end if;
+  perform pg_temp.as_user(uc);
   select count(*) into n from public.tasks where project_id = pa;
   if n <> 0 then raise exception 'FAIL t_removed_cannot_rejoin_by_link: removed member still reads tasks'; end if;
   -- 관리자가 지정 초대하고 본인이 수락하면 들어온다
@@ -686,6 +770,36 @@ begin
   if n <> 1 then raise exception 'FAIL t_remove_with_data_spares_others_logs: member row'; end if;
   select count(*) into n from public.members where github_id = 'test-c' and user_id = uc;
   if n <> 1 then raise exception 'FAIL t_remove_with_data_spares_others_logs: account profile gone'; end if;
+
+  -- ------------------------------------------------------------
+  -- t_invite_github_id_with_at_sign : '@' 가 있어도 누군가의 깃허브 아이디면 그 계정에 묶는 깃허브 초대
+  -- ------------------------------------------------------------
+  perform pg_temp.as_user(ud);
+  update public.members set github_id = 'Test-D@Id.invalid' where github_id = 'test-d2';
+  if jsonb_array_length(public.my_invitations()) <> 0 then
+    raise exception 'FAIL t_invite_github_id_with_at_sign: unexpected invitations before=%', public.my_invitations();
+  end if;
+  perform pg_temp.as_user(ua);
+  perform public.invite_member('test-pa', 'test-d@id.invalid');          -- 누군가의 아이디와 같다 → 깃허브
+  perform public.invite_member('test-pa', 'test-zz@nowhere.invalid');    -- 아무의 아이디도 아니다 → 이메일
+  perform pg_temp.as_owner();
+  select id into inv_at from public.invitations
+   where project_id = pa and invitee = 'test-d@id.invalid' and invitee_kind = 'github'
+     and invitee_user = ud and status = '대기';
+  if inv_at is null then raise exception 'FAIL t_invite_github_id_with_at_sign: not a github invitation bound to D'; end if;
+  select count(*) into n from public.invitations
+   where project_id = pa and invitee = 'test-zz@nowhere.invalid' and invitee_kind = 'email'
+     and invitee_user is null and status = '대기';
+  if n <> 1 then raise exception 'FAIL t_invite_github_id_with_at_sign: plain email rows=%', n; end if;
+  perform pg_temp.as_user(ud);
+  j := public.my_invitations();      -- D 의 로그인 이메일은 다른 주소이고 확인도 안 됐다. 그래도 계정에 묶여 보인다
+  if jsonb_array_length(j) <> 1 or (j->0->>'id')::bigint <> inv_at then
+    raise exception 'FAIL t_invite_github_id_with_at_sign: my_invitations=%', j;
+  end if;
+  update public.members set github_id = 'test-d2' where github_id = 'Test-D@Id.invalid';   -- 되돌린다
+  if jsonb_array_length(public.my_invitations()) <> 1 then
+    raise exception 'FAIL t_invite_github_id_with_at_sign: invitation lost after renaming back';
+  end if;
 
   -- ------------------------------------------------------------
   -- t_github_id_rename_follows : A 가 두 프로젝트에 속한 채 아이디를 바꾼다
