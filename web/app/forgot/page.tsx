@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { loadViewer } from "@/lib/data";
 import { safeNext } from "@/lib/next-path";
+import { resetPasswordPath } from "@/lib/auth-form";
 import { TopBar } from "@/components/top-bar";
 import { AuthCard } from "@/components/auth-card";
 import { ForgotForm } from "./forgot-form";
@@ -13,8 +14,8 @@ export default async function ForgotPage({ searchParams }: PageProps<"/forgot">)
   // 로그인 화면으로 돌아갈 때 · 새 비밀번호를 정한 뒤 갈 곳. 우리 사이트 안 경로만
   const next = safeNext(typeof rawNext === "string" ? rawNext : null);
 
-  // 이미 로그인했으면 메일 없이 바로 새 비밀번호를 정한다
-  if (viewer.kind !== "guest") redirect("/reset-password");
+  // 이미 로그인했으면 메일 없이 바로 새 비밀번호를 정한다 (가려던 곳은 그대로)
+  if (viewer.kind !== "guest") redirect(resetPasswordPath(next));
 
   return (
     <>

@@ -6,10 +6,11 @@ import { PASSWORD_HINT } from "@/lib/auth-form";
 import { PasswordField } from "@/components/password-field";
 
 // 새 비밀번호 + 한 번 더. 저장하면 서버가 가려던 곳(없으면 내 프로젝트 + 알림)으로 보낸다
-export function ResetForm({ next, email }: { next: string; email: string }) {
+export function ResetForm({ next, email, notice }: { next: string; email: string; notice?: string }) {
   const [state, action, pending] = useActionState<FormState, FormData>(updatePassword, undefined);
   const fieldError = (f: string) => (state?.field === f ? state.error : undefined);
-  const generalError = state?.error && !state.field ? state.error : undefined;
+  // 저장을 다시 시도하기 전까지는 주소로 받은 오류(로그아웃 실패)를 보인다
+  const generalError = state ? (state.error && !state.field ? state.error : undefined) : notice;
 
   return (
     <div className="px-5 pb-5 pt-4">

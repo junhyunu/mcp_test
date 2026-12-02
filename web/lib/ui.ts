@@ -1,4 +1,6 @@
 // 서버 · 클라이언트 양쪽에서 쓰는 화면용 상수 (server-only 아님)
+import { BAD_DATE } from "./admin-input.ts";
+
 export const STATUS_LIST = ["할 일", "진행 중", "완료"] as const;
 export type StatusName = (typeof STATUS_LIST)[number];
 
@@ -63,9 +65,12 @@ const DB_MESSAGES: Record<string, string> = {
   "프로젝트는 바꿀 수 없습니다": "할 일 · 기록의 프로젝트는 바꿀 수 없어요.",
 };
 
+/** DB 함수가 낸 오류 문구를 비교용으로 다듬는다 (앞뒤 공백 · 끝 마침표 제거). 어느 칸 오류인지 고를 때 쓴다 */
+export const dbMessage = (e: { message: string }) => e.message.trim().replace(/\.$/, "");
+
 /** Postgres 오류를 화면 문구로. 모르는 문구는 그대로 둔다 */
 export function friendlyError(e: { code?: string; message: string }): string {
-  const known = DB_MESSAGES[e.message.trim().replace(/\.$/, "")];
+  const known = DB_MESSAGES[dbMessage(e)];
   if (known) return known;
   if (e.code === "23505") return "이미 쓰는 아이디예요. 다른 아이디를 적어 주세요."; // 직접 바꾸는 표 중 고유 칸은 members.github_id 뿐
   if (e.code === "23514") {
@@ -75,7 +80,7 @@ export function friendlyError(e: { code?: string; message: string }): string {
     return "빈 칸이나 허용되지 않는 값이 있어요.";
   }
   // 날짜 칸에 없는 날짜 · 잘못된 모양 (화면 · 액션이 먼저 거르지만 혹시 DB 까지 가면)
-  if (e.code === "22008" || e.code === "22007") return "없는 날짜예요. 다시 골라 주세요.";
+  if (e.code === "22008" || e.code === "22007") return BAD_DATE;
   if (e.code === "23503") return "연결된 항목이 없어요. 새로고침한 뒤 다시 해 주세요.";
   if (e.code === "42501") return "권한이 없어요.";
   return e.message;

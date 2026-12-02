@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { friendlyError, ROLE_LIST } from "@/lib/ui";
+import { dbMessage, friendlyError, ROLE_LIST } from "@/lib/ui";
 import { loginPath, safeNext } from "@/lib/next-path";
 import { originFrom } from "@/lib/origin";
 import {
@@ -20,6 +20,8 @@ import {
   RATE_LIMIT_MESSAGE,
   recoveryCallbackUrl,
   RESET_SENT,
+  resetPasswordPath,
+  SIGNUP_SENT,
   updatePasswordError,
 } from "@/lib/auth-form";
 
@@ -34,7 +36,6 @@ export type FormState =
 
 const str = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
 
-/** 이 요청이 들어온 사이트 주소 (메일 · 구글 로그인 뒤 돌아올 곳을 만들 때). 서버 액션은 브라우저가 Origin 을 보낸다 */
 /**
  * 사람에게는 "보냈어요"로 보이는 메일 보내기 실패를 서버 기록에만 남긴다. 메일 주소는 남기지 않는다 (코드 · 상태만)
  */
@@ -42,6 +43,7 @@ function logMailFailure(error: { code?: string | null; status?: number | null } 
   if (error && shownOk) console.error("[auth] mail send failed", error.code ?? "no_code", error.status ?? "no_status");
 }
 
+/** 이 요청이 들어온 사이트 주소 (메일 · 구글 로그인 뒤 돌아올 곳을 만들 때). 서버 액션은 브라우저가 Origin 을 보낸다 */
 async function requestOrigin(): Promise<string> {
   const h = await headers();
   return originFrom({
@@ -84,9 +86,10 @@ export async function signUp(_: FormState, form: FormData): Promise<FormState> {
     password,
     options: { emailRedirectTo: callbackUrl(await requestOrigin(), next, "signup") },
   });
-  const sent = { ok: "확인 메일을 보냈어요. 메일의 링크를 누르면 로그인돼요.", values };
+  const sent = { ok: SIGNUP_SENT, values };
   if (error) {
-    // 같은 사람 1분 제한은 이미 가입했지만 확인 전인 메일에서만 난다 → 알리지 않고 보냈다고 한다 (등록 여부가 드러나지 않게)
+    // 메일 보내기 제한: 같은 메일에 1분 안에 또 보냄(이미 가입했지만 확인 전인 메일) 또는 프로젝트 전체의 시간당 메일 한도.
+    // 어느 쪽인지 알리면 등록 여부가 드러날 수 있어 보냈다고 하고, 메일이 안 오면 다시 가입하라고 문구에서 안내한다
     if (error.code === "over_email_send_rate_limit") {
       logMailFailure(error, true);
       return sent;
@@ -166,7 +169,9 @@ export async function updatePassword(_: FormState, form: FormData): Promise<Form
  */
 export async function signOutToForgot(form: FormData): Promise<never> {
   const supabase = await createClient();
-  await supabase.auth.signOut();
+  const { error } = await supabase.auth.signOut();
+  // 로그아웃이 안 되면 /forgot 이 다시 이 화면으로 보내므로, 이 화면에 머물며 알린다
+  if (error) redirect(resetPasswordPath(str(form, "next"), "signout"));
   redirect(forgotPath(str(form, "next")));
 }
 
@@ -212,6 +217,14 @@ export async function signOut() {
 
 // ---------- 내 정보 등록 ----------
 
+/** register_member 가 내는 오류 문구 → 그 오류를 보일 칸 */
+const REGISTER_FIELDS: Record<string, string> = {
+  "이미 쓰는 아이디입니다": "github_id",
+  "깃허브 아이디를 적어 주세요": "github_id",
+  "이름을 적어 주세요": "name",
+  "직군은 개발 · 디자인 · PO · 마케팅 중 하나여야 합니다": "role",
+};
+
 export async function registerMember(_: FormState, form: FormData): Promise<FormState> {
   const github_id = str(form, "github_id");
   const name = str(form, "name");
@@ -224,8 +237,9 @@ export async function registerMember(_: FormState, form: FormData): Promise<Form
   const supabase = await createClient();
   const { error } = await supabase.rpc("register_member", { p_github_id: github_id, p_name: name, p_role: role });
   if (error) {
-    const message = friendlyError(error);
-    return { error: message, field: message.includes("아이디") ? "github_id" : undefined, values };
+    // 고유 칸 충돌(23505)은 members.github_id 뿐이다
+    const field = error.code === "23505" ? "github_id" : REGISTER_FIELDS[dbMessage(error)];
+    return { error: friendlyError(error), field, values };
   }
   revalidatePath("/", "layout");
   // 등록 전에 가려던 곳(next=)으로. 우리 사이트 안 경로만

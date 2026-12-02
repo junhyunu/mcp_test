@@ -29,7 +29,7 @@ export function isRateLimited(e: AuthErr): boolean {
 
 /**
  * 메일을 보내는 요청(재설정 · 확인 메일 · 가입)에서 사람에게 알릴 "너무 잦은 요청"인가.
- * over_email_send_rate_limit(같은 사람에게 1분 안에 또 보냄)은 등록된 메일에서만 나서, 알리면 등록 여부가 드러난다.
+ * over_email_send_rate_limit(같은 메일에 1분 안에 또 보냄 · 프로젝트 전체 메일 한도)은 알리면 등록 여부가 드러날 수 있다.
  * 그래서 그것은 빼고, 메일 주소와 상관없는 요청 제한(over_request_rate_limit · 코드 없는 429)만 알린다
  */
 export function isRequestRateLimited(e: AuthErr): boolean {
@@ -41,6 +41,9 @@ export const RATE_LIMIT_MESSAGE = "요청이 너무 잦아요. 1분쯤 뒤에 �
 
 /** 메일이 등록돼 있든 없든 똑같이 보이는 문구 (재설정 · 확인 메일 다시 보내기) */
 export const RESET_SENT = "메일이 등록돼 있다면 재설정 링크를 보냈어요. 메일함을 확인해 주세요.";
+/** 가입 결과. 메일 보내기 제한(프로젝트 전체 한도 포함)에 걸려도 같은 문구라, 안 오면 다시 가입하라고 함께 안내한다 */
+export const SIGNUP_SENT =
+  "확인 메일을 보냈어요. 메일의 링크를 누르면 로그인돼요. 몇 분이 지나도 메일이 오지 않으면 잠시 뒤 다시 가입해 주세요.";
 export const CONFIRM_RESENT = "가입 확인이 필요한 메일이라면 확인 메일을 다시 보냈어요. 메일함을 확인해 주세요.";
 
 /**
@@ -128,6 +131,25 @@ export function loginErrorKey(raw: string | string[] | undefined): LoginErrorKey
 export function forgotPath(next?: string | null): string {
   const n = safeNext(next);
   return n === "/projects" ? "/forgot" : `/forgot?${new URLSearchParams({ next: n })}`;
+}
+
+/** 새 비밀번호 화면. 돌아갈 곳(next)은 /projects 가 아닐 때만, 오류 종류(error)는 정해 둔 것만 싣는다 */
+export function resetPasswordPath(next?: string | null, error?: ResetErrorKey): string {
+  const n = safeNext(next);
+  const qs = new URLSearchParams();
+  if (n !== "/projects") qs.set("next", n);
+  if (error) qs.set("error", error);
+  const s = qs.toString();
+  return s ? `/reset-password?${s}` : "/reset-password";
+}
+
+/** /reset-password?error=… → 화면 문구. 주소로 다른 글자를 띄울 수 없게 정해 둔 종류만 */
+export type ResetErrorKey = "signout";
+export const RESET_ERRORS: Record<ResetErrorKey, string> = {
+  signout: "로그아웃하지 못했어요. 잠시 뒤 다시 시도해 주세요.",
+};
+export function resetErrorKey(raw: string | string[] | undefined): ResetErrorKey | undefined {
+  return raw === "signout" ? raw : undefined;
 }
 
 /** 새 비밀번호를 저장한 뒤 갈 곳: 가려던 곳이 있으면 그리로, 없으면 내 프로젝트 + 한 번 보이는 알림 */

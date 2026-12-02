@@ -15,7 +15,10 @@ import {
   passwordError,
   RATE_LIMIT_MESSAGE,
   recoveryCallbackUrl,
+  RESET_ERRORS,
   RESET_SENT,
+  resetErrorKey,
+  resetPasswordPath,
   updatePasswordError,
 } from "./auth-form.ts";
 import { safeNext } from "./next-path.ts";
@@ -127,4 +130,17 @@ test("after_password_reset", () => {
   assert.equal(afterPasswordReset("/projects"), "/projects?done=password");
   assert.equal(afterPasswordReset("/join/Ab3"), "/join/Ab3");
   assert.equal(afterPasswordReset("//evil.com"), "/projects?done=password");
+});
+
+test("reset_password_path_keeps_safe_next_and_known_error_only", () => {
+  assert.equal(resetPasswordPath(null), "/reset-password");
+  assert.equal(resetPasswordPath("/projects"), "/reset-password");
+  assert.equal(resetPasswordPath("/p/x?due=7"), `/reset-password?${new URLSearchParams({ next: "/p/x?due=7" })}`);
+  assert.equal(resetPasswordPath("https://evil.com"), "/reset-password");
+  assert.equal(resetPasswordPath("/p/x", "signout"), "/reset-password?next=%2Fp%2Fx&error=signout");
+  assert.equal(resetPasswordPath(null, "signout"), "/reset-password?error=signout");
+  assert.equal(resetErrorKey("signout"), "signout");
+  assert.equal(resetErrorKey("<b>hi</b>"), undefined);
+  assert.equal(resetErrorKey(["signout"]), undefined);
+  assert.match(RESET_ERRORS.signout, /로그아웃하지 못했어요/);
 });
