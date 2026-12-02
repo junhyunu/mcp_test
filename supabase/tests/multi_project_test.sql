@@ -1,0 +1,789 @@
+-- dayLine 여러 프로젝트 격리 테스트
+-- (supabase/2026-12-02_multi_project_1_schema.sql 적용 후 실행)
+--
+-- 전체가 DO 블록 하나라서, 성공해도 마지막에 일부러 예외를 던져 모든 변경을 되돌린다.
+--   성공: ERROR  ALL_TESTS_PASSED
+--   실패: ERROR  FAIL t_<테스트 이름>: <이유>
+-- 테스트 계정 · 행은 남지 않는다. 초대 코드 값은 어디에도 찍지 않는다.
+
+create or replace function pg_temp.as_user(uid uuid) returns void language plpgsql as $$
+begin
+  reset role;
+  perform set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+end $$;
+
+create or replace function pg_temp.as_anon() returns void language plpgsql as $$
+begin
+  reset role;
+  perform set_config('request.jwt.claims', json_build_object('role', 'anon')::text, true);
+  set local role anon;
+end $$;
+
+create or replace function pg_temp.as_owner() returns void language plpgsql as $$
+begin
+  reset role;
+  perform set_config('request.jwt.claims', '', true);
+end $$;
+
+-- q 가 오류 없이 끝나면 실패. expect 를 주면 오류 문구까지 같아야 한다. (q 는 찍지 않는다: 코드가 들어갈 수 있다)
+create or replace function pg_temp.must_fail(label text, q text, expect text default null) returns void
+language plpgsql as $$
+begin
+  begin
+    execute q;
+  exception when others then
+    if expect is not null and sqlerrm <> expect then
+      raise exception 'FAIL %: msg=% (기대: %)', label, sqlerrm, expect;
+    end if;
+    return;
+  end;
+  raise exception 'FAIL %: no error', label;
+end $$;
+
+-- q(update/delete)가 한 줄이라도 건드리면 실패. 권한 오류로 끝나는 것은 통과
+create or replace function pg_temp.must_touch_nothing(label text, q text) returns void
+language plpgsql as $$
+declare n bigint := 0;
+begin
+  begin
+    execute q;
+    get diagnostics n = row_count;
+  exception when others then
+    return;
+  end;
+  if n > 0 then raise exception 'FAIL %: rows=%', label, n; end if;
+end $$;
+
+do $$
+declare
+  ua constant uuid := '00000000-0000-4000-8000-0000000000a1';
+  ub constant uuid := '00000000-0000-4000-8000-0000000000b1';
+  uc constant uuid := '00000000-0000-4000-8000-0000000000c1';
+  ud constant uuid := '00000000-0000-4000-8000-0000000000d1';
+  msg_not_mine  constant text := '없거나 내 프로젝트가 아닙니다';
+  msg_admin     constant text := '관리자만 할 수 있습니다';
+  msg_slug      constant text := '이미 쓰는 주소입니다';
+  msg_link      constant text := '이 초대 링크는 더 이상 쓸 수 없습니다';
+  msg_blocked   constant text := '관리자가 다시 초대해야 참여할 수 있습니다';
+  msg_lastadmin constant text := '마지막 관리자는 나가거나 내려놓을 수 없습니다';
+  pa bigint; pb bigint;
+  a1 bigint; a2 bigint; a3 bigint; b1 bigint; c1 bigint; c2 bigint; ab1 bigint;
+  la bigint; lb bigint; lc bigint; la2 bigint; lc2 bigint;
+  code_b text; code1 text; code2 text; code3 text; code4 text;
+  inv_d bigint; inv_b bigint; inv_n bigint; inv_c bigint; inv_a bigint;
+  n int; n_t int; n_l int; n_m int;
+  v text; tbl text; j jsonb; j2 jsonb;
+begin
+  perform pg_temp.as_owner();
+  insert into auth.users (id, email, aud, role) values
+    (ua, 'test-a@example.invalid', 'authenticated', 'authenticated'),
+    (ub, 'test-b@example.invalid', 'authenticated', 'authenticated'),
+    (uc, 'test-c@example.invalid', 'authenticated', 'authenticated'),
+    (ud, 'test-d@example.invalid', 'authenticated', 'authenticated');
+
+  -- ------------------------------------------------------------
+  -- t_unregistered_cannot_create : 프로필 없는 계정은 프로젝트를 못 만든다
+  -- ------------------------------------------------------------
+  perform pg_temp.as_user(ud);
+  perform pg_temp.must_fail('t_unregistered_cannot_create',
+    $q$select public.create_project('test-pd', 'D 프로젝트', null, '개발')$q$, '프로필을 먼저 등록해 주세요');
+  perform pg_temp.as_owner();
+  select count(*) into n from public.projects where slug = 'test-pd';
+  if n <> 0 then raise exception 'FAIL t_unregistered_cannot_create: project rows=%', n; end if;
+
+  -- 프로필 등록
+  perform pg_temp.as_user(ua); perform public.register_member('test-a', 'A', '개발');
+  perform pg_temp.as_user(ub); perform public.register_member('test-b', 'B', '디자인');
+  perform pg_temp.as_user(uc); perform public.register_member('test-c', 'C', 'PO');
+  perform pg_temp.as_user(ud); perform public.register_member('test-d', 'D', '마케팅');
+  perform pg_temp.must_fail('setup register twice',
+    $q$select public.register_member('test-d9', 'D', '개발')$q$);
+  perform pg_temp.must_fail('setup register taken id',
+    $q$select public.register_member('test-a', 'D', '개발')$q$);
+
+  -- ------------------------------------------------------------
+  -- t_create_project_makes_admin
+  -- ------------------------------------------------------------
+  perform pg_temp.as_user(ua);
+  v := public.create_project('test-pa', '프로젝트 A', '설명', '개발');
+  if v <> 'test-pa' then raise exception 'FAIL t_create_project_makes_admin: returned %', v; end if;
+  select count(*) into n from public.project_members
+   where member = 'test-a' and is_admin and left_at is null and role = '개발';
+  if n <> 1 then raise exception 'FAIL t_create_project_makes_admin: admin rows=%', n; end if;
+  j := public.my_projects();
+  if jsonb_array_length(j) <> 1 or j->0->>'slug' <> 'test-pa' or not (j->0->>'is_admin')::boolean
+     or (j->0->>'member_count')::int <> 1 then
+    raise exception 'FAIL t_create_project_makes_admin: my_projects=%', j;
+  end if;
+  if not (j->0 ?& array['slug','name','role','is_admin','member_count','total','done','my_open','my_due7','last_log_at']) then
+    raise exception 'FAIL t_create_project_makes_admin: keys=%', j->0;
+  end if;
+
+  perform pg_temp.as_user(ub);
+  perform public.create_project('test-pb', '프로젝트 B', null, null);   -- 직군은 기본 직군(디자인)
+  perform pg_temp.as_owner();
+  select id into pa from public.projects where slug = 'test-pa';
+  select id into pb from public.projects where slug = 'test-pb';
+  select role into v from public.project_members where project_id = pb and member = 'test-b';
+  if v <> '디자인' then raise exception 'FAIL t_create_project_makes_admin: default role=%', v; end if;
+
+  -- ------------------------------------------------------------
+  -- t_slug_rules : 대문자 · 너무 짧음 · '-' 로 시작 · 31자 · 이미 있는 주소
+  -- ------------------------------------------------------------
+  perform pg_temp.as_user(ua);
+  foreach v in array array['AB', 'a', '-ab', repeat('a', 31), 'ABC', 'ab-', 'a_b'] loop
+    perform pg_temp.must_fail('t_slug_rules (' || v || ')',
+      format('select public.create_project(%L, %L, null, null)', v, '이름'));
+  end loop;
+  perform pg_temp.must_fail('t_slug_rules (내 것과 같은 주소)',
+    $q$select public.create_project('test-pa', '이름', null, null)$q$, msg_slug);
+  perform pg_temp.must_fail('t_slug_rules (남의 것과 같은 주소)',
+    $q$select public.create_project('test-pb', '이름', null, null)$q$, msg_slug);
+
+  -- ------------------------------------------------------------
+  -- t_task_no_sequential : 프로젝트마다 1부터
+  -- ------------------------------------------------------------
+  insert into public.tasks (project_id, title, assignee) values (pa, 'A1', 'test-a') returning id, no into a1, n;
+  if n <> 1 then raise exception 'FAIL t_task_no_sequential: first no=%', n; end if;
+  insert into public.tasks (project_id, title, assignee) values (pa, 'A2', 'test-a') returning id, no into a2, n;
+  if n <> 2 then raise exception 'FAIL t_task_no_sequential: second no=%', n; end if;
+  insert into public.tasks (project_id, title, assignee) values (pa, 'A3', 'test-a') returning id, no into a3, n;
+  if n <> 3 then raise exception 'FAIL t_task_no_sequential: third no=%', n; end if;
+  perform pg_temp.as_user(ub);
+  insert into public.tasks (project_id, title, assignee) values (pb, 'B1', 'test-b') returning id, no into b1, n;
+  if n <> 1 then raise exception 'FAIL t_task_no_sequential: other project no=%', n; end if;
+  perform pg_temp.as_owner();
+  select count(*) into n from pg_catalog.pg_proc p
+   where p.pronamespace = 'public'::regnamespace and p.proname = '_task_assign_no'
+     and pg_get_functiondef(p.oid) ilike '%public.projects%for update%';
+  if n <> 1 then raise exception 'FAIL t_task_no_sequential: no "for update" lock on projects'; end if;
+
+  -- 기록 준비
+  perform pg_temp.as_user(ua);
+  insert into public.work_logs (project_id, task_id, member, note) values (pa, a1, 'test-a', 'A 기록')
+  returning id into la;
+  perform pg_temp.as_user(ub);
+  insert into public.work_logs (project_id, task_id, member, note) values (pb, b1, 'test-b', 'B 기록')
+  returning id into lb;
+
+  -- ------------------------------------------------------------
+  -- t_task_role_follows_project_role
+  -- ------------------------------------------------------------
+  perform pg_temp.as_user(ua);
+  select role into v from public.tasks where id = a1;
+  if v <> '개발' then raise exception 'FAIL t_task_role_follows_project_role: role=%', v; end if;
+  perform public.set_my_role('test-pa', '디자인');
+  select role into v from public.tasks where id = a1;
+  if v <> '디자인' then raise exception 'FAIL t_task_role_follows_project_role: after set_my_role=%', v; end if;
+  select role into v from public.members where github_id = 'test-a';
+  if v <> '개발' then raise exception 'FAIL t_task_role_follows_project_role: default role changed to %', v; end if;
+  perform pg_temp.must_fail('t_task_role_follows_project_role (없는 직군)',
+    $q$select public.set_my_role('test-pa', '영업')$q$);
+
+  -- ------------------------------------------------------------
+  -- t_log_project_must_match_task : 내 프로젝트 번호 + 남의 프로젝트 할 일
+  -- ------------------------------------------------------------
+  perform pg_temp.must_fail('t_log_project_must_match_task',
+    format('insert into public.work_logs (project_id, task_id, member, note) values (%s, %s, %L, %L)',
+           pa, b1, 'test-a', '엇갈린 기록'));
+  perform pg_temp.as_owner();
+  select count(*) into n from public.work_logs where task_id = b1 and project_id <> pb;
+  if n <> 0 then raise exception 'FAIL t_log_project_must_match_task: mismatched rows=%', n; end if;
+
+  -- B 프로젝트에 링크 · 초대도 만들어 둔다 (A 에게 안 보여야 하는 것)
+  perform pg_temp.as_user(ub);
+  code_b := public.create_invite_link('test-pb', 7);
+  perform public.invite_member('test-pb', 'test-someone-zz');
+
+  -- ------------------------------------------------------------
+  -- t_other_project_invisible : A 에게는 test-pa 것만 보인다 (test-pb 도, 옮겨 온 dayline 도 안 보인다)
+  -- ------------------------------------------------------------
+  perform pg_temp.as_user(ua);
+  select count(*) into n from public.projects where id <> pa;
+  if n <> 0 then raise exception 'FAIL t_other_project_invisible: projects=%', n; end if;
+  select count(*) into n from public.project_members where project_id <> pa;
+  if n <> 0 then raise exception 'FAIL t_other_project_invisible: project_members=%', n; end if;
+  select count(*) into n from public.tasks where project_id <> pa;
+  if n <> 0 then raise exception 'FAIL t_other_project_invisible: tasks=%', n; end if;
+  select count(*) into n from public.work_logs where project_id <> pa;
+  if n <> 0 then raise exception 'FAIL t_other_project_invisible: work_logs=%', n; end if;
+  select count(*) into n from public.invite_links where project_id <> pa;
+  if n <> 0 then raise exception 'FAIL t_other_project_invisible: invite_links=%', n; end if;
+  select count(*) into n from public.invitations where project_id <> pa;
+  if n <> 0 then raise exception 'FAIL t_other_project_invisible: invitations=%', n; end if;
+  -- 내 것은 보인다(테스트가 "전부 0행"으로 통과하지 않게)
+  select count(*) into n from public.tasks where project_id = pa;
+  if n <> 3 then raise exception 'FAIL t_other_project_invisible: own tasks=%', n; end if;
+
+  -- ------------------------------------------------------------
+  -- t_other_project_unwritable
+  -- ------------------------------------------------------------
+  perform pg_temp.must_fail('t_other_project_unwritable (task insert as me)',
+    format('insert into public.tasks (project_id, title, assignee) values (%s, %L, %L)', pb, '침입', 'test-a'));
+  perform pg_temp.must_fail('t_other_project_unwritable (task insert as owner)',
+    format('insert into public.tasks (project_id, title, assignee) values (%s, %L, %L)', pb, '침입', 'test-b'));
+  perform pg_temp.must_fail('t_other_project_unwritable (log insert)',
+    format('insert into public.work_logs (project_id, task_id, member, note) values (%s, %s, %L, %L)',
+           pb, b1, 'test-a', '침입'));
+  perform pg_temp.must_touch_nothing('t_other_project_unwritable (task update)',
+    format('update public.tasks set title = %L where id = %s', '가로채기', b1));
+  perform pg_temp.must_touch_nothing('t_other_project_unwritable (task delete)',
+    format('delete from public.tasks where id = %s', b1));
+  perform pg_temp.must_touch_nothing('t_other_project_unwritable (log update)',
+    format('update public.work_logs set note = %L where id = %s', '가로채기', lb));
+  perform pg_temp.must_touch_nothing('t_other_project_unwritable (log delete)',
+    format('delete from public.work_logs where id = %s', lb));
+  perform pg_temp.must_touch_nothing('t_other_project_unwritable (project update)',
+    format('update public.projects set name = %L where id = %s', '가로채기', pb));
+  perform pg_temp.must_fail('t_other_project_unwritable (move my task)',
+    format('update public.tasks set project_id = %s where id = %s', pb, a1));
+  -- 없는 프로젝트와 남의 프로젝트는 같은 오류
+  perform pg_temp.must_fail('t_other_project_unwritable (delete_project)',
+    $q$select public.delete_project('test-pb')$q$, msg_not_mine);
+  perform pg_temp.must_fail('t_other_project_unwritable (delete_project, 없는 프로젝트)',
+    $q$select public.delete_project('test-no-such')$q$, msg_not_mine);
+  perform pg_temp.must_fail('t_other_project_unwritable (set_my_role)',
+    $q$select public.set_my_role('test-pb', '개발')$q$, msg_not_mine);
+  perform pg_temp.must_fail('t_other_project_unwritable (invite_member)',
+    $q$select public.invite_member('test-pb', 'test-c')$q$, msg_not_mine);
+  perform pg_temp.must_fail('t_other_project_unwritable (create_invite_link)',
+    $q$select public.create_invite_link('test-pb', 7)$q$, msg_not_mine);
+  perform pg_temp.must_fail('t_other_project_unwritable (remove_member)',
+    $q$select public.remove_member('test-pb', 'test-b', true)$q$, msg_not_mine);
+  perform pg_temp.as_owner();
+  select count(*) into n from public.tasks where id = b1 and title = 'B1' and project_id = pb;
+  if n <> 1 then raise exception 'FAIL t_other_project_unwritable: B task changed'; end if;
+  select count(*) into n from public.work_logs where id = lb and note = 'B 기록';
+  if n <> 1 then raise exception 'FAIL t_other_project_unwritable: B log changed'; end if;
+
+  -- ------------------------------------------------------------
+  -- t_anon_sees_nothing : 0행이거나 권한 오류
+  -- ------------------------------------------------------------
+  perform pg_temp.as_anon();
+  foreach tbl in array array['projects', 'project_members', 'tasks', 'work_logs', 'invite_links',
+                             'invitations', 'members', 'api_keys'] loop
+    begin
+      execute format('select count(*) from public.%I', tbl) into n;
+      if n <> 0 then raise exception 'FAIL t_anon_sees_nothing: % rows=%', tbl, n; end if;
+    exception when others then
+      if sqlerrm like 'FAIL%' then raise; end if;
+    end;
+  end loop;
+  perform pg_temp.must_fail('t_anon_sees_nothing (my_projects)', $q$select public.my_projects()$q$);
+  perform pg_temp.must_fail('t_anon_sees_nothing (peek_invite_link)',
+    format('select public.peek_invite_link(%L)', code_b));
+
+  -- ------------------------------------------------------------
+  -- t_link_join : 링크로 C 가 test-pa 참여
+  -- ------------------------------------------------------------
+  perform pg_temp.as_user(ua);
+  code1 := public.create_invite_link('test-pa', 7);
+  if char_length(code1) < 24 or code1 !~ '^[A-Za-z0-9_-]+$' then
+    raise exception 'FAIL t_link_join: code is short or not url-safe (length=%)', char_length(code1);
+  end if;
+  perform pg_temp.must_fail('t_link_join (기간은 1 · 7 · 30 만)',
+    $q$select public.create_invite_link('test-pa', 3)$q$);
+  select count(*) into n from public.invite_links where project_id = pa and revoked_at is null;
+  if n <> 1 then raise exception 'FAIL t_link_join: admin sees live links=%', n; end if;
+
+  perform pg_temp.as_user(uc);
+  j := public.peek_invite_link(code1);
+  if not (j->>'valid')::boolean or j->>'slug' <> 'test-pa' or j->>'project_name' <> '프로젝트 A'
+     or (j->>'member_count')::int <> 1 or (j->>'already_member')::boolean or (j->>'blocked')::boolean then
+    raise exception 'FAIL t_link_join: peek=%', j;
+  end if;
+  v := public.join_by_link(code1, null);
+  if v <> 'test-pa' then raise exception 'FAIL t_link_join: returned %', v; end if;
+  perform pg_temp.as_owner();
+  select count(*) into n from public.project_members
+   where project_id = pa and member = 'test-c' and not is_admin and left_at is null and role = 'PO';
+  if n <> 1 then raise exception 'FAIL t_link_join: member rows=%', n; end if;
+  select uses into n from public.invite_links where code = code1;
+  if n <> 1 then raise exception 'FAIL t_link_join: uses=%', n; end if;
+
+  -- ------------------------------------------------------------
+  -- t_join_twice_is_idempotent
+  -- ------------------------------------------------------------
+  perform pg_temp.as_user(uc);
+  v := public.join_by_link(code1, '개발');
+  if v <> 'test-pa' then raise exception 'FAIL t_join_twice_is_idempotent: returned %', v; end if;
+  j := public.peek_invite_link(code1);
+  if not (j->>'already_member')::boolean then raise exception 'FAIL t_join_twice_is_idempotent: peek=%', j; end if;
+  perform pg_temp.as_owner();
+  select count(*) into n from public.project_members where project_id = pa and member = 'test-c';
+  if n <> 1 then raise exception 'FAIL t_join_twice_is_idempotent: member rows=%', n; end if;
+  select uses into n from public.invite_links where code = code1;
+  if n <> 1 then raise exception 'FAIL t_join_twice_is_idempotent: uses=%', n; end if;
+
+  -- ------------------------------------------------------------
+  -- t_member_cannot_invite : 일반 팀원 C
+  -- ------------------------------------------------------------
+  perform pg_temp.as_user(uc);
+  perform pg_temp.must_fail('t_member_cannot_invite (create_invite_link)',
+    $q$select public.create_invite_link('test-pa', 7)$q$, msg_admin);
+  perform pg_temp.must_fail('t_member_cannot_invite (revoke_invite_link)',
+    $q$select public.revoke_invite_link('test-pa')$q$, msg_admin);
+  perform pg_temp.must_fail('t_member_cannot_invite (invite_member)',
+    $q$select public.invite_member('test-pa', 'test-d')$q$, msg_admin);
+  perform pg_temp.must_fail('t_member_cannot_invite (remove_member)',
+    $q$select public.remove_member('test-pa', 'test-a', false)$q$, msg_admin);
+  perform pg_temp.must_fail('t_member_cannot_invite (remove_member_preview)',
+    $q$select public.remove_member_preview('test-pa', 'test-a')$q$, msg_admin);
+  perform pg_temp.must_fail('t_member_cannot_invite (set_member_admin)',
+    $q$select public.set_member_admin('test-pa', 'test-c', true)$q$, msg_admin);
+  perform pg_temp.must_fail('t_member_cannot_invite (delete_project)',
+    $q$select public.delete_project('test-pa')$q$, msg_admin);
+  select count(*) into n from public.invite_links;
+  if n <> 0 then raise exception 'FAIL t_member_cannot_invite: invite_links visible=%', n; end if;
+  perform pg_temp.must_touch_nothing('t_member_cannot_invite (project update)',
+    format('update public.projects set name = %L where id = %s', '가로채기', pa));
+  perform pg_temp.must_touch_nothing('t_member_cannot_invite (others task update)',
+    format('update public.tasks set title = %L where id = %s', '가로채기', a1));
+  perform pg_temp.must_fail('t_member_cannot_invite (direct project_members write)',
+    format('update public.project_members set is_admin = true where project_id = %s', pa));
+
+  -- ------------------------------------------------------------
+  -- t_new_link_revokes_old
+  -- ------------------------------------------------------------
+  perform pg_temp.as_user(ua);
+  code2 := public.create_invite_link('test-pa', 1);
+  if code2 = code1 then raise exception 'FAIL t_new_link_revokes_old: same code issued twice'; end if;
+  perform pg_temp.as_user(ud);
+  perform pg_temp.must_fail('t_new_link_revokes_old',
+    format('select public.join_by_link(%L, null)', code1), msg_link);
+  perform pg_temp.as_owner();
+  select count(*) into n from public.project_members where project_id = pa and member = 'test-d';
+  if n <> 0 then raise exception 'FAIL t_new_link_revokes_old: D joined'; end if;
+  select count(*) into n from public.invite_links where project_id = pa and revoked_at is null;
+  if n <> 1 then raise exception 'FAIL t_new_link_revokes_old: live links=%', n; end if;
+
+  -- ------------------------------------------------------------
+  -- t_link_expired_or_revoked : 폐기 · 없는 코드 · 만료
+  -- ------------------------------------------------------------
+  perform pg_temp.as_user(ud);
+  j := public.peek_invite_link(code1);                       -- 폐기된 코드
+  if (j->>'valid')::boolean or j->>'slug' is not null or j->>'project_name' is not null then
+    raise exception 'FAIL t_link_expired_or_revoked: revoked peek=%', j;
+  end if;
+  j := public.peek_invite_link('test-no-such-code');         -- 없는 코드
+  if (j->>'valid')::boolean then raise exception 'FAIL t_link_expired_or_revoked: unknown peek=%', j; end if;
+  perform pg_temp.must_fail('t_link_expired_or_revoked (없는 코드)',
+    $q$select public.join_by_link('test-no-such-code', null)$q$, msg_link);
+  perform pg_temp.as_owner();
+  update public.invite_links set expires_at = now() - interval '1 minute' where code = code2;
+  perform pg_temp.as_user(ud);
+  j := public.peek_invite_link(code2);                       -- 만료된 코드
+  if (j->>'valid')::boolean then raise exception 'FAIL t_link_expired_or_revoked: expired peek=%', j; end if;
+  perform pg_temp.must_fail('t_link_expired_or_revoked (만료)',
+    format('select public.join_by_link(%L, null)', code2), msg_link);
+  perform pg_temp.as_user(ua);
+  code3 := public.create_invite_link('test-pa', 30);
+  perform public.revoke_invite_link('test-pa');
+  perform pg_temp.as_user(ud);
+  j := public.peek_invite_link(code3);                       -- 방금 폐기한 코드
+  if (j->>'valid')::boolean then raise exception 'FAIL t_link_expired_or_revoked: revoked peek=%', j; end if;
+  perform pg_temp.must_fail('t_link_expired_or_revoked (폐기)',
+    format('select public.join_by_link(%L, null)', code3), msg_link);
+  perform pg_temp.as_owner();
+  select count(*) into n from public.project_members where project_id = pa and member = 'test-d';
+  if n <> 0 then raise exception 'FAIL t_link_expired_or_revoked: D joined'; end if;
+  -- 뒤 테스트가 쓸 살아 있는 링크
+  perform pg_temp.as_user(ua);
+  code4 := public.create_invite_link('test-pa', 7);
+
+  -- ------------------------------------------------------------
+  -- t_github_invite_binds_account : 초대는 아이디가 아니라 계정에 붙는다
+  -- ------------------------------------------------------------
+  perform public.invite_member('test-pa', ' Test-D ');
+  perform pg_temp.as_owner();
+  select id into inv_d from public.invitations
+   where project_id = pa and invitee = 'test-d' and invitee_kind = 'github'
+     and invitee_user = ud and status = '대기' and invited_by = 'test-a';
+  if inv_d is null then raise exception 'FAIL t_github_invite_binds_account: invitation row not bound to D'; end if;
+  perform pg_temp.as_user(ud);
+  j := public.my_invitations();
+  if jsonb_array_length(j) <> 1 or (j->0->>'id')::bigint <> inv_d or j->0->>'project_name' <> '프로젝트 A'
+     or j->0->>'invited_by_name' <> 'A' or j->0->>'created_at' is null then
+    raise exception 'FAIL t_github_invite_binds_account: my_invitations=%', j;
+  end if;
+  update public.members set github_id = 'test-d2' where github_id = 'test-d';   -- D 가 아이디를 바꾼다
+  perform pg_temp.as_user(ub);
+  update public.members set github_id = 'test-d' where github_id = 'test-b';    -- B 가 그 아이디를 가져간다
+  get diagnostics n = row_count;
+  if n <> 1 then raise exception 'FAIL t_github_invite_binds_account: B rename rows=%', n; end if;
+  if jsonb_array_length(public.my_invitations()) <> 0 then
+    raise exception 'FAIL t_github_invite_binds_account: B (now test-d) sees the invitation';
+  end if;
+  perform pg_temp.as_user(ud);
+  if jsonb_array_length(public.my_invitations()) <> 1 then
+    raise exception 'FAIL t_github_invite_binds_account: D (now test-d2) lost the invitation';
+  end if;
+  perform pg_temp.as_user(ub);
+  update public.members set github_id = 'test-b' where github_id = 'test-d';    -- 뒤 테스트를 위해 되돌린다
+  perform pg_temp.as_owner();
+  select count(*) into n from public.tasks where id = b1 and assignee = 'test-b';
+  if n <> 1 then raise exception 'FAIL t_github_invite_binds_account: B task lost its assignee on rename'; end if;
+
+  -- ------------------------------------------------------------
+  -- t_github_invite_unknown_same_response : 없는 아이디도 오류 없이, 받을 사람 없는 줄만 남는다
+  -- ------------------------------------------------------------
+  perform pg_temp.as_user(ua);
+  perform public.invite_member('test-pa', 'test-nobody-zz');
+  perform public.invite_member('test-pa', 'test-nobody-zz');   -- 다시 보내도 오류 없이 한 줄
+  select count(*), max(id) into n, inv_n from public.invitations
+   where project_id = pa and invitee = 'test-nobody-zz' and invitee_kind = 'github'
+     and invitee_user is null and status = '대기';
+  if n <> 1 then raise exception 'FAIL t_github_invite_unknown_same_response: rows=%', n; end if;
+
+  -- ------------------------------------------------------------
+  -- t_cannot_answer_others_invitation
+  -- ------------------------------------------------------------
+  perform pg_temp.as_user(ub);
+  perform pg_temp.must_fail('t_cannot_answer_others_invitation (accept)',
+    format('select public.answer_invitation(%s, true, null)', inv_d));
+  perform pg_temp.must_fail('t_cannot_answer_others_invitation (decline)',
+    format('select public.answer_invitation(%s, false, null)', inv_d));
+  perform pg_temp.must_fail('t_cannot_answer_others_invitation (cancel)',
+    format('select public.cancel_invitation(%s)', inv_d), msg_not_mine);
+  select count(*) into n from public.invitations where id = inv_d;
+  if n <> 0 then raise exception 'FAIL t_cannot_answer_others_invitation: B can read it'; end if;
+  perform pg_temp.as_user(ud);
+  select count(*) into n from public.invitations where id = inv_d;
+  if n <> 1 then raise exception 'FAIL t_cannot_answer_others_invitation: invitee cannot read own invitation'; end if;
+  perform pg_temp.as_owner();
+  select count(*) into n from public.invitations where id = inv_d and status = '대기' and answered_at is null;
+  if n <> 1 then raise exception 'FAIL t_cannot_answer_others_invitation: invitation changed'; end if;
+  select count(*) into n from public.project_members where project_id = pa and member = 'test-b';
+  if n <> 0 then raise exception 'FAIL t_cannot_answer_others_invitation: B joined'; end if;
+
+  -- ------------------------------------------------------------
+  -- t_email_invite_matches_verified_email : 확인된 이메일만
+  -- ------------------------------------------------------------
+  perform pg_temp.as_user(ua);
+  perform public.invite_member('test-pa', 'Test-B@Example.invalid');
+  perform pg_temp.as_owner();
+  select id into inv_b from public.invitations
+   where project_id = pa and invitee = 'test-b@example.invalid' and invitee_kind = 'email'
+     and invitee_user is null and status = '대기';
+  if inv_b is null then raise exception 'FAIL t_email_invite_matches_verified_email: invitation row'; end if;
+  perform pg_temp.as_user(ub);
+  if jsonb_array_length(public.my_invitations()) <> 0 then
+    raise exception 'FAIL t_email_invite_matches_verified_email: unverified email sees the invitation';
+  end if;
+  perform pg_temp.must_fail('t_email_invite_matches_verified_email (unverified accept)',
+    format('select public.answer_invitation(%s, true, null)', inv_b));
+  perform pg_temp.as_owner();
+  update auth.users set email_confirmed_at = now() where id = ub;   -- 테스트 계정만. 끝에서 되돌려진다
+  perform pg_temp.as_user(ub);
+  j := public.my_invitations();
+  if jsonb_array_length(j) <> 1 or (j->0->>'id')::bigint <> inv_b then
+    raise exception 'FAIL t_email_invite_matches_verified_email: verified email my_invitations=%', j;
+  end if;
+  perform pg_temp.as_user(uc);
+  if jsonb_array_length(public.my_invitations()) <> 0 then
+    raise exception 'FAIL t_email_invite_matches_verified_email: another account sees it';
+  end if;
+
+  -- ------------------------------------------------------------
+  -- t_profile_visible_only_to_teammates (앞 절반) : 아직 같은 프로젝트가 아니다
+  -- ------------------------------------------------------------
+  perform pg_temp.as_user(ua);
+  select count(*) into n from public.members where github_id = 'test-b';
+  if n <> 0 then raise exception 'FAIL t_profile_visible_only_to_teammates: B visible before joining'; end if;
+  select count(*) into n from public.members where github_id in ('test-a', 'test-c');
+  if n <> 2 then raise exception 'FAIL t_profile_visible_only_to_teammates: self + teammate rows=%', n; end if;
+
+  -- ------------------------------------------------------------
+  -- t_accept_joins_decline_does_not
+  -- ------------------------------------------------------------
+  perform pg_temp.as_user(ud);
+  v := public.answer_invitation(inv_d, false, null);
+  if v is not null then raise exception 'FAIL t_accept_joins_decline_does_not: decline returned %', v; end if;
+  perform pg_temp.as_user(ub);
+  v := public.answer_invitation(inv_b, true, null);
+  if v is distinct from 'test-pa' then raise exception 'FAIL t_accept_joins_decline_does_not: accept returned %', v; end if;
+  perform pg_temp.must_fail('t_accept_joins_decline_does_not (answer twice)',
+    format('select public.answer_invitation(%s, true, null)', inv_b));
+  perform pg_temp.as_owner();
+  select count(*) into n from public.invitations where id = inv_d and status = '거절' and answered_at is not null;
+  if n <> 1 then raise exception 'FAIL t_accept_joins_decline_does_not: declined row'; end if;
+  select count(*) into n from public.project_members where project_id = pa and member in ('test-d', 'test-d2');
+  if n <> 0 then raise exception 'FAIL t_accept_joins_decline_does_not: D joined after declining'; end if;
+  select count(*) into n from public.invitations where id = inv_b and status = '수락' and answered_at is not null;
+  if n <> 1 then raise exception 'FAIL t_accept_joins_decline_does_not: accepted row'; end if;
+  select count(*) into n from public.project_members
+   where project_id = pa and member = 'test-b' and not is_admin and left_at is null and role = '디자인';
+  if n <> 1 then raise exception 'FAIL t_accept_joins_decline_does_not: B member rows=%', n; end if;
+
+  -- t_profile_visible_only_to_teammates (뒤 절반) : B 가 들어오자 보인다. D 는 여전히 안 보인다
+  perform pg_temp.as_user(ua);
+  select count(*) into n from public.members where github_id = 'test-b';
+  if n <> 1 then raise exception 'FAIL t_profile_visible_only_to_teammates: B not visible after joining'; end if;
+  select count(*) into n from public.members where github_id = 'test-d2';
+  if n <> 0 then raise exception 'FAIL t_profile_visible_only_to_teammates: D visible'; end if;
+
+  -- 초대 취소: 일반 팀원은 못 하고 관리자는 한다
+  perform pg_temp.as_user(uc);
+  perform pg_temp.must_fail('t_member_cannot_invite (cancel_invitation)',
+    format('select public.cancel_invitation(%s)', inv_n), msg_admin);
+  perform pg_temp.as_user(ua);
+  perform public.cancel_invitation(inv_n);
+  perform pg_temp.as_owner();
+  select count(*) into n from public.invitations where id = inv_n and status = '취소';
+  if n <> 1 then raise exception 'FAIL cancel_invitation: status not 취소'; end if;
+
+  -- ------------------------------------------------------------
+  -- t_leave_keeps_data_and_hides_project
+  -- ------------------------------------------------------------
+  perform pg_temp.as_user(uc);
+  insert into public.tasks (project_id, title, assignee) values (pa, 'C1', 'test-c') returning id, no into c1, n;
+  if n <> 4 then raise exception 'FAIL t_task_no_sequential: fourth no=%', n; end if;
+  insert into public.work_logs (project_id, task_id, member, note) values (pa, c1, 'test-c', 'C 기록')
+  returning id into lc;
+  perform public.leave_project('test-pa');
+  perform pg_temp.as_owner();
+  select count(*) into n from public.tasks where id = c1 and assignee = 'test-c';
+  if n <> 1 then raise exception 'FAIL t_leave_keeps_data_and_hides_project: task gone'; end if;
+  select count(*) into n from public.work_logs where id = lc and member = 'test-c';
+  if n <> 1 then raise exception 'FAIL t_leave_keeps_data_and_hides_project: log gone'; end if;
+  select count(*) into n from public.project_members
+   where project_id = pa and member = 'test-c' and left_at is not null and not removed;
+  if n <> 1 then raise exception 'FAIL t_leave_keeps_data_and_hides_project: member row'; end if;
+  perform pg_temp.as_user(uc);
+  if jsonb_array_length(public.my_projects()) <> 0 then
+    raise exception 'FAIL t_leave_keeps_data_and_hides_project: my_projects still lists it';
+  end if;
+  select (select count(*) from public.projects) + (select count(*) from public.project_members)
+       + (select count(*) from public.tasks) + (select count(*) from public.work_logs) into n;
+  if n <> 0 then raise exception 'FAIL t_leave_keeps_data_and_hides_project: visible rows after leaving=%', n; end if;
+  perform pg_temp.must_fail('t_leave_keeps_data_and_hides_project (insert after leaving)',
+    format('insert into public.tasks (project_id, title, assignee) values (%s, %L, %L)', pa, '나간 뒤', 'test-c'));
+  perform pg_temp.must_touch_nothing('t_leave_keeps_data_and_hides_project (update after leaving)',
+    format('update public.tasks set title = %L where id = %s', '나간 뒤', c1));
+  perform pg_temp.must_fail('t_leave_keeps_data_and_hides_project (function after leaving)',
+    $q$select public.set_my_role('test-pa', '개발')$q$, msg_not_mine);
+  -- 스스로 나간 사람은 링크로 다시 들어오고, 이전 것이 다시 보인다
+  j := public.peek_invite_link(code4);
+  if not (j->>'valid')::boolean or (j->>'already_member')::boolean or (j->>'blocked')::boolean then
+    raise exception 'FAIL t_leave_keeps_data_and_hides_project: peek after leaving=%', j;
+  end if;
+  v := public.join_by_link(code4, null);
+  if v <> 'test-pa' then raise exception 'FAIL t_leave_keeps_data_and_hides_project: rejoin returned %', v; end if;
+  select count(*) into n from public.tasks where id = c1 and assignee = 'test-c';
+  if n <> 1 then raise exception 'FAIL t_leave_keeps_data_and_hides_project: task not visible after rejoin'; end if;
+  select count(*) into n from public.work_logs where id = lc;
+  if n <> 1 then raise exception 'FAIL t_leave_keeps_data_and_hides_project: log not visible after rejoin'; end if;
+  perform pg_temp.as_owner();
+  select uses into n from public.invite_links where code = code4;
+  if n <> 1 then raise exception 'FAIL t_leave_keeps_data_and_hides_project: uses after rejoin=%', n; end if;
+  select count(*) into n from public.project_members where project_id = pa and member = 'test-c' and left_at is null;
+  if n <> 1 then raise exception 'FAIL t_leave_keeps_data_and_hides_project: member row after rejoin'; end if;
+
+  -- ------------------------------------------------------------
+  -- t_last_admin_cannot_leave
+  -- ------------------------------------------------------------
+  perform pg_temp.as_user(ua);
+  perform pg_temp.must_fail('t_last_admin_cannot_leave (leave)',
+    $q$select public.leave_project('test-pa')$q$, msg_lastadmin);
+  perform pg_temp.must_fail('t_last_admin_cannot_leave (step down)',
+    $q$select public.set_member_admin('test-pa', 'test-a', false)$q$, msg_lastadmin);
+  perform public.set_member_admin('test-pa', 'test-b', true);
+  perform public.set_member_admin('test-pa', 'test-a', false);       -- 다른 관리자가 있으면 내려놓을 수 있다
+  perform pg_temp.must_fail('t_last_admin_cannot_leave (stepped down admin has no admin rights)',
+    $q$select public.create_invite_link('test-pa', 7)$q$, msg_admin);
+  perform pg_temp.as_user(ub);
+  perform pg_temp.must_fail('t_last_admin_cannot_leave (B is now the last admin)',
+    $q$select public.leave_project('test-pa')$q$, msg_lastadmin);
+  perform public.set_member_admin('test-pa', 'test-a', true);
+  perform public.leave_project('test-pa');                           -- 다른 관리자가 있으면 나갈 수 있다
+  perform pg_temp.as_owner();
+  select count(*) into n from public.project_members
+   where project_id = pa and member = 'test-b' and left_at is not null and not is_admin;
+  if n <> 1 then raise exception 'FAIL t_last_admin_cannot_leave: B row after leaving'; end if;
+  select count(*) into n from public.project_members
+   where project_id = pa and is_admin and left_at is null and member = 'test-a';
+  if n <> 1 then raise exception 'FAIL t_last_admin_cannot_leave: A is not the remaining admin'; end if;
+  -- 위에서 링크를 다시 만들지 않았으므로 code4 는 그대로 살아 있어야 한다
+  select count(*) into n from public.invite_links where code = code4 and revoked_at is null;
+  if n <> 1 then raise exception 'FAIL t_last_admin_cannot_leave: live link was revoked by a failed call'; end if;
+
+  -- ------------------------------------------------------------
+  -- t_removed_cannot_rejoin_by_link : 내보낸 사람은 링크로 못 돌아온다
+  -- ------------------------------------------------------------
+  perform pg_temp.as_user(ua);
+  perform pg_temp.must_fail('t_removed_cannot_rejoin_by_link (remove myself)',
+    $q$select public.remove_member('test-pa', 'test-a', false)$q$);
+  j := public.remove_member('test-pa', 'test-c', false);             -- 기록은 남기기
+  if j <> '{"deleted_tasks": 0, "deleted_logs": 0, "unassigned_tasks": 0}'::jsonb then
+    raise exception 'FAIL t_removed_cannot_rejoin_by_link: keep-data result=%', j;
+  end if;
+  perform pg_temp.as_owner();
+  select count(*) into n from public.project_members
+   where project_id = pa and member = 'test-c' and removed and left_at is not null;
+  if n <> 1 then raise exception 'FAIL t_removed_cannot_rejoin_by_link: member row not marked removed'; end if;
+  select (select count(*) from public.tasks where id = c1 and assignee = 'test-c')
+       + (select count(*) from public.work_logs where id = lc) into n;
+  if n <> 2 then raise exception 'FAIL t_removed_cannot_rejoin_by_link: data deleted although kept'; end if;
+  perform pg_temp.as_user(uc);
+  j := public.peek_invite_link(code4);
+  if not (j->>'blocked')::boolean or (j->>'already_member')::boolean then
+    raise exception 'FAIL t_removed_cannot_rejoin_by_link: peek=%', j;
+  end if;
+  perform pg_temp.must_fail('t_removed_cannot_rejoin_by_link',
+    format('select public.join_by_link(%L, null)', code4), msg_blocked);
+  select count(*) into n from public.tasks where project_id = pa;
+  if n <> 0 then raise exception 'FAIL t_removed_cannot_rejoin_by_link: removed member still reads tasks'; end if;
+  -- 관리자가 지정 초대하고 본인이 수락하면 들어온다
+  perform pg_temp.as_user(ua);
+  perform public.invite_member('test-pa', 'test-c');
+  perform pg_temp.as_owner();
+  select id into inv_c from public.invitations
+   where project_id = pa and invitee = 'test-c' and status = '대기' and invitee_user = uc;
+  if inv_c is null then raise exception 'FAIL t_removed_cannot_rejoin_by_link: invitation row'; end if;
+  perform pg_temp.as_user(uc);
+  v := public.answer_invitation(inv_c, true, null);
+  if v is distinct from 'test-pa' then raise exception 'FAIL t_removed_cannot_rejoin_by_link: accept returned %', v; end if;
+  perform pg_temp.as_owner();
+  select count(*) into n from public.project_members
+   where project_id = pa and member = 'test-c' and not removed and left_at is null and not is_admin;
+  if n <> 1 then raise exception 'FAIL t_removed_cannot_rejoin_by_link: not back in after accepting'; end if;
+
+  -- ------------------------------------------------------------
+  -- t_remove_with_data_spares_others_logs
+  --   C 의 할 일: c1(C 의 기록만) · c2(A 의 기록이 붙음). C 는 A 의 할 일 a1 에도 기록을 남겼다
+  -- ------------------------------------------------------------
+  perform pg_temp.as_user(uc);
+  insert into public.tasks (project_id, title, assignee) values (pa, 'C2', 'test-c') returning id into c2;
+  insert into public.work_logs (project_id, task_id, member, note) values (pa, a1, 'test-c', 'C 가 A 의 할 일에')
+  returning id into lc2;
+  perform pg_temp.as_user(ua);
+  insert into public.work_logs (project_id, task_id, member, note) values (pa, c2, 'test-a', 'A 가 C 의 할 일에')
+  returning id into la2;
+  j2 := public.remove_member_preview('test-pa', 'test-c');
+  if j2 <> '{"deleted_tasks": 1, "deleted_logs": 2, "unassigned_tasks": 1}'::jsonb then
+    raise exception 'FAIL t_remove_with_data_spares_others_logs: preview=%', j2;
+  end if;
+  perform pg_temp.as_owner();
+  select count(*) into n from public.tasks where id in (c1, c2) and assignee = 'test-c';
+  if n <> 2 then raise exception 'FAIL t_remove_with_data_spares_others_logs: preview changed data'; end if;
+  perform pg_temp.as_user(ua);
+  j := public.remove_member('test-pa', 'test-c', true);
+  if j <> j2 then raise exception 'FAIL t_remove_with_data_spares_others_logs: result=% preview=%', j, j2; end if;
+  perform pg_temp.as_owner();
+  select count(*) into n from public.work_logs where project_id = pa and member = 'test-c';
+  if n <> 0 then raise exception 'FAIL t_remove_with_data_spares_others_logs: C logs left=%', n; end if;
+  select count(*) into n from public.tasks where id = c1;
+  if n <> 0 then raise exception 'FAIL t_remove_with_data_spares_others_logs: C-only task not deleted'; end if;
+  select count(*) into n from public.tasks where id = c2 and assignee is null and project_id = pa;
+  if n <> 1 then raise exception 'FAIL t_remove_with_data_spares_others_logs: task with A log not kept unassigned'; end if;
+  select count(*) into n from public.work_logs where id in (la, la2) and member = 'test-a';
+  if n <> 2 then raise exception 'FAIL t_remove_with_data_spares_others_logs: A logs left=%', n; end if;
+  select count(*) into n from public.tasks where id in (a1, a2, a3) and assignee = 'test-a';
+  if n <> 3 then raise exception 'FAIL t_remove_with_data_spares_others_logs: A tasks left=%', n; end if;
+  select count(*) into n from public.project_members
+   where project_id = pa and member = 'test-c' and removed and left_at is not null;
+  if n <> 1 then raise exception 'FAIL t_remove_with_data_spares_others_logs: member row'; end if;
+  select count(*) into n from public.members where github_id = 'test-c' and user_id = uc;
+  if n <> 1 then raise exception 'FAIL t_remove_with_data_spares_others_logs: account profile gone'; end if;
+
+  -- ------------------------------------------------------------
+  -- t_github_id_rename_follows : A 가 두 프로젝트에 속한 채 아이디를 바꾼다
+  -- ------------------------------------------------------------
+  perform pg_temp.as_user(ub);
+  perform public.invite_member('test-pb', 'test-a');
+  perform pg_temp.as_owner();
+  select id into inv_a from public.invitations where project_id = pb and invitee = 'test-a' and status = '대기';
+  perform pg_temp.as_user(ua);
+  v := public.answer_invitation(inv_a, true, null);
+  if v is distinct from 'test-pb' then raise exception 'FAIL t_github_id_rename_follows: accept returned %', v; end if;
+  if jsonb_array_length(public.my_projects()) <> 2 then
+    raise exception 'FAIL t_github_id_rename_follows: my_projects=%', public.my_projects();
+  end if;
+  insert into public.tasks (project_id, title, assignee) values (pb, 'A 가 B 프로젝트에서', 'test-a')
+  returning id, no into ab1, n;
+  if n <> 2 then raise exception 'FAIL t_task_no_sequential: second no in other project=%', n; end if;
+  insert into public.work_logs (project_id, task_id, member, note) values (pb, ab1, 'test-a', 'A 기록 2');
+  perform pg_temp.as_owner();
+  -- 키 값이 아니라 가짜 해시를 직접 넣는다
+  insert into public.api_keys (member, key_hash, label) values ('test-a', 'test-fake-hash-not-a-key', 'test');
+  perform pg_temp.as_user(ua);
+  update public.members set github_id = 'test-a2' where github_id = 'test-a';
+  get diagnostics n = row_count;
+  if n <> 1 then raise exception 'FAIL t_github_id_rename_follows: rename rows=%', n; end if;
+  perform pg_temp.as_owner();
+  select count(*) into n from public.project_members where member = 'test-a2' and project_id in (pa, pb);
+  if n <> 2 then raise exception 'FAIL t_github_id_rename_follows: project_members=%', n; end if;
+  select count(*) into n from public.tasks where assignee = 'test-a2' and project_id in (pa, pb);
+  if n <> 4 then raise exception 'FAIL t_github_id_rename_follows: tasks=%', n; end if;
+  select count(*) into n from public.work_logs where member = 'test-a2' and project_id in (pa, pb);
+  if n <> 3 then raise exception 'FAIL t_github_id_rename_follows: work_logs=%', n; end if;
+  select count(*) into n from public.api_keys where member = 'test-a2';
+  if n <> 1 then raise exception 'FAIL t_github_id_rename_follows: api_keys=%', n; end if;
+  select (select count(*) from public.project_members where member = 'test-a')
+       + (select count(*) from public.tasks where assignee = 'test-a')
+       + (select count(*) from public.work_logs where member = 'test-a')
+       + (select count(*) from public.api_keys where member = 'test-a') into n;
+  if n <> 0 then raise exception 'FAIL t_github_id_rename_follows: rows left under the old id=%', n; end if;
+  select created_by into v from public.projects where id = pa;
+  if v <> 'test-a2' then raise exception 'FAIL t_github_id_rename_follows: projects.created_by=%', v; end if;
+  -- 직군은 프로젝트마다 그대로 (test-pa 는 디자인, test-pb 는 기본 직군 개발)
+  select role into v from public.tasks where id = a1;
+  if v <> '디자인' then raise exception 'FAIL t_github_id_rename_follows: test-pa task role=%', v; end if;
+  select role into v from public.tasks where id = ab1;
+  if v <> '개발' then raise exception 'FAIL t_github_id_rename_follows: test-pb task role=%', v; end if;
+  perform pg_temp.as_user(ua);
+  if jsonb_array_length(public.my_projects()) <> 2 then
+    raise exception 'FAIL t_github_id_rename_follows: my_projects after rename=%', public.my_projects();
+  end if;
+
+  -- ------------------------------------------------------------
+  -- t_delete_project_cascades_only_that_project
+  -- ------------------------------------------------------------
+  perform pg_temp.as_owner();
+  select count(*) into n_t from public.tasks where project_id = pb;
+  select count(*) into n_l from public.work_logs where project_id = pb;
+  select count(*) into n_m from public.project_members where project_id = pb;
+  perform pg_temp.as_user(ua);
+  perform public.delete_project('test-pa');
+  perform pg_temp.as_owner();
+  select (select count(*) from public.projects where id = pa)
+       + (select count(*) from public.tasks where project_id = pa)
+       + (select count(*) from public.work_logs where project_id = pa)
+       + (select count(*) from public.project_members where project_id = pa)
+       + (select count(*) from public.invitations where project_id = pa)
+       + (select count(*) from public.invite_links where project_id = pa) into n;
+  if n <> 0 then raise exception 'FAIL t_delete_project_cascades_only_that_project: rows left=%', n; end if;
+  select count(*) into n from public.projects where id = pb;
+  if n <> 1 then raise exception 'FAIL t_delete_project_cascades_only_that_project: test-pb gone'; end if;
+  select count(*) into n from public.tasks where project_id = pb;
+  if n <> n_t or n <> 2 then raise exception 'FAIL t_delete_project_cascades_only_that_project: test-pb tasks=%', n; end if;
+  select count(*) into n from public.work_logs where project_id = pb;
+  if n <> n_l or n <> 2 then raise exception 'FAIL t_delete_project_cascades_only_that_project: test-pb logs=%', n; end if;
+  select count(*) into n from public.project_members where project_id = pb;
+  if n <> n_m or n <> 2 then raise exception 'FAIL t_delete_project_cascades_only_that_project: test-pb members=%', n; end if;
+  select count(*) into n from public.members where github_id in ('test-a2', 'test-b', 'test-c', 'test-d2');
+  if n <> 4 then raise exception 'FAIL t_delete_project_cascades_only_that_project: profiles=%', n; end if;
+  select count(*) into n from auth.users where id in (ua, ub, uc, ud);
+  if n <> 4 then raise exception 'FAIL t_delete_project_cascades_only_that_project: accounts=%', n; end if;
+  select count(*) into n from public.api_keys where member = 'test-a2';
+  if n <> 1 then raise exception 'FAIL t_delete_project_cascades_only_that_project: api_keys=%', n; end if;
+
+  -- ------------------------------------------------------------
+  -- t_migrated_dayline_intact : 옮겨 온 데이터
+  -- ------------------------------------------------------------
+  select count(*) into n from public.projects where slug = 'dayline' and name = 'dayLine';
+  if n <> 1 then raise exception 'FAIL t_migrated_dayline_intact: dayline project rows=%', n; end if;
+  select count(*) into n from public.tasks where project_id is null;
+  if n <> 0 then raise exception 'FAIL t_migrated_dayline_intact: tasks without project=%', n; end if;
+  select count(*) into n from public.work_logs where project_id is null;
+  if n <> 0 then raise exception 'FAIL t_migrated_dayline_intact: work_logs without project=%', n; end if;
+  select count(*) into n from public.project_members pm join public.projects p on p.id = pm.project_id
+   where p.slug = 'dayline' and pm.is_admin and pm.left_at is null;
+  if n < 1 then raise exception 'FAIL t_migrated_dayline_intact: dayline has no admin'; end if;
+  select count(*) into n from public.work_logs w join public.tasks t on t.id = w.task_id
+   where w.project_id <> t.project_id;
+  if n <> 0 then raise exception 'FAIL t_migrated_dayline_intact: logs in a different project than their task=%', n; end if;
+
+  raise exception 'ALL_TESTS_PASSED';
+end $$;
