@@ -8,6 +8,7 @@ import { MyToday } from "@/components/dash/my-today";
 import { KpiDue, KpiProgress } from "@/components/dash/team-panels";
 import { RecentFeed } from "@/components/dash/recent-feed";
 import { TeamTasks } from "@/components/dash/team-tasks";
+import { InviteNudge } from "@/components/members/invite-nudge";
 
 export async function generateMetadata({ params }: PageProps<"/p/[slug]">): Promise<Metadata> {
   const { slug } = await params;
@@ -25,6 +26,9 @@ export default async function ProjectDashboard({ params, searchParams }: PagePro
   const me = project.me;
   const mine = myToday(tasks, me.github_id, today);
   const dueFilter = due === "7";
+  const activeCount = members.filter((m) => !m.left).length;
+  // 갓 만든 프로젝트: 관리자에게만, 팀원이 나 혼자일 때 팀 패널 자리에 초대 안내 (2명이 되면 사라진다)
+  const nudge = me.is_admin && activeCount === 1;
 
   const todayLabel = new Intl.DateTimeFormat("ko-KR", {
     timeZone: "Asia/Seoul",
@@ -47,7 +51,7 @@ export default async function ProjectDashboard({ params, searchParams }: PagePro
             {project.name}
           </h1>
           <p className="text-[13px] text-text-2">
-            {todayLabel} · 팀원 <span className="num">{members.filter((m) => !m.left).length}</span>명 · 할 일{" "}
+            {todayLabel} · 팀원 <span className="num">{activeCount}</span>명 · 할 일{" "}
             <span className="num">{tasks.length}</span>개
           </p>
         </header>
@@ -65,7 +69,14 @@ export default async function ProjectDashboard({ params, searchParams }: PagePro
               today={today}
             />
           </div>
-          <KpiProgress tasks={tasks} />
+          {nudge ? (
+            <div className="flex min-w-0 flex-col gap-2 lg:col-span-3 lg:row-span-2 [&>section:last-child]:flex-1">
+              <InviteNudge slug={project.slug} />
+              <KpiProgress tasks={tasks} />
+            </div>
+          ) : (
+            <KpiProgress tasks={tasks} />
+          )}
           <KpiDue slug={project.slug} tasks={tasks} members={members} today={today} me={me.github_id} />
           <TeamTasks
             key={dueFilter ? "due7" : "all"}

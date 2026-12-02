@@ -25,7 +25,8 @@ export function DialogShell({
     if (!d) return;
     if (open && !d.open) {
       d.showModal();
-      d.querySelector<HTMLElement>("input, select, textarea")?.focus();
+      // data-autofocus 가 있으면 그 칸, 없으면 첫 입력칸
+      (d.querySelector<HTMLElement>("[data-autofocus]") ?? d.querySelector<HTMLElement>("input, select, textarea"))?.focus();
     }
     if (!open && d.open) d.close();
   }, [open]);

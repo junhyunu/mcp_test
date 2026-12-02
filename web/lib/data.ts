@@ -231,3 +231,46 @@ export async function loadKeys(): Promise<ApiKey[]> {
   if (error) throw new Error(`키 목록을 불러오지 못했습니다: ${error.message}`);
   return (data ?? []) as ApiKey[];
 }
+
+/** 관리자 화면용: 지금 살아 있는 초대 링크 · 대기 중인 지정 초대 */
+export type AdminInvites = {
+  link: { code: string; expiresAt: string; uses: number } | null;
+  invitations: { id: number; invitee: string; kind: "github" | "email"; createdAt: string }[];
+};
+
+/**
+ * 관리자만 부른다 (RLS 도 관리자에게만 보여 준다).
+ * invitations 는 칸 단위 권한이라 허락된 칸만 고른다 (invitee_user 는 읽지 않는다 — select('*') 금지)
+ */
+export async function loadAdminInvites(projectId: number): Promise<AdminInvites> {
+  const supabase = await createClient();
+  const [linkRes, invRes] = await Promise.all([
+    supabase
+      .from("invite_links")
+      .select("code,expires_at,uses")
+      .eq("project_id", projectId)
+      .is("revoked_at", null)
+      .gt("expires_at", new Date().toISOString())
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+    supabase
+      .from("invitations")
+      .select("id,invitee,invitee_kind,created_at")
+      .eq("project_id", projectId)
+      .eq("status", "대기")
+      .order("created_at", { ascending: false }),
+  ]);
+  const error = linkRes.error ?? invRes.error;
+  if (error) throw new Error(`초대 정보를 불러오지 못했습니다: ${error.message}`);
+  const l = linkRes.data;
+  return {
+    link: l ? { code: l.code as string, expiresAt: l.expires_at as string, uses: Number(l.uses ?? 0) } : null,
+    invitations: (invRes.data ?? []).map((i) => ({
+      id: Number(i.id),
+      invitee: String(i.invitee),
+      kind: i.invitee_kind === "email" ? "email" : "github",
+      createdAt: String(i.created_at),
+    })),
+  };
+}
