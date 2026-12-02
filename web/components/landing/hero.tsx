@@ -71,9 +71,10 @@ export function Hero() {
             </Link>
           </div>
         </div>
-        {/* 넓은 화면에서는 오른쪽 화면 밖으로 이어진다 (히어로가 overflow-hidden 이라 가로 스크롤은 생기지 않는다) */}
+        {/* 한 줄로 쌓이는 화면(lg 미만)에서는 내용 폭에 맞춰 가운데 (최대 820px),
+            PC 에서는 오른쪽 화면 밖으로 이어진다 (히어로가 overflow-hidden 이라 가로 스크롤은 생기지 않는다) */}
         <Inert label={label} className="min-w-0 lg:-mr-[180px]">
-          <div className="w-full md:w-[820px]">
+          <div className="mx-auto w-full max-w-[820px] lg:mx-0 lg:w-[820px]">
             <DashboardPreview />
           </div>
         </Inert>
