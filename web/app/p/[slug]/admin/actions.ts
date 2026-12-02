@@ -7,7 +7,7 @@ import { isValidSlug } from "@/lib/slug";
 import type { FormState } from "@/app/actions";
 import { BAD_DATE, isRealDate } from "@/lib/admin-input";
 
-// 프로젝트 관리 화면(관리자 전용)의 쓰기. 첫 인자는 항상 slug 이고, 프로젝트 id 는 화면에서 받지 않는다.
+// 관리 화면(팀원 화면의 할 일 · 작업 기록 탭, 관리자 전용)의 쓰기. 첫 인자는 항상 slug 이고, 프로젝트 id 는 화면에서 받지 않는다.
 // adminClient 가 slug → 프로젝트를 RLS 가 걸린 select 로 찾고 is_project_admin 으로 관리자인지 본 뒤,
 // 모든 쿼리에 그 project_id 를 건다. DB 정책도 그 프로젝트 관리자만 남의 할 일 · 기록을 바꾸게 한다.
 
@@ -39,7 +39,7 @@ async function isActiveMember({ supabase, projectId }: Scope, member: string) {
 }
 
 function done(slug: string, ok: string): FormState {
-  revalidatePath(`/p/${slug}/admin`);
+  revalidatePath(`/p/${slug}/members`);
   revalidatePath(`/p/${slug}`);
   revalidatePath("/projects"); // 카드의 진행률 · 내 할 일 수
   return { ok };

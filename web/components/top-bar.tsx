@@ -5,7 +5,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { UserMenu, type MenuLink } from "@/components/user-menu";
 import { ProjectSwitcher, type SwitcherProject } from "@/components/project-switcher";
 
-type Section = "members" | "settings" | "admin";
+type Section = "members" | "settings";
 
 type TopBarProps = {
   viewer: Viewer;
@@ -23,12 +23,12 @@ type TopBarProps = {
 export function TopBar({ viewer, project, projects = [], section, hideLogin = false }: TopBarProps) {
   const me = viewer.kind === "member" ? viewer : undefined;
 
-  // 프로젝트 안 링크: 팀원 · 설정 · (관리자) 관리. 좁은 화면에서는 이름 메뉴 안으로
-  const projectLinks: (MenuLink & { key: Section })[] = project
+  // 프로젝트 안 링크: 관리자는 관리(팀원 · 할 일 · 작업 기록 탭), 아니면 팀원 — 같은 화면이다. 그리고 설정.
+  // 좁은 화면에서는 이름 메뉴 안으로
+  const projectLinks: (MenuLink & { key: Section; strong?: boolean })[] = project
     ? [
-        { key: "members", href: `/p/${project.slug}/members`, label: "팀원" },
+        { key: "members", href: `/p/${project.slug}/members`, label: project.isAdmin ? "관리" : "팀원", strong: project.isAdmin },
         { key: "settings", href: `/p/${project.slug}/settings`, label: "설정" },
-        ...(project.isAdmin ? [{ key: "admin" as const, href: `/p/${project.slug}/admin`, label: "관리" }] : []),
       ]
     : [];
 
@@ -66,12 +66,12 @@ export function TopBar({ viewer, project, projects = [], section, hideLogin = fa
           {projectLinks.length > 0 && me && (
             <div className="hidden items-center gap-1 sm:flex">
               {projectLinks.map((l) =>
-                l.key === "admin" ? (
+                l.strong ? (
                   <Link
                     key={l.key}
                     href={l.href}
                     aria-current={section === l.key ? "page" : undefined}
-                    className="btn-ghost h-10 min-h-10 px-3"
+                    className="btn-ghost h-10 min-h-10 px-3 aria-[current=page]:bg-panel-hover"
                   >
                     {l.label}
                   </Link>
@@ -99,25 +99,17 @@ export function TopBar({ viewer, project, projects = [], section, hideLogin = fa
             )
           ) : (
             <>
+              {/* 이름 메뉴: 내 정보 · 로그아웃 (휴대폰은 프로젝트 링크도 이 안에) */}
               {me ? (
-                <Link
-                  href="/settings"
-                  aria-label={`내 정보: ${me.name}`}
-                  className="hidden h-10 max-w-[16ch] items-center gap-1.5 rounded px-2 text-[13px] text-text-2 hover:bg-panel-hover hover:text-text sm:flex"
-                >
-                  <svg aria-hidden viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.5" className="shrink-0">
-                    <circle cx="8" cy="5.5" r="2.75" />
-                    <path d="M2.75 14c.6-2.6 2.7-4 5.25-4s4.65 1.4 5.25 4" strokeLinecap="round" />
-                  </svg>
-                  <span className="truncate">{me.name}</span>
-                </Link>
+                <UserMenu name={me.name} links={projectLinks.map(({ href, label }) => ({ href, label }))} />
               ) : (
-                <span className="hidden max-w-[24ch] truncate px-2 text-[13px] text-text-2 sm:block">{viewer.email}</span>
+                <>
+                  <span className="hidden max-w-[24ch] truncate px-2 text-[13px] text-text-2 sm:block">{viewer.email}</span>
+                  <form action={signOut}>
+                    <button className="btn-ghost h-11 min-h-11 px-2.5 text-text-2 sm:h-10 sm:min-h-10">로그아웃</button>
+                  </form>
+                </>
               )}
-              {me && <UserMenu name={me.name} links={projectLinks} />}
-              <form action={signOut} className={me ? "hidden sm:block" : ""}>
-                <button className="btn-ghost h-11 min-h-11 px-2.5 text-text-2 sm:h-10 sm:min-h-10">로그아웃</button>
-              </form>
             </>
           )}
         </nav>

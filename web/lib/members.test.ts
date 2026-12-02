@@ -8,6 +8,8 @@ import {
   isMemberId,
   isValidInviteCode,
   lastLogByMember,
+  manageHref,
+  manageTab,
   normalizeInvitee,
   toRemovalCounts,
 } from "./members.ts";
@@ -113,4 +115,24 @@ test("member_id_same_rule_as_register_member", () => {
   assert.equal(isMemberId("minji "), false);
   assert.equal(isMemberId(42), false);
   assert.equal(isMemberId(null), false);
+});
+
+test("manageTab: 관리자만 할 일 · 작업 기록 탭, 나머지는 팀원", () => {
+  assert.equal(manageTab(undefined, true), "members");
+  assert.equal(manageTab("tasks", true), "tasks");
+  assert.equal(manageTab("logs", true), "logs");
+  assert.equal(manageTab("members", true), "members");
+  assert.equal(manageTab(["logs", "tasks"], true), "logs");
+  assert.equal(manageTab("admin", true), "members");
+  assert.equal(manageTab("TASKS", true), "members");
+  assert.equal(manageTab("tasks", false), "members");
+  assert.equal(manageTab("logs", false), "members");
+  // 초대 창은 언제나 팀원 탭에서
+  assert.equal(manageTab("tasks", true, true), "members");
+});
+
+test("manageHref: 팀원 탭은 ?tab 없이", () => {
+  assert.equal(manageHref("demo", "members"), "/p/demo/members");
+  assert.equal(manageHref("demo", "tasks"), "/p/demo/members?tab=tasks");
+  assert.equal(manageHref("demo", "logs"), "/p/demo/members?tab=logs");
 });

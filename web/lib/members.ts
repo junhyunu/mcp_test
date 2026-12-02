@@ -1,4 +1,4 @@
-// 팀원 · 초대 화면 계산 (순수 함수, 서버 · 클라이언트 · node --test 어디서나 실행)
+// 팀원 · 초대 · 관리 탭 화면 계산 (순수 함수, 서버 · 클라이언트 · node --test 어디서나 실행)
 import { kstDate } from "./dashboard.ts";
 
 /**
@@ -91,4 +91,23 @@ export function toRemovalCounts(raw: unknown): RemovalCounts | null {
   const unassignedTasks = n(r.unassigned_tasks);
   if (deletedTasks === null || deletedLogs === null || unassignedTasks === null) return null;
   return { deletedTasks, deletedLogs, unassignedTasks };
+}
+
+/** 팀원(관리) 화면 탭. 관리자만 할 일 · 작업 기록 탭이 있다 */
+export const MANAGE_TABS = ["members", "tasks", "logs"] as const;
+export type ManageTab = (typeof MANAGE_TABS)[number];
+
+/**
+ * 주소의 ?tab= → 보여 줄 탭. 모르는 값 · 관리자가 아닌 사람의 tasks/logs 는 members.
+ * ?invite=1 (초대 창 열기)은 언제나 팀원 탭에서 열린다
+ */
+export function manageTab(raw: unknown, isAdmin: boolean, invite = false): ManageTab {
+  if (!isAdmin || invite) return "members";
+  const v = Array.isArray(raw) ? raw[0] : raw;
+  return (MANAGE_TABS as readonly unknown[]).includes(v) ? (v as ManageTab) : "members";
+}
+
+/** 탭 → 주소. 팀원 탭은 ?tab 없이 (기본) */
+export function manageHref(slug: string, tab: ManageTab): string {
+  return tab === "members" ? `/p/${slug}/members` : `/p/${slug}/members?tab=${tab}`;
 }

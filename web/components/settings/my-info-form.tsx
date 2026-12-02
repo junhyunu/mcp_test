@@ -66,7 +66,7 @@ export function MyInfoForm({ me }: { me: { github_id: string; name: string; role
       </Field>
       <Field name="name" label="이름" error={errorFor("name")}>
         {(a11y) => (
-          <input {...a11y} name="name" required maxLength={20} defaultValue={state?.values?.name ?? me.name} className="input h-11 min-h-11 sm:h-10 sm:min-h-10" />
+          <input {...a11y} name="name" required maxLength={40} defaultValue={state?.values?.name ?? me.name} className="input h-11 min-h-11 sm:h-10 sm:min-h-10" />
         )}
       </Field>
       <Field name="role" label="기본 직군" hint="프로젝트마다 다르게 바꿀 수 있어요" error={errorFor("role")}>

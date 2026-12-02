@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 
-// 팀원 · 초대를 불러오지 못했을 때
+// 팀원(관리) 화면을 불러오지 못했을 때
 export default function MembersError({ error, retry }: { error: Error & { digest?: string }; retry: () => void }) {
   useEffect(() => {
     console.error(error);
@@ -12,7 +12,7 @@ export default function MembersError({ error, retry }: { error: Error & { digest
     <main className="mx-auto flex min-h-[calc(100dvh-57px)] max-w-[440px] flex-col justify-center break-keep px-4 py-10">
       <section role="alert" aria-labelledby="err-title" className="panel border-t-2 border-t-danger px-5 py-6">
         <h1 id="err-title" className="text-[18px] font-semibold">
-          팀원 목록을 불러오지 못했어요
+          화면을 불러오지 못했어요
         </h1>
         <p className="mt-1.5 text-[13px] text-text-2">
           연결이 잠깐 끊겼을 수 있어요. 다시 시도해도 안 되면 잠시 뒤에 새로고침해 주세요.

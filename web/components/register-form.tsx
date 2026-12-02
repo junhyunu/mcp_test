@@ -72,7 +72,7 @@ export function RegisterForm({ next, suggestedName = "" }: { next: string; sugge
             name="name"
             defaultValue={state?.values?.name ?? suggestedName}
             required
-            maxLength={20}
+            maxLength={40}
             autoComplete="name"
             className="input"
           />

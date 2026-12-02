@@ -4,10 +4,11 @@ import Link from "next/link";
 import { useId, useState, useTransition } from "react";
 import type { FormState } from "@/app/actions";
 import { STATUS_LIST, taskNo } from "@/lib/ui";
+import { manageHref } from "@/lib/members";
 import { adminDeleteLog, adminDeleteTask, adminSaveLog, adminSaveTask } from "@/app/p/[slug]/admin/actions";
 import { DialogShell } from "@/components/dash/dialog";
 
-// 프로젝트 관리 표: 할 일 · 작업 기록을 줄마다 바로 고친다.
+// 관리 표 (관리 화면의 할 일 · 작업 기록 탭): 할 일 · 작업 기록을 줄마다 바로 고친다.
 // 넓은 화면(lg)은 한 줄 표, 좁은 화면은 칸마다 라벨이 붙은 카드로 쌓인다 (가로 스크롤 없음).
 
 /** 담당자 · 기록한 사람 선택지 (나가지 않은 팀원. 지금 값이 나간 사람이면 그 사람도 덧붙인다) */
@@ -412,7 +413,7 @@ export function LogsTable({ slug, logs, tasks, people }: { slug: string; logs: A
       {tasks.length === 0 ? (
         <div className="flex flex-col items-center gap-3 px-3 py-8 text-center text-[13px] text-text-2 break-keep">
           <p>기록을 남길 할 일이 아직 없어요. 할 일을 먼저 추가해 주세요.</p>
-          <Link href={`/p/${slug}/admin?tab=tasks`} className="btn-ghost h-11 min-h-11 sm:h-10 sm:min-h-10">
+          <Link href={manageHref(slug, "tasks")} className="btn-ghost h-11 min-h-11 sm:h-10 sm:min-h-10">
             할 일 탭으로
           </Link>
         </div>
