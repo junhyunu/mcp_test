@@ -5,11 +5,11 @@ import type { Member, Task, WorkLog } from "@/lib/data";
 import {
   ASSIGNEE_ALL,
   assigneeOptions,
+  assigneeValue,
   resolveAssignee,
   TASK_SORTS,
   teamTaskList,
   teamTasksEmpty,
-  type AssigneeFilter,
   type TaskFilter,
   type TaskSort,
 } from "@/lib/dashboard";
@@ -41,7 +41,7 @@ export function TeamTasks({
 }) {
   const [filter, setFilter] = useState<TaskFilter>(initialFilter);
   const [sort, setSort] = useState<TaskSort>("번호순");
-  const [assigneeRaw, setAssignee] = useState<AssigneeFilter>(ASSIGNEE_ALL);
+  const [assigneeRaw, setAssignee] = useState(assigneeValue(ASSIGNEE_ALL)); // 드롭다운 값
   // 담당 항목: 전체 · 나 · 나 제외 · 담당자 없음 + 할 일을 맡은 팀원. 고른 사람이 목록에서 사라지면 전체로
   const options = assigneeOptions(tasks, members, me);
   const assignee = resolveAssignee(assigneeRaw, options);
@@ -85,7 +85,7 @@ export function TeamTasks({
               </FilledSelect>
               <FilledSelect
                 label="담당"
-                value={assignee}
+                value={assigneeValue(assignee)}
                 onChange={(e) => setAssignee(e.target.value)}
                 className="min-w-0"
                 selectClassName="max-w-[9.5rem]"

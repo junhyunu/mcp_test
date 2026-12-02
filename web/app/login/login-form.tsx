@@ -40,27 +40,27 @@ type Props = {
   initialMode?: "in" | "up";
   /** 다른 화면에서 돌아오며 실린 오류: 구글 로그인 실패 · 가입 확인 링크 실패 · 재설정 링크 실패 */
   error?: LoginErrorKey;
-  /** 로그인 탭의 처음 결과 (화면 미리 보기 · 시험에서만 쓴다. 실제 화면은 비워 둔다) */
-  initialState?: FormState;
 };
 
 /** 글자 링크: 보이는 글자는 작아도 누르는 자리는 40px(휴대폰 44px) */
 const textLink =
   "inline-flex h-11 shrink-0 items-center rounded text-[13px] font-medium text-text-2 underline decoration-text-3 underline-offset-[3px] hover:text-text hover:decoration-text sm:h-10";
 
-export function LoginForm({ next, initialMode = "in", error, initialState }: Props) {
+export function LoginForm({ next, initialMode = "in", error }: Props) {
   const [mode, setMode] = useState<"in" | "up">(initialMode);
-  const [inState, inAction, inPending] = useActionState<FormState, FormData>(signIn, initialState);
+  const [inState, inAction, inPending] = useActionState<FormState, FormData>(signIn, undefined);
   const [upState, upAction, upPending] = useActionState<FormState, FormData>(signUp, undefined);
-  const [resendState, resendAction, resendPending] = useActionState<FormState, FormData>(resendConfirmation, undefined);
+  // 적고 있는 이메일: 탭을 바꿔도(폼을 새로 그려도) 그대로 두고, 확인 메일 다시 보내기가 어느 주소에 보이는지 가린다
+  const [typed, setTyped] = useState("");
 
   const state = mode === "in" ? inState : upState;
   const pending = mode === "in" ? inPending : upPending;
   const label = mode === "in" ? "로그인" : "가입하기";
   const fieldError = (f: string) => (state?.field === f ? state.error : undefined);
   const generalError = state?.error && !state.field ? state.error : undefined;
-  // 가입 확인 전이라 로그인이 안 됐을 때만: 확인 메일 다시 보내기
-  const unconfirmed = mode === "in" && inState?.code === "email_not_confirmed" ? inState.values?.email : undefined;
+  // 가입 확인 전이라 로그인이 안 됐을 때만: 확인 메일 다시 보내기. 그 뒤 이메일을 고치면 감춘다 (다른 주소로 보내지 않게)
+  const failedEmail = mode === "in" && inState?.code === "email_not_confirmed" ? inState.values?.email : undefined;
+  const unconfirmed = failedEmail && failedEmail === typed.trim() ? failedEmail : undefined;
 
   return (
     <div className="px-5 pb-5 pt-4">
@@ -130,7 +130,8 @@ export function LoginForm({ next, initialMode = "in", error, initialState }: Pro
             autoCapitalize="none"
             spellCheck={false}
             required
-            defaultValue={state?.values?.email}
+            defaultValue={typed}
+            onChange={(e) => setTyped(e.target.value)}
             placeholder="name@example.com"
             aria-invalid={fieldError("email") ? true : undefined}
             aria-describedby={fieldError("email") ? "login-email-error" : undefined}
@@ -171,24 +172,33 @@ export function LoginForm({ next, initialMode = "in", error, initialState }: Pro
         </button>
       </form>
 
-      {unconfirmed && (
-        // 로그인 폼 밖의 따로 된 폼 (폼 안에 폼을 둘 수 없다). 보낸 결과는 메일 등록 여부와 상관없이 같은 문구
-        <form action={resendAction} className="mt-3 flex flex-col gap-1 rounded bg-fill px-3 py-2">
-          <input type="hidden" name="next" value={next} />
-          <input type="hidden" name="email" value={unconfirmed} />
-          <p className="pt-1 text-[13px] text-text-2">확인 메일을 못 찾겠다면 새로 받을 수 있어요.</p>
-          <button disabled={resendPending} className="btn-ghost h-11 min-h-11 self-start px-3 sm:h-10 sm:min-h-10">
-            {resendPending ? "보내는 중" : "확인 메일 다시 보내기"}
-          </button>
-          <p className="text-[13px]" role={resendState?.error ? "alert" : "status"}>
-            {resendState?.error ? (
-              <span className="text-danger">{resendState.error}</span>
-            ) : resendState?.ok ? (
-              <span className="text-st-done">{resendState.ok}</span>
-            ) : null}
-          </p>
-        </form>
-      )}
+      {/* 주소마다 새로 그린다: 다른 주소 · 탭으로 바뀌면 지난 "보냈어요"가 남지 않는다 */}
+      {unconfirmed && <ResendConfirmation key={unconfirmed} email={unconfirmed} next={next} />}
     </div>
+  );
+}
+
+/**
+ * 확인 메일 다시 보내기. 로그인 폼 밖의 따로 된 폼 (폼 안에 폼을 둘 수 없다).
+ * 보낸 결과는 메일 등록 여부와 상관없이 같은 문구
+ */
+function ResendConfirmation({ email, next }: { email: string; next: string }) {
+  const [state, action, pending] = useActionState<FormState, FormData>(resendConfirmation, undefined);
+  return (
+    <form action={action} className="mt-3 flex flex-col gap-1 rounded bg-fill px-3 py-2">
+      <input type="hidden" name="next" value={next} />
+      <input type="hidden" name="email" value={email} />
+      <p className="pt-1 text-[13px] text-text-2">확인 메일을 못 찾겠다면 새로 받을 수 있어요.</p>
+      <button disabled={pending} className="btn-ghost h-11 min-h-11 self-start px-3 sm:h-10 sm:min-h-10">
+        {pending ? "보내는 중" : "확인 메일 다시 보내기"}
+      </button>
+      <p className="text-[13px]" role={state?.error ? "alert" : "status"}>
+        {state?.error ? (
+          <span className="text-danger">{state.error}</span>
+        ) : state?.ok ? (
+          <span className="text-st-done">{state.ok}</span>
+        ) : null}
+      </p>
+    </form>
   );
 }

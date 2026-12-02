@@ -21,10 +21,20 @@ export function confirmError(pw: string, confirm: string): string | null {
 
 type AuthErr = { code?: string | null; status?: number | null } | null | undefined;
 
-/** 메일을 너무 자주 보냈거나 요청이 너무 많은가 */
+/** 메일을 너무 자주 보냈거나 요청이 너무 많은가 (메일을 보내지 않는 로그인 · 비밀번호 저장에서 쓴다) */
 export function isRateLimited(e: AuthErr): boolean {
   if (!e) return false;
   return e.status === 429 || e.code === "over_email_send_rate_limit" || e.code === "over_request_rate_limit";
+}
+
+/**
+ * 메일을 보내는 요청(재설정 · 확인 메일 · 가입)에서 사람에게 알릴 "너무 잦은 요청"인가.
+ * over_email_send_rate_limit(같은 사람에게 1분 안에 또 보냄)은 등록된 메일에서만 나서, 알리면 등록 여부가 드러난다.
+ * 그래서 그것은 빼고, 메일 주소와 상관없는 요청 제한(over_request_rate_limit · 코드 없는 429)만 알린다
+ */
+export function isRequestRateLimited(e: AuthErr): boolean {
+  if (!e || e.code === "over_email_send_rate_limit") return false;
+  return e.code === "over_request_rate_limit" || e.status === 429;
 }
 
 export const RATE_LIMIT_MESSAGE = "요청이 너무 잦아요. 1분쯤 뒤에 다시 시도해 주세요.";
@@ -34,19 +44,23 @@ export const RESET_SENT = "메일이 등록돼 있다면 재설정 링크를 보
 export const CONFIRM_RESENT = "가입 확인이 필요한 메일이라면 확인 메일을 다시 보냈어요. 메일함을 확인해 주세요.";
 
 /**
- * 재설정 메일 · 확인 메일 다시 보내기 결과. 등록 여부를 드러내지 않게, 너무 잦은 요청만 따로 알리고 나머지는 모두 보냈다고 한다.
- * 메일 형식이 틀린 것은 등록 여부와 상관없으니 칸 오류로 알린다.
+ * 재설정 메일 · 확인 메일 다시 보내기 결과. 등록 여부를 드러내지 않게:
+ * - 메일 주소와 상관없는 요청 제한만 따로 알린다 (같은 사람 1분 제한은 방금 메일이 갔다는 뜻이라 보냈다고 한다)
+ * - 주소를 찾아보기 전에 걸러지는 형식 오류(validation_failed)만 칸 오류
+ * - 나머지(email_address_invalid 처럼 등록된 메일에서만 나는 오류 포함)는 모두 보냈다고 한다
  */
 export function mailResult(e: AuthErr, sent: string): { error?: string; ok?: string; field?: string } {
-  if (isRateLimited(e)) return { error: RATE_LIMIT_MESSAGE };
-  if (e?.code === "email_address_invalid" || e?.code === "validation_failed") {
-    return { error: "이메일 주소를 다시 확인해 주세요.", field: "email" };
-  }
+  if (isRequestRateLimited(e)) return { error: RATE_LIMIT_MESSAGE };
+  if (e?.code === "validation_failed") return { error: "이메일 주소를 다시 확인해 주세요.", field: "email" };
   return { ok: sent };
 }
 
-/** 새 비밀번호 저장 실패 → 문구와 칸 */
-export function updatePasswordError(e: AuthErr): { error: string; field?: string } {
+/**
+ * 새 비밀번호 저장 실패 → 문구 · 칸 · 종류.
+ * reauth: 세션이 오래됐거나 없어서 다시 확인해야 함 → 화면이 "로그아웃하고 링크 다시 받기"를 보인다
+ * (로그인한 채로 /forgot 에 가면 이 화면으로 되돌아오므로 로그아웃을 함께 해야 한다)
+ */
+export function updatePasswordError(e: AuthErr): { error: string; field?: string; code?: "reauth" } {
   if (isRateLimited(e)) return { error: RATE_LIMIT_MESSAGE };
   switch (e?.code) {
     case "same_password":
@@ -56,7 +70,7 @@ export function updatePasswordError(e: AuthErr): { error: string; field?: string
     case "reauthentication_needed":
     case "session_not_found":
     case "session_expired":
-      return { error: "재설정 링크가 만료됐어요. 재설정 링크를 다시 받아 주세요." };
+      return { error: "보안을 위해 재설정 링크를 새로 받아야 해요. 로그아웃한 뒤 링크를 다시 받아 주세요.", code: "reauth" };
     default:
       return { error: "비밀번호를 바꾸지 못했어요. 잠시 뒤 다시 시도해 주세요." };
   }

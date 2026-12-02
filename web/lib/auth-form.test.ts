@@ -10,6 +10,7 @@ import {
   CONFIRM_RESENT,
   forgotPath,
   loginErrorKey,
+  isRequestRateLimited,
   mailResult,
   passwordError,
   RATE_LIMIT_MESSAGE,
@@ -32,17 +33,31 @@ test("mail_result_never_reveals_whether_email_exists", () => {
   assert.deepEqual(mailResult(null, RESET_SENT), { ok: RESET_SENT });
   assert.deepEqual(mailResult({ code: "user_not_found", status: 400 }, RESET_SENT), { ok: RESET_SENT });
   assert.deepEqual(mailResult({ code: "unexpected_failure", status: 500 }, CONFIRM_RESENT), { ok: CONFIRM_RESENT });
-  // 너무 잦은 요청만 따로
-  assert.deepEqual(mailResult({ code: "over_email_send_rate_limit", status: 429 }, RESET_SENT), { error: RATE_LIMIT_MESSAGE });
+  // 같은 사람 1분 제한은 등록된 메일에서만 난다 → 알리면 등록 여부가 드러나므로 보냈다고 한다
+  assert.deepEqual(mailResult({ code: "over_email_send_rate_limit", status: 429 }, RESET_SENT), { ok: RESET_SENT });
+  assert.deepEqual(mailResult({ code: "over_email_send_rate_limit", status: 429 }, CONFIRM_RESENT), { ok: CONFIRM_RESENT });
+  // 등록된 메일에서만 나는 주소 거절도 보냈다고 한다
+  assert.deepEqual(mailResult({ code: "email_address_invalid", status: 400 }, RESET_SENT), { ok: RESET_SENT });
+  // 주소와 상관없는 요청 제한만 따로
+  assert.deepEqual(mailResult({ code: "over_request_rate_limit", status: 429 }, RESET_SENT), { error: RATE_LIMIT_MESSAGE });
   assert.deepEqual(mailResult({ status: 429 }, RESET_SENT), { error: RATE_LIMIT_MESSAGE });
-  // 형식이 틀린 메일은 칸 오류
-  assert.equal(mailResult({ code: "email_address_invalid", status: 400 }, RESET_SENT).field, "email");
+  // 주소를 찾기 전에 걸러지는 형식 오류만 칸 오류
+  assert.equal(mailResult({ code: "validation_failed", status: 400 }, RESET_SENT).field, "email");
+});
+
+test("request_rate_limit_excludes_per_user_cooldown", () => {
+  assert.equal(isRequestRateLimited({ code: "over_email_send_rate_limit", status: 429 }), false);
+  assert.equal(isRequestRateLimited({ code: "over_request_rate_limit", status: 429 }), true);
+  assert.equal(isRequestRateLimited({ status: 429 }), true);
+  assert.equal(isRequestRateLimited(null), false);
 });
 
 test("update_password_error_maps_codes", () => {
   assert.equal(updatePasswordError({ code: "same_password" }).field, "password");
   assert.equal(updatePasswordError({ code: "weak_password" }).field, "password");
-  assert.match(updatePasswordError({ code: "reauthentication_needed" }).error, /다시 받아/);
+  assert.equal(updatePasswordError({ code: "reauthentication_needed" }).code, "reauth");
+  assert.equal(updatePasswordError({ code: "session_not_found" }).code, "reauth");
+  assert.equal(updatePasswordError({ code: "same_password" }).code, undefined);
   assert.equal(updatePasswordError({ status: 429 }).error, RATE_LIMIT_MESSAGE);
   assert.match(updatePasswordError({ code: "boom" }).error, /바꾸지 못했어요/);
 });

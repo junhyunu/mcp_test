@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { updatePassword, type FormState } from "@/app/actions";
+import { signOutToForgot, updatePassword, type FormState } from "@/app/actions";
 import { PASSWORD_HINT } from "@/lib/auth-form";
 import { PasswordField } from "@/components/password-field";
 
@@ -12,18 +12,27 @@ export function ResetForm({ next, email }: { next: string; email: string }) {
   const generalError = state?.error && !state.field ? state.error : undefined;
 
   return (
-    <form action={action} className="flex flex-col gap-3 px-5 pb-5 pt-4">
-      <input type="hidden" name="next" value={next} />
-      {/* 비밀번호 관리자가 어느 계정의 새 비밀번호인지 알 수 있게 (화면 · 스크린리더에는 보이지 않음) */}
-      <input type="email" name="username" autoComplete="username" value={email} readOnly hidden />
-      <PasswordField id="reset-password" autoComplete="new-password" label="새 비밀번호" hint={PASSWORD_HINT} error={fieldError("password")} autoFocus />
-      <PasswordField id="reset-confirm" name="confirm" autoComplete="new-password" label="새 비밀번호 확인" error={fieldError("confirm")} />
-      <p className="min-h-5 text-[13px]" role={generalError ? "alert" : "status"}>
-        {generalError && <span className="text-danger">{generalError}</span>}
-      </p>
-      <button disabled={pending} className="btn-primary h-11 w-full">
-        {pending ? "저장하는 중" : "새 비밀번호 저장"}
-      </button>
-    </form>
+    <div className="px-5 pb-5 pt-4">
+      <form action={action} className="flex flex-col gap-3">
+        <input type="hidden" name="next" value={next} />
+        {/* 비밀번호 관리자가 어느 계정의 새 비밀번호인지 알 수 있게 (화면 · 스크린리더에는 보이지 않음) */}
+        <input type="email" name="username" autoComplete="username" value={email} readOnly hidden />
+        <PasswordField id="reset-password" autoComplete="new-password" label="새 비밀번호" hint={PASSWORD_HINT} error={fieldError("password")} autoFocus />
+        <PasswordField id="reset-confirm" name="confirm" autoComplete="new-password" label="새 비밀번호 확인" error={fieldError("confirm")} />
+        <p className="min-h-5 text-[13px]" role={generalError ? "alert" : "status"}>
+          {generalError && <span className="text-danger">{generalError}</span>}
+        </p>
+        <button disabled={pending} className="btn-primary h-11 w-full">
+          {pending ? "저장하는 중" : "새 비밀번호 저장"}
+        </button>
+      </form>
+      {/* 세션이 오래됐을 때: 로그인한 채로는 /forgot 이 이 화면으로 되돌아오므로, 로그아웃과 함께 보낸다 */}
+      {state?.code === "reauth" && (
+        <form action={signOutToForgot} className="mt-3">
+          <input type="hidden" name="next" value={next} />
+          <button className="btn-ghost h-11 min-h-11 w-full sm:h-10 sm:min-h-10">로그아웃하고 링크 다시 받기</button>
+        </form>
+      )}
+    </div>
   );
 }

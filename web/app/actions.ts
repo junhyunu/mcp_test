@@ -12,7 +12,9 @@ import {
   callbackUrl,
   confirmError,
   CONFIRM_RESENT,
+  forgotPath,
   isRateLimited,
+  isRequestRateLimited,
   mailResult,
   passwordError,
   RATE_LIMIT_MESSAGE,
@@ -24,15 +26,22 @@ import {
 /**
  * values: 실패했을 때 입력값을 돌려줘서, React 가 폼을 비워도 그 값으로 다시 채운다
  * field: 오류가 특정 칸 때문이면 그 칸 이름 (폼이 그 칸 바로 아래에 오류를 보여 준다)
- * code: 화면이 다음 행동을 고를 때 쓰는 오류 종류 (예: 가입 확인 전 → 확인 메일 다시 보내기)
+ * code: 화면이 다음 행동을 고를 때 쓰는 오류 종류 (가입 확인 전 → 확인 메일 다시 보내기, reauth → 로그아웃하고 링크 다시 받기)
  */
 export type FormState =
-  | { error?: string; ok?: string; field?: string; code?: "email_not_confirmed"; values?: Record<string, string> }
+  | { error?: string; ok?: string; field?: string; code?: "email_not_confirmed" | "reauth"; values?: Record<string, string> }
   | undefined;
 
 const str = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
 
 /** 이 요청이 들어온 사이트 주소 (메일 · 구글 로그인 뒤 돌아올 곳을 만들 때). 서버 액션은 브라우저가 Origin 을 보낸다 */
+/**
+ * 사람에게는 "보냈어요"로 보이는 메일 보내기 실패를 서버 기록에만 남긴다. 메일 주소는 남기지 않는다 (코드 · 상태만)
+ */
+function logMailFailure(error: { code?: string | null; status?: number | null } | null, shownOk: boolean) {
+  if (error && shownOk) console.error("[auth] mail send failed", error.code ?? "no_code", error.status ?? "no_status");
+}
+
 async function requestOrigin(): Promise<string> {
   const h = await headers();
   return originFrom({
@@ -75,16 +84,20 @@ export async function signUp(_: FormState, form: FormData): Promise<FormState> {
     password,
     options: { emailRedirectTo: callbackUrl(await requestOrigin(), next, "signup") },
   });
+  const sent = { ok: "확인 메일을 보냈어요. 메일의 링크를 누르면 로그인돼요.", values };
   if (error) {
-    if (isRateLimited(error)) return { error: RATE_LIMIT_MESSAGE, values };
-    if (error.code === "weak_password") return { error: "더 길거나 섞인 비밀번호를 적어 주세요.", field: "password", values };
-    if (error.code === "email_address_invalid" || error.code === "validation_failed") {
-      return { error: "이메일 주소를 다시 확인해 주세요.", field: "email", values };
+    // 같은 사람 1분 제한은 이미 가입했지만 확인 전인 메일에서만 난다 → 알리지 않고 보냈다고 한다 (등록 여부가 드러나지 않게)
+    if (error.code === "over_email_send_rate_limit") {
+      logMailFailure(error, true);
+      return sent;
     }
+    if (isRequestRateLimited(error)) return { error: RATE_LIMIT_MESSAGE, values };
+    if (error.code === "weak_password") return { error: "더 길거나 섞인 비밀번호를 적어 주세요.", field: "password", values };
+    if (error.code === "validation_failed") return { error: "이메일 주소를 다시 확인해 주세요.", field: "email", values };
     return { error: "가입하지 못했어요. 잠시 뒤 다시 시도해 주세요.", values };
   }
   if (data.session) redirect(next);
-  return { ok: "확인 메일을 보냈어요. 메일의 링크를 누르면 로그인돼요.", values };
+  return sent;
 }
 
 /**
@@ -101,7 +114,9 @@ export async function resendConfirmation(_: FormState, form: FormData): Promise<
     email,
     options: { emailRedirectTo: callbackUrl(await requestOrigin(), next, "signup") },
   });
-  return { ...mailResult(error, CONFIRM_RESENT), values: { email } };
+  const result = mailResult(error, CONFIRM_RESENT);
+  logMailFailure(error, !!result.ok);
+  return { ...result, values: { email } };
 }
 
 // ---------- 비밀번호 재설정 ----------
@@ -118,7 +133,9 @@ export async function requestPasswordReset(_: FormState, form: FormData): Promis
   const { error } = await supabase.auth.resetPasswordForEmail(email, {
     redirectTo: recoveryCallbackUrl(await requestOrigin(), str(form, "next")),
   });
-  return { ...mailResult(error, RESET_SENT), values };
+  const result = mailResult(error, RESET_SENT);
+  logMailFailure(error, !!result.ok);
+  return { ...result, values };
 }
 
 /** 새 비밀번호 저장 (/reset-password). 재설정 링크로 들어온 세션이 있어야 한다 */
@@ -134,12 +151,23 @@ export async function updatePassword(_: FormState, form: FormData): Promise<Form
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) redirect("/forgot");
+  // 세션이 없으면(링크 없이 들어옴 · 그사이 로그아웃) 재설정 요청 화면으로, 가려던 곳은 그대로
+  if (!user) redirect(forgotPath(str(form, "next")));
 
   const { error } = await supabase.auth.updateUser({ password });
   if (error) return updatePasswordError(error);
   revalidatePath("/", "layout");
   redirect(afterPasswordReset(str(form, "next")));
+}
+
+/**
+ * 세션이 오래돼 새 비밀번호를 저장할 수 없을 때: 로그아웃하고 재설정 요청 화면으로.
+ * (로그인한 채로 /forgot 에 가면 /reset-password 로 되돌아오므로 로그아웃을 먼저 한다)
+ */
+export async function signOutToForgot(form: FormData): Promise<never> {
+  const supabase = await createClient();
+  await supabase.auth.signOut();
+  redirect(forgotPath(str(form, "next")));
 }
 
 /** 구글 설정이 켜져 있는가. 꺼져 있으면 Supabase 가 JSON 오류 화면을 보여 주므로 미리 확인한다. 확인 못 하면 일단 보낸다 */

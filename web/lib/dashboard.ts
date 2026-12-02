@@ -99,29 +99,52 @@ const newest = (a: Task, b: Task) =>
   (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0) || b.no - a.no;
 
 /**
- * 담당 거르기 값. "" = 전체, 아래 셋은 정해 둔 값, 그 밖은 팀원 아이디.
- * 깃허브 아이디는 @ 로 시작할 수 없어서 팀원 아이디와 겹치지 않는다
+ * 담당 거르기. 팀원 아이디는 자유 글자라(@me 같은 아이디도 등록할 수 있다) 아이디 문자열에 특별한 값을 섞지 않고 종류로 나눈다.
+ * 드롭다운 값으로는 assigneeValue / parseAssignee 로 바꾼다 (팀원은 "m:<아이디>", 나머지는 "m:" 로 시작하지 않는 고정 값)
  */
-export type AssigneeFilter = string;
-export const ASSIGNEE_ALL = "";
-export const ASSIGNEE_ME = "@me";
-export const ASSIGNEE_NOT_ME = "@not-me";
-export const ASSIGNEE_NONE = "@none";
+export type AssigneeFilter =
+  | { kind: "all" }
+  | { kind: "me" }
+  | { kind: "not-me" }
+  | { kind: "none" }
+  | { kind: "member"; id: string };
+export const ASSIGNEE_ALL: AssigneeFilter = { kind: "all" };
+
+const MEMBER_PREFIX = "m:";
+
+/** 담당 거르기 → 드롭다운 값 */
+export function assigneeValue(a: AssigneeFilter): string {
+  return a.kind === "member" ? `${MEMBER_PREFIX}${a.id}` : a.kind;
+}
+
+/** 드롭다운 값 → 담당 거르기. 모르는 값은 전체 */
+export function parseAssignee(v: string): AssigneeFilter {
+  if (v.startsWith(MEMBER_PREFIX)) return { kind: "member", id: v.slice(MEMBER_PREFIX.length) };
+  if (v === "me" || v === "not-me" || v === "none") return { kind: v };
+  return ASSIGNEE_ALL;
+}
 
 /** 이 할 일이 담당 거르기에 맞는가. me 를 모르면 나 · 나 제외는 거르지 않는다 */
 export function matchesAssignee(t: Task, a: AssigneeFilter, me?: string | null): boolean {
-  if (a === ASSIGNEE_ALL) return true;
-  if (a === ASSIGNEE_ME) return !me || t.assignee === me;
-  // 나 제외: 담당자 없는 할 일은 남는다
-  if (a === ASSIGNEE_NOT_ME) return !me || t.assignee !== me;
-  if (a === ASSIGNEE_NONE) return !t.assignee;
-  return t.assignee === a;
+  switch (a.kind) {
+    case "all":
+      return true;
+    case "me":
+      return !me || t.assignee === me;
+    case "not-me":
+      // 나 제외: 담당자 없는 할 일은 남는다
+      return !me || t.assignee !== me;
+    case "none":
+      return !t.assignee;
+    case "member":
+      return t.assignee === a.id;
+  }
 }
 
 /**
  * 팀 할 일 표에 보일 목록.
  * - filter: 상태 · 마감 7일
- * - assignee: 담당 (전체 · 나 · 나 제외 · 담당자 없음 · 팀원 아이디). me 는 나 · 나 제외를 가릴 때 쓴다
+ * - assignee: 담당 (전체 · 나 · 나 제외 · 담당자 없음 · 팀원). me 는 나 · 나 제외를 가릴 때 쓴다
  * - sort: 번호순이면 받은 순서 그대로, 최신순이면 만든 시각 늦은 순(같으면 번호 큰 것 먼저)
  */
 export function teamTaskList(
@@ -138,7 +161,8 @@ export function teamTaskList(
   return sort === "최신순" ? list.sort(newest) : list;
 }
 
-export type AssigneeOption = { value: AssigneeFilter; label: string };
+/** 담당 드롭다운 항목. value 는 드롭다운 값(assigneeValue) */
+export type AssigneeOption = { value: string; label: string };
 
 /**
  * 담당 드롭다운 항목.
@@ -151,11 +175,12 @@ export function assigneeOptions(
   members: Member[],
   me?: string | null,
 ): { special: AssigneeOption[]; people: AssigneeOption[] } {
-  const special: AssigneeOption[] = [{ value: ASSIGNEE_ALL, label: "전체" }];
+  const opt = (a: AssigneeFilter, label: string): AssigneeOption => ({ value: assigneeValue(a), label });
+  const special: AssigneeOption[] = [opt(ASSIGNEE_ALL, "전체")];
   if (me && members.some((m) => m.github_id === me)) {
-    special.push({ value: ASSIGNEE_ME, label: "나" }, { value: ASSIGNEE_NOT_ME, label: "나 제외" });
+    special.push(opt({ kind: "me" }, "나"), opt({ kind: "not-me" }, "나 제외"));
   }
-  if (tasks.some((t) => !t.assignee)) special.push({ value: ASSIGNEE_NONE, label: "담당자 없음" });
+  if (tasks.some((t) => !t.assignee)) special.push(opt({ kind: "none" }, "담당자 없음"));
 
   const ids = new Set(tasks.map((t) => t.assignee).filter((id): id is string => !!id && id !== me));
   const people = [...ids]
@@ -164,13 +189,13 @@ export function assigneeOptions(
       return { id, sortName: m?.name ?? id, label: displayName(m, id) };
     })
     .sort((a, b) => a.sortName.localeCompare(b.sortName, "ko") || a.id.localeCompare(b.id))
-    .map(({ id, label }) => ({ value: id, label }));
+    .map(({ id, label }) => opt({ kind: "member", id }, label));
   return { special, people };
 }
 
-/** 고른 담당이 목록에서 사라졌으면(새로 불러온 뒤 그 사람의 할 일이 모두 지워짐 등) 전체로 */
-export function resolveAssignee(value: AssigneeFilter, options: { special: AssigneeOption[]; people: AssigneeOption[] }): AssigneeFilter {
-  return [...options.special, ...options.people].some((o) => o.value === value) ? value : ASSIGNEE_ALL;
+/** 고른 드롭다운 값이 목록에서 사라졌으면(새로 불러온 뒤 그 사람의 할 일이 모두 지워짐 등) 전체로 */
+export function resolveAssignee(value: string, options: { special: AssigneeOption[]; people: AssigneeOption[] }): AssigneeFilter {
+  return [...options.special, ...options.people].some((o) => o.value === value) ? parseAssignee(value) : ASSIGNEE_ALL;
 }
 
 /** 팀 할 일 표가 비었을 때 문구: 거르기(상태 · 마감 7일)와 담당을 함께 말한다 */
@@ -182,13 +207,14 @@ export function teamTasksEmpty(
 ): string {
   if (total === 0) return "아직 할 일이 없어요. 내 오늘에서 할 일을 추가해 주세요.";
   const what = filter === "전체" ? "할 일" : `‘${filter}’ 할 일`;
-  if (assignee === ASSIGNEE_ALL) return `‘${filter}’에 해당하는 할 일이 없어요.`;
-  if (assignee === ASSIGNEE_ME) return `나에게 맡겨진 ${what}이 없어요.`;
-  if (assignee === ASSIGNEE_NOT_ME) {
+  if (assignee.kind === "all") return `‘${filter}’에 해당하는 할 일이 없어요.`;
+  if (assignee.kind === "me") return `나에게 맡겨진 ${what}이 없어요.`;
+  if (assignee.kind === "not-me") {
     return filter === "전체" ? "내 것을 빼면 남는 할 일이 없어요." : `‘${filter}’ 중 내 것을 빼면 남는 할 일이 없어요.`;
   }
-  if (assignee === ASSIGNEE_NONE) return `담당자 없는 ${what}이 없어요.`;
-  const name = members.find((m) => m.github_id === assignee)?.name ?? assignee;
+  if (assignee.kind === "none") return `담당자 없는 ${what}이 없어요.`;
+  const id = assignee.id;
+  const name = members.find((m) => m.github_id === id)?.name ?? id;
   return `${name} 님에게 맡겨진 ${what}이 없어요.`;
 }
 

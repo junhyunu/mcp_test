@@ -57,10 +57,10 @@ export function PasswordField({
         <button
           type="button"
           onClick={() => setShown((v) => !v)}
+          // 이름은 늘 "비밀번호 보기", 켜졌는지는 aria-pressed 가 알린다 (토글 버튼의 이름은 바꾸지 않는다). 그림만 눈 뜸/감음으로 바뀐다
           aria-pressed={shown}
-          aria-label={shown ? "비밀번호 숨기기" : "비밀번호 보기"}
+          aria-label="비밀번호 보기"
           aria-controls={id}
-          title={shown ? "비밀번호 숨기기" : "비밀번호 보기"}
           className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded text-text-2 hover:text-text sm:w-10"
         >
           {shown ? (
