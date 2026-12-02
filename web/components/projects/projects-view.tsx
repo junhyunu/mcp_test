@@ -47,6 +47,7 @@ export function ProjectsView({
               id: i.id,
               projectName: i.projectName,
               invitedBy: i.invitedBy,
+              memberCount: i.memberCount,
               ago: relativeTime(i.createdAt, now),
             }))}
           />

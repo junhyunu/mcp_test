@@ -19,6 +19,17 @@ export function progressWidth(done: number, total: number): number {
 }
 
 /**
+ * 진행률 막대 두 구간 너비 (0~100): 완료 → 진행 중 순서.
+ * 둘을 더해도 100 을 넘지 않는다 (진행 중은 남은 칸 안에서만). 할 일이 없으면 둘 다 0
+ */
+export function progressSegments(done: number, doing: number, total: number): { done: number; doing: number } {
+  if (!total || total <= 0) return { done: 0, doing: 0 };
+  const d = progressWidth(done, total);
+  const g = Math.min(100 - d, Math.max(0, (doing / total) * 100));
+  return { done: d, doing: g };
+}
+
+/**
  * 지난 시각을 짧게 (한국 시간 기준):
  * 1분 안 "방금" · 1시간 안 "N분 전" · 오늘 "N시간 전" · 어제 "어제" · 7일 안 "N일 전" · 그 전 "11/16" · 다른 해 "2025/11/16"
  */

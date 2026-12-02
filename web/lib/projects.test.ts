@@ -1,7 +1,7 @@
 // 내 프로젝트 화면 계산 · 오류 문구 테스트. 실행: node --test lib/projects.test.ts
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { progressLabel, progressWidth, randomSlugTail, relativeTime } from "./projects.ts";
+import { progressLabel, progressSegments, progressWidth, randomSlugTail, relativeTime } from "./projects.ts";
 import { friendlyError } from "./ui.ts";
 import { isValidSlug, suggestSlug } from "./slug.ts";
 
@@ -20,6 +20,25 @@ test("progress_width", () => {
   assert.equal(progressWidth(0, 0), 0);
   assert.equal(progressWidth(1, 4), 25);
   assert.equal(progressWidth(9, 4), 100);
+});
+
+test("progress_segments", () => {
+  assert.deepEqual(progressSegments(0, 0, 0), { done: 0, doing: 0 }); // 할 일 0개 → 빈 막대
+  assert.deepEqual(progressSegments(3, 5, 0), { done: 0, doing: 0 });
+  assert.deepEqual(progressSegments(4, 2, 10), { done: 40, doing: 20 });
+  assert.deepEqual(progressSegments(0, 3, 4), { done: 0, doing: 75 });
+  assert.deepEqual(progressSegments(6, 4, 10), { done: 60, doing: 40 }); // 완료 + 진행 중 = 전체 → 꽉 찬 막대
+  assert.deepEqual(progressSegments(10, 0, 10), { done: 100, doing: 0 });
+  assert.deepEqual(progressSegments(9, 5, 10), { done: 90, doing: 10 }); // 넘치는 값은 남은 칸까지만
+  assert.deepEqual(progressSegments(-1, -2, 10), { done: 0, doing: 0 });
+  // 나누어 떨어지지 않아도 두 구간 합이 100 을 넘지 않는다
+  for (let total = 1; total <= 60; total++) {
+    for (let done = 0; done <= total; done++) {
+      const s = progressSegments(done, total - done, total);
+      assert.ok(s.done + s.doing <= 100, `${done}+${total - done}/${total}`);
+      assert.ok(s.done + s.doing > 99.999, `${done}+${total - done}/${total} 꽉 참`);
+    }
+  }
 });
 
 test("relative_time", () => {

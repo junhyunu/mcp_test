@@ -54,6 +54,8 @@ export type ProjectCard = ProjectRef & {
   memberCount: number;
   total: number;
   done: number;
+  /** 진행 중 할 일 수 */
+  doing: number;
   myOpen: number;
   myDue7: number;
   lastLogAt: string | null;
@@ -96,6 +98,7 @@ type ProjectRow = {
   member_count: number;
   total: number;
   done: number;
+  doing: number;
   my_open: number;
   my_due7: number;
   last_log_at: string | null;
@@ -114,6 +117,7 @@ export const loadProjects = cache(async (): Promise<ProjectCard[]> => {
     memberCount: Number(p.member_count ?? 0),
     total: Number(p.total ?? 0),
     done: Number(p.done ?? 0),
+    doing: Number(p.doing ?? 0),
     myOpen: Number(p.my_open ?? 0),
     myDue7: Number(p.my_due7 ?? 0),
     lastLogAt: p.last_log_at ?? null,
@@ -121,9 +125,9 @@ export const loadProjects = cache(async (): Promise<ProjectCard[]> => {
 });
 
 /** 나에게 온 대기 중인 초대 (최근 것부터) */
-export type Invitation = { id: number; projectName: string; invitedBy: string; createdAt: string };
+export type Invitation = { id: number; projectName: string; invitedBy: string; createdAt: string; memberCount: number };
 
-type InvitationRow = { id: number; project_name: string; invited_by_name: string; created_at: string };
+type InvitationRow = { id: number; project_name: string; invited_by_name: string; created_at: string; member_count: number };
 
 /** 받은 초대. invitations 표는 칸 단위 권한이라 직접 읽지 않고 my_invitations() 로만 */
 export const loadInvitations = cache(async (): Promise<Invitation[]> => {
@@ -135,6 +139,7 @@ export const loadInvitations = cache(async (): Promise<Invitation[]> => {
     projectName: i.project_name,
     invitedBy: i.invited_by_name,
     createdAt: i.created_at,
+    memberCount: Number(i.member_count ?? 0),
   }));
 });
 

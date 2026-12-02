@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ProjectCard as Card } from "@/lib/data";
-import { progressLabel, progressWidth, relativeTime } from "@/lib/projects";
+import { progressLabel, progressSegments, relativeTime } from "@/lib/projects";
 
 /** 관리자 표시 (카드 · 전환기 공통 모양) */
 export function AdminTag({ tone = "accent" }: { tone?: "accent" | "quiet" }) {
@@ -19,7 +19,7 @@ export function AdminTag({ tone = "accent" }: { tone?: "accent" | "quiet" }) {
 
 // 내 프로젝트 카드 한 장. 카드 전체가 링크 하나
 export function ProjectCard({ project: p, now }: { project: Card; now: Date }) {
-  const width = progressWidth(p.done, p.total);
+  const seg = progressSegments(p.done, p.doing, p.total);
   return (
     <Link
       href={`/p/${p.slug}`}
@@ -37,9 +37,18 @@ export function ProjectCard({ project: p, now }: { project: Card; now: Date }) {
           <span>진행률</span>
           <b className="num text-[15px] font-semibold text-text">{progressLabel(p.done, p.total)}</b>
         </div>
-        <div aria-hidden className="flex h-1.5 overflow-hidden rounded-sm bg-fill">
-          {width > 0 && <i className="bar-fill block h-full bg-st-done" style={{ width: `${width}%` }} />}
+        {/* 막대는 보이는 모양만. 화면 읽기 프로그램에는 숫자를 따로 읽어 준다 */}
+        <div aria-hidden className="h-1.5 overflow-hidden rounded-sm bg-fill">
+          {seg.done + seg.doing > 0 && (
+            <div className="bar-fill flex h-full">
+              {seg.done > 0 && <i className="block h-full shrink-0 bg-st-done" style={{ width: `${seg.done}%` }} />}
+              {seg.doing > 0 && <i className="block h-full shrink-0 bg-st-doing" style={{ width: `${seg.doing}%` }} />}
+            </div>
+          )}
         </div>
+        <p className="sr-only">
+          완료 {p.done} · 진행 중 {p.doing} · 전체 {p.total}
+        </p>
         <dl className="mt-auto grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-[5px] border-t border-line-3 pt-2.5 text-[12px]">
           <dt className="text-text-2">팀원</dt>
           <dd className="num text-right">{p.memberCount}</dd>
