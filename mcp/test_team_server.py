@@ -1,0 +1,222 @@
+"""team MCP 서버 테스트 (표준 unittest, 네트워크 없음).
+
+실행: python -W error -m unittest discover -s mcp -p "test_team_server.py" -v
+"""
+
+import json
+import logging
+import os
+import sys
+import tempfile
+import unittest
+from datetime import timedelta
+from pathlib import Path
+from unittest import mock
+
+import httpx
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import common  # noqa: E402
+import project  # noqa: E402
+import session  # noqa: E402
+import team_server  # noqa: E402
+
+logging.getLogger("httpx").setLevel(logging.WARNING)  # 요청마다 찍히는 INFO 로그를 끈다
+
+ENV = {"SUPABASE_URL": "https://example.supabase.co", "SUPABASE_ANON_KEY": "anon-test", "DAYLINE_KEY": "dlk_test"}
+PROJECTS = [
+    {"slug": "dayline", "name": "데이라인", "role": "개발", "is_admin": True},
+    {"slug": "capstone", "name": "졸업작품", "role": "기획", "is_admin": False},
+]
+
+
+def task(no, role, status, assignee="dev-a", due=None, title=None):
+    return {"no": no, "title": title or f"일 {no}", "role": role, "assignee": assignee,
+            "assignee_name": assignee, "status": status, "due_date": due}
+
+
+TASKS = [
+    task(1, "개발", "완료", "dev-a"),
+    task(2, "개발", "진행 중", "dev-a"),
+    task(3, "디자인", "할 일", "des-b"),
+    task(4, "PO", "할 일", None),
+]
+
+
+class TeamServerTest(unittest.TestCase):
+    def setUp(self):
+        self.requests: list[httpx.Request] = []
+        self.data = {
+            "mylog_projects": list(PROJECTS),
+            "team_tasks": list(TASKS),
+            "team_members": [],
+            "team_logs": [],
+        }
+        self.reply: httpx.Response | None = None  # 있으면 team_* 요청에 이것을 돌려준다
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)  # setUp 이 중간에 실패해도 지운다
+        self.cwd = Path(self._tmp.name)
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            self.requests.append(request)
+            name = request.url.path.rsplit("/", 1)[-1]
+            if self.reply is not None and name != "mylog_projects":
+                return self.reply
+            if name not in self.data:
+                return httpx.Response(404, json={"message": f"없는 함수 {name}"})
+            return httpx.Response(200, json=self.data[name])
+
+        transport = httpx.MockTransport(handler)
+        self.patches = [
+            mock.patch.dict(os.environ, ENV, clear=False),
+            mock.patch.object(common, "client", lambda: httpx.Client(transport=transport, timeout=5)),
+            mock.patch.object(team_server, "_cwd", lambda: self.cwd),
+        ]
+        for p in self.patches:
+            p.start()
+        os.environ.pop("DAYLINE_PROJECT", None)  # patch.dict 가 끝나면 되돌린다
+        session._projects_cache.clear()
+
+    def tearDown(self):
+        for p in reversed(self.patches):
+            p.stop()
+        session._projects_cache.clear()
+
+    def rpc_names(self) -> list[str]:
+        return [r.url.path.rsplit("/", 1)[-1] for r in self.requests]
+
+    def body_of(self, name: str) -> dict:
+        for r in reversed(self.requests):
+            if r.url.path.endswith(f"/{name}"):
+                return json.loads(r.content)
+        self.fail(f"{name} 요청이 없습니다: {self.rpc_names()}")
+
+    # ---------- 브리프 표 ----------
+
+    def test_uses_key_and_post_rpc(self):
+        team_server.progress(project="dayline")
+        req = next(r for r in self.requests if r.url.path.endswith("/team_tasks"))
+        self.assertEqual(req.method, "POST")
+        self.assertEqual(req.url.path, "/rest/v1/rpc/team_tasks")
+        self.assertEqual(json.loads(req.content), {"p_key": "dlk_test", "p_project": "dayline"})
+        for r in self.requests:
+            self.assertEqual(r.method, "POST")
+            self.assertNotIn("dlk_test", str(r.url))
+
+    def test_progress_math_unchanged(self):
+        out = team_server.progress(project="dayline")
+        self.assertEqual(out["project"], {"slug": "dayline", "name": "데이라인"})
+        # 옛 구현(테이블 직접 읽기)에 같은 4개를 넣어 얻은 값
+        self.assertEqual(out["result"], {
+            "직군별": [
+                {"직군": "PO", "완료": 0, "전체": 1, "진행률(%)": 0.0},
+                {"직군": "개발", "완료": 1, "전체": 2, "진행률(%)": 50.0},
+                {"직군": "디자인", "완료": 0, "전체": 1, "진행률(%)": 0.0},
+            ],
+            "전체": {"완료": 1, "전체": 4, "진행률(%)": 25.0},
+        })
+
+    def test_no_key_message(self):
+        with mock.patch.dict(os.environ, {"DAYLINE_KEY": ""}):
+            with self.assertRaises(RuntimeError) as ctx:
+                team_server.progress(project="dayline")
+        self.assertEqual(str(ctx.exception), common.NO_KEY)
+        self.assertEqual(self.requests, [])
+
+    def test_search_docs_uses_config_folder(self):
+        (self.cwd / project.CONFIG_NAME).write_text("{ broken", encoding="utf-8")  # 위치만 쓴다
+        (self.cwd / "docs").mkdir()
+        (self.cwd / "docs" / "a.md").write_text("# 제목\n바나나 회의\n", encoding="utf-8")
+        sub = self.cwd / "src"
+        sub.mkdir()
+        with mock.patch.object(team_server, "_cwd", lambda: sub):  # 아래 폴더에서도 위로 찾는다
+            hits = team_server.search_docs("바나나")
+        self.assertEqual(hits, [{"파일": "a.md", "줄": 2, "내용": "바나나 회의"}])
+        self.assertEqual(self.requests, [])
+
+    def test_search_docs_falls_back_to_repo(self):
+        self.assertIsNone(project.find_config(self.cwd))  # 임시 폴더 위에 설정 파일이 없어야 의미가 있다
+        hits = team_server.search_docs("dayLine")
+        self.assertTrue(hits)
+        names = {h["파일"] for h in hits}
+        repo_docs = {p.name for p in (team_server.ROOT / "docs").glob("*.md")}
+        self.assertTrue(names <= repo_docs)
+
+    # ---------- 그 밖 ----------
+
+    def test_list_tasks_uses_no_and_filters(self):
+        out = team_server.list_tasks(assignee="dev-a", project="dayline")
+        self.assertEqual([t["no"] for t in out["result"]], [1, 2])
+        self.assertNotIn("id", out["result"][0])
+        out = team_server.list_tasks(status="할 일", project="dayline")
+        self.assertEqual([t["no"] for t in out["result"]], [3, 4])
+        self.assertEqual(out["result"][1]["담당자"], "(미배정)")
+        self.assertEqual(team_server.list_tasks(status="없는 상태", project="dayline")["result"], [])
+
+    def test_member_status_counts_and_left_flag(self):
+        self.data["team_members"] = [
+            {"github_id": "dev-a", "name": "가", "role": "개발", "is_admin": True, "left": False},
+            {"github_id": "des-b", "name": "나", "role": "디자인", "is_admin": False, "left": True},
+        ]
+        self.data["team_logs"] = [
+            {"id": 1, "task_no": 1, "member": "des-b", "note": "x", "logged_at": "2026-12-01T10:00:00+09:00"},
+            {"id": 2, "task_no": 3, "member": "des-b", "note": "y", "logged_at": "2026-11-30T10:00:00+09:00"},
+            {"id": 3, "task_no": 1, "member": "dev-a", "note": "z", "logged_at": "2026-11-29T10:00:00+09:00"},
+        ]
+        out = team_server.member_status(days=7, project="dayline")
+        self.assertEqual(self.body_of("team_logs"), {"p_key": "dlk_test", "p_project": "dayline", "p_days": 7})
+        self.assertEqual(out["result"], [
+            {"담당자": "des-b", "이름": "나", "직군": "디자인", "맡은 일": 1, "완료": 0, "진행 중": 0,
+             "작업 기록 수": 2, "마지막 활동": "2026-12-01", "left": True},
+            {"담당자": "dev-a", "이름": "가", "직군": "개발", "맡은 일": 2, "완료": 1, "진행 중": 1,
+             "작업 기록 수": 1, "마지막 활동": "2026-11-29", "left": False},
+        ])
+
+    def test_member_status_all_days(self):
+        team_server.member_status(project="dayline")
+        self.assertEqual(self.body_of("team_logs")["p_days"], 0)
+
+    def test_due_soon(self):
+        today = team_server._today()
+        d = lambda n: (today + timedelta(days=n)).isoformat()  # noqa: E731
+        self.data["team_tasks"] = [
+            task(1, "개발", "할 일", due=d(3)),
+            task(2, "개발", "완료", due=d(1)),  # 완료는 빼고
+            task(3, "개발", "진행 중", due=d(-2)),  # 지난 것은 포함
+            task(4, "개발", "할 일", due=d(10)),  # 범위 밖
+            task(5, "개발", "할 일", due=None),  # 마감 없음
+        ]
+        out = team_server.due_soon(days=7, project="dayline")
+        self.assertEqual([(t["no"], t["남은 날"]) for t in out["result"]], [(3, "지남"), (1, "D-3")])
+
+    def test_unknown_project_lists_mine(self):
+        with self.assertRaises(project.ProjectUnknown) as ctx:
+            team_server.progress()
+        self.assertIn("capstone (졸업작품)", str(ctx.exception))
+        self.assertEqual(self.rpc_names(), ["mylog_projects"])
+
+    def test_only_project_is_used(self):
+        self.data["mylog_projects"] = PROJECTS[:1]
+        out = team_server.progress()
+        self.assertEqual(self.body_of("team_tasks")["p_project"], "dayline")
+        self.assertEqual(out["project"], {"slug": "dayline", "name": "데이라인"})
+
+    def test_not_my_project_message(self):
+        self.reply = httpx.Response(400, json={"message": "없거나 내 프로젝트가 아닙니다"})
+        with self.assertRaises(RuntimeError) as ctx:
+            team_server.list_tasks(project="other")
+        self.assertEqual(str(ctx.exception), "없거나 내 프로젝트가 아닙니다")
+
+    def test_only_read_functions_called(self):
+        self.data["mylog_projects"] = PROJECTS[:1]
+        team_server.list_tasks()
+        team_server.progress()
+        team_server.member_status()
+        team_server.due_soon()
+        team_server.search_docs("dayLine")
+        self.assertTrue(set(self.rpc_names()) <= {"mylog_projects", "team_tasks", "team_members", "team_logs"})
+        self.assertTrue(all(r.method == "POST" for r in self.requests))
+
+
+if __name__ == "__main__":
+    unittest.main()

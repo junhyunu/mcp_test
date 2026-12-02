@@ -18,6 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import common  # noqa: E402
 import mylog_server  # noqa: E402
 import project  # noqa: E402
+import session  # noqa: E402
 
 logging.getLogger("httpx").setLevel(logging.WARNING)  # 요청마다 찍히는 INFO 로그를 끈다
 
@@ -54,13 +55,13 @@ class MylogServerTest(unittest.TestCase):
         for p in self.patches:
             p.start()
         os.environ.pop("DAYLINE_PROJECT", None)  # patch.dict 가 끝나면 되돌린다
-        mylog_server._projects_cache.clear()
+        session._projects_cache.clear()
 
     def tearDown(self):
         for p in reversed(self.patches):
             p.stop()
         self._tmp.cleanup()
-        mylog_server._projects_cache.clear()
+        session._projects_cache.clear()
 
     def rpc_names(self) -> list[str]:
         return [r.url.path.rsplit("/", 1)[-1] for r in self.requests]

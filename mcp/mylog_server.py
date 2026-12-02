@@ -15,7 +15,6 @@ DAYLINE_PROJECT → (내 프로젝트가 하나뿐이면) 그것 순서로 정�
 
 import os
 import sys
-import time
 from pathlib import Path
 from typing import Any
 
@@ -26,6 +25,7 @@ from mcp.types import ToolAnnotations  # noqa: E402
 
 import common  # noqa: E402
 import project as proj  # noqa: E402
+import session  # noqa: E402
 
 READ = ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldHint=False)
 WRITE = ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False)
@@ -36,7 +36,6 @@ APPROVAL = (
     "초안 맨 앞에 [프로젝트 이름] 을 적어 보여 주세요."
 )
 NO_KEY = common.NO_KEY
-PROJECTS_TTL = 60  # 초. 내 프로젝트 목록을 이만큼 재사용한다
 
 server = MCPServer(
     name="mylog",
@@ -51,53 +50,21 @@ server = MCPServer(
     ),
 )
 
-_projects_cache: dict[str, Any] = {}
-
 
 def _cwd() -> Path:
     """프로젝트 설정 파일을 찾기 시작할 폴더 (테스트에서 갈아 끼운다)."""
     return Path.cwd()
 
 
-def _list_projects(fresh: bool = False) -> list[dict]:
-    """내 프로젝트 목록. 한 번 부른 목록은 PROJECTS_TTL 초 동안 재사용한다."""
-    now = time.monotonic()
-    if not fresh and "items" in _projects_cache and now - _projects_cache["at"] < PROJECTS_TTL:
-        return _projects_cache["items"]
-    items = common.rpc("mylog_projects") or []
-    _projects_cache.update(items=items, at=now)
-    return items
-
-
 def _resolve(project: str) -> str:
-    """어느 프로젝트인지 정한다. 못 정하면 ProjectUnknown / ConfigError (DB 쓰기 전에).
-
-    '하나뿐이면 그것' 판단은 캐시가 아닌 새 목록으로 한다 (막 참여한 프로젝트를 놓치지 않게).
-    """
-    return proj.resolve(project, _cwd(), os.environ, lambda: _list_projects(fresh=True))
-
-
-def _find(slug: str, items: list[dict]) -> dict | None:
-    return next((p for p in items if p.get("slug") == slug), None)
-
-
-def _info(slug: str) -> dict:
-    """결과에 붙일 {slug, name}. 목록에 없으면 한 번 새로 받아 본다.
-
-    쓰기가 끝난 뒤에 부르므로 실패해도 오류를 내지 않는다(이미 기록됐는데 실패로 보여 다시 쓰지 않게).
-    """
-    try:
-        found = _find(slug, _list_projects()) or _find(slug, _list_projects(fresh=True))
-    except Exception:  # 이름은 표시용일 뿐이다
-        found = None
-    return {"slug": slug, "name": found.get("name") if found else slug}
+    """어느 프로젝트인지 정한다. 못 정하면 ProjectUnknown / ConfigError (DB 쓰기 전에)."""
+    return session.resolve(project, _cwd())
 
 
 def _call(project: str, name: str, **args: Any) -> dict:
     """프로젝트를 정해 DB 함수를 부르고 {"project": …, "result": …} 로 감싼다."""
     slug = _resolve(project)
-    result = common.rpc(name, p_project=slug, **args)
-    return {"project": _info(slug), "result": result}
+    return session.wrap(slug, common.rpc(name, p_project=slug, **args))
 
 
 def _blank_to_none(v: Any) -> Any:
@@ -111,7 +78,7 @@ def _blank_to_none(v: Any) -> Any:
 def my_projects(project: str = "") -> dict:
     """[내_프로젝트] 내가 속한 프로젝트 목록(주소 slug · 이름 · 내 직군 · 관리자 여부)과
     지금 정해진 프로젝트(current)와 그 출처(source: argument | file | env | only | none)."""
-    items = _list_projects(fresh=True)
+    items = session.list_projects(fresh=True)
     try:
         current, source = proj.resolve_with_source(project, _cwd(), os.environ, lambda: items)
     except proj.ProjectUnknown:
@@ -127,7 +94,7 @@ def whoami(project: str = "") -> dict:
         slug = _resolve(project)
     except proj.ProjectUnknown:
         slug = ""
-    found = _find(slug, _list_projects()) if slug else None
+    found = session.find(slug, session.list_projects()) if slug else None
     current = {"slug": slug, "name": found.get("name")} if found else None
     return {"account": account, "project": current}
 

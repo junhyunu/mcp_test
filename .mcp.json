@@ -5,7 +5,8 @@
       "args": ["mcp/team_server.py"],
       "env": {
         "SUPABASE_URL": "${SUPABASE_URL}",
-        "SUPABASE_ANON_KEY": "${SUPABASE_ANON_KEY}"
+        "SUPABASE_ANON_KEY": "${SUPABASE_ANON_KEY}",
+        "DAYLINE_KEY": "${DAYLINE_KEY}"
       }
     },
     "mylog": {
