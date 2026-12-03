@@ -77,8 +77,17 @@ export function expiryLabel(expiresAt: string, now: Date = new Date()): { text: 
   return { text: `${dateLabel(expiresAt, now)} ${time}까지`, soon };
 }
 
-/** 내보내기 미리 보기 숫자 (DB 함수 결과를 그대로 믿지 않고 0 이상의 정수로) */
-export type RemovalCounts = { deletedTasks: number; deletedLogs: number; unassignedTasks: number };
+/**
+ * 내보내기 미리 보기 숫자 (DB 함수 결과를 그대로 믿지 않고 0 이상의 정수로).
+ * deleted_votes · deleted_comments(논의 표 · 댓글)는 논의 SQL 적용 전 DB 에는 없으므로 없으면 0
+ */
+export type RemovalCounts = {
+  deletedTasks: number;
+  deletedLogs: number;
+  unassignedTasks: number;
+  deletedVotes: number;
+  deletedComments: number;
+};
 export function toRemovalCounts(raw: unknown): RemovalCounts | null {
   if (!raw || typeof raw !== "object") return null;
   const r = raw as Record<string, unknown>;
@@ -86,11 +95,22 @@ export function toRemovalCounts(raw: unknown): RemovalCounts | null {
     const x = Number(v);
     return Number.isFinite(x) && x >= 0 ? Math.floor(x) : null;
   };
+  const optional = (k: string) => (k in r ? n(r[k]) : 0);
   const deletedTasks = n(r.deleted_tasks);
   const deletedLogs = n(r.deleted_logs);
   const unassignedTasks = n(r.unassigned_tasks);
-  if (deletedTasks === null || deletedLogs === null || unassignedTasks === null) return null;
-  return { deletedTasks, deletedLogs, unassignedTasks };
+  const deletedVotes = optional("deleted_votes");
+  const deletedComments = optional("deleted_comments");
+  if (
+    deletedTasks === null ||
+    deletedLogs === null ||
+    unassignedTasks === null ||
+    deletedVotes === null ||
+    deletedComments === null
+  ) {
+    return null;
+  }
+  return { deletedTasks, deletedLogs, unassignedTasks, deletedVotes, deletedComments };
 }
 
 /** 팀원(관리) 화면 탭. 관리자만 할 일 · 작업 기록 탭이 있다 */

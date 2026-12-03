@@ -83,7 +83,15 @@ test("removal_counts", () => {
     deletedTasks: 3,
     deletedLogs: 12,
     unassignedTasks: 1,
+    deletedVotes: 0, // 예전 DB: 표 · 댓글 칸이 없으면 0
+    deletedComments: 0,
   });
+  assert.deepEqual(
+    toRemovalCounts({ deleted_tasks: 3, deleted_logs: 12, unassigned_tasks: 1, deleted_votes: 4, deleted_comments: 2 }),
+    { deletedTasks: 3, deletedLogs: 12, unassignedTasks: 1, deletedVotes: 4, deletedComments: 2 },
+  );
+  assert.equal(toRemovalCounts({ deleted_tasks: 0, deleted_logs: 0, unassigned_tasks: 0, deleted_votes: -1 }), null);
+  assert.equal(toRemovalCounts({ deleted_tasks: 0, deleted_logs: 0, unassigned_tasks: 0, deleted_comments: "x" }), null);
   assert.deepEqual(toRemovalCounts({ deleted_tasks: "2", deleted_logs: 0, unassigned_tasks: 0 })?.deletedTasks, 2);
   assert.equal(toRemovalCounts(null), null);
   assert.equal(toRemovalCounts({ deleted_tasks: -1, deleted_logs: 0, unassigned_tasks: 0 }), null);
