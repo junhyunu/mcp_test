@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { isValidSlug } from "@/lib/slug";
+import type { DiscussionDetail, DiscussionRow, PendingDiscussion } from "@/lib/discussions";
 
 export type Role = "개발" | "디자인" | "PO" | "마케팅";
 export type Status = "할 일" | "진행 중" | "완료";
@@ -282,3 +283,40 @@ export async function loadAdminInvites(projectId: number): Promise<AdminInvites>
     })),
   };
 }
+
+// ---------- 논의 ----------
+// 모두 slug 를 받는 DB 함수가 팀원인지 확인한다 (팀원이 아니면 오류). 화면은 requireProject 로 먼저 거른다
+
+/** 프로젝트의 논의 목록 (최근 올린 순. 진행 중 · 결정됨 나누기와 정렬은 화면이 한다) */
+export const loadDiscussions = cache(async (slug: string): Promise<DiscussionRow[]> => {
+  if (!isValidSlug(slug)) return [];
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("project_discussions", { p_project: slug });
+  if (error) throw new Error(`논의 목록을 불러오지 못했습니다: ${error.message}`);
+  return (data ?? []) as DiscussionRow[];
+});
+
+/** 논의 하나 (선택지 · 표 · 댓글 포함). 없는 번호면 null */
+export const loadDiscussion = cache(async (slug: string, no: number): Promise<DiscussionDetail | null> => {
+  if (!isValidSlug(slug) || !Number.isInteger(no) || no < 1 || no > 2_147_483_647) return null;
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("discussion_detail", { p_project: slug, p_no: no });
+  if (error) throw new Error(`논의를 불러오지 못했습니다: ${error.message}`);
+  return (data ?? null) as DiscussionDetail | null;
+});
+
+/**
+ * 내가 아직 투표하지 않은 진행 중 논의 (상단 배지 · 대시보드 카드).
+ * 실패하면 빈 목록 — 배지 때문에 화면 전체가 깨지지 않게
+ */
+export const loadPendingDiscussions = cache(async (slug: string): Promise<PendingDiscussion[]> => {
+  if (!isValidSlug(slug)) return [];
+  // createClient(cookies) 는 try 로 감싸지 않는다 (Next 의 동적 렌더링 신호를 삼키지 않게). rpc 는 오류를 던지지 않고 돌려준다
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("my_pending_discussions", { p_project: slug });
+  if (error) {
+    console.error("my_pending_discussions 실패", error.code);
+    return [];
+  }
+  return Array.isArray(data) ? (data as PendingDiscussion[]) : [];
+});
