@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>논의 시안 1차</title>
+<script>(function () {
+  var h = document.documentElement;
+  if (!h.dataset.theme) {
+    var dark = false;
+    try { dark = matchMedia("(prefers-color-scheme: dark)").matches; } catch (e) {}
+    h.dataset.theme = dark ? "dark" : "light";
+  }
+  function sync() {
+    var b = document.getElementById("mode");
+    if (b) b.querySelector("span").textContent = h.dataset.theme === "dark" ? "라이트로 보기" : "다크로 보기";
+  }
+  window.flipTheme = function () { h.dataset.theme = h.dataset.theme === "dark" ? "light" : "dark"; sync(); };
+  document.addEventListener("DOMContentLoaded", sync);
+})();
+</script>
+<style>
+:root, [data-theme="light"] {
+  color-scheme: light;
+  --bg: #eef0f3; --panel: #ffffff; --panel-line: #d5d9df; --line-2: #e2e5e9; --line-3: #eceef1;
+  --panel-head: #f5f6f8; --panel-hover: #f5f6f8; --text: #14171c; --text-2: #56616d; --text-3: #5f6a76;
+  --accent: #0060c9; --accent-bg: #0060c9; --st-doing: #a34c00; --st-done: #167030; --danger: #c8001a;
+  --fill: #e6e9ed; --fill-2: #dde1e6; --bar-bg: rgba(238, 240, 243, 0.82);
+  --chat: #f7f7f5;
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0b0d10; --panel: #14171c; --panel-line: #262b33; --line-2: #20242b; --line-3: #1b1f25;
+  --panel-head: #181b21; --panel-hover: #1a1e24; --text: #e6e8eb; --text-2: #8a94a1; --text-3: #848e9b;
+  --accent: #3d9bff; --accent-bg: #1c6fd8; --st-doing: #ff9f0a; --st-done: #30d158; --danger: #ff5a4f;
+  --fill: #1f242b; --fill-2: #2a3038; --bar-bg: rgba(11, 13, 16, 0.82);
+  --chat: #111418;
+}
+:root {
+  --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Apple SD Gothic Neo", "Pretendard", "Malgun Gothic", system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 14px; line-height: 1.45; letter-spacing: -0.005em; word-break: keep-all; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+ul { list-style: none; }
+.num { font-family: var(--mono); font-variant-numeric: tabular-nums; letter-spacing: 0; }
+.panel { background: var(--panel); border: 1px solid var(--panel-line); border-radius: 6px; overflow: hidden; }
+.p-head { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; background: var(--panel-head); border-bottom: 1px solid var(--panel-line); font-size: 13px; font-weight: 600; color: var(--text-2); }
+.btn-primary, .btn-ghost { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; padding: 0 12px; border-radius: 4px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.btn-primary { background: var(--accent-bg); color: #fff; }
+.btn-ghost { color: var(--accent); box-shadow: inset 0 0 0 1px var(--panel-line); }
+.btn-ghost.quiet { color: var(--text-2); }
+.input { display: flex; align-items: center; min-height: 34px; padding: 0 10px; border-radius: 4px; background: var(--panel); color: var(--text-3); box-shadow: inset 0 0 0 1px var(--panel-line); font-size: 13px; }
+.input.area { align-items: flex-start; min-height: 72px; padding-top: 8px; }
+.truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.logo { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; }
+.logo svg { color: var(--accent); }
+
+.ask { max-width: 1240px; margin: 0 auto; padding: 40px 24px 8px; }
+.ask-path { font-size: 12px; color: var(--text-2); }
+.ask h1 { margin-top: 6px; font-size: 26px; line-height: 1.3; font-weight: 700; letter-spacing: -.02em; }
+.ask-sub { margin-top: 8px; max-width: 70ch; color: var(--text-2); }
+.mode { position: fixed; top: 12px; right: 12px; z-index: 50; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px 0 12px; border-radius: 20px; font-size: 13px; font-weight: 600; background: var(--panel); box-shadow: 0 0 0 1px var(--panel-line), 0 6px 20px rgba(0,0,0,.12); }
+.sec { max-width: 1240px; margin: 0 auto; padding: 28px 24px 0; }
+.sec:last-of-type { padding-bottom: 64px; }
+.sec-h { display: flex; align-items: baseline; gap: 10px; margin-bottom: 4px; }
+.sec-h b { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 6px; background: var(--text); color: var(--panel); font-size: 13px; }
+.sec-h h2 { font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
+.sec-p { margin: 0 0 12px 36px; max-width: 76ch; font-size: 13px; color: var(--text-2); }
+.note { margin: 10px 0 0 36px; max-width: 76ch; display: grid; gap: 3px; font-size: 12.5px; color: var(--text-2); }
+.note li::before { content: "· "; }
+.new { position: relative; }
+.new::after { content: "새로"; position: absolute; top: -9px; right: 10px; padding: 1px 7px; border-radius: 9px; font-size: 11px; font-weight: 700; background: var(--accent-bg); color: #fff; }
+
+.win { background: var(--bg); border-radius: 8px; overflow: hidden; box-shadow: 0 0 0 1px var(--panel-line), 0 12px 32px -12px rgba(0,0,0,.18); }
+.win-bar { display: flex; align-items: center; gap: 10px; height: 30px; padding: 0 10px; background: var(--panel-head); border-bottom: 1px solid var(--panel-line); }
+.win-dots { display: flex; gap: 5px; } .win-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--fill-2); }
+.win-url { flex: 1; max-width: 360px; margin: 0 auto; height: 20px; border-radius: 4px; background: var(--fill); font-size: 11px; line-height: 20px; text-align: center; color: var(--text-2); }
+.tb { display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 20px; background: var(--bar-bg); border-bottom: 1px solid var(--panel-line); }
+.tb-nav { margin-left: auto; display: flex; align-items: center; gap: 4px; }
+.tb-link { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border-radius: 4px; font-size: 13px; color: var(--text-2); }
+.tb-link.on { color: var(--text); font-weight: 600; background: var(--fill); }
+.tb-link .cnt { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent-bg); color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
+.sw { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; }
+.sw::before { content: ""; width: 1px; height: 18px; background: var(--panel-line); margin-right: 6px; }
+.pg { padding: 18px 20px 22px; }
+.pg-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.pg-h h3 { font-size: 20px; font-weight: 600; letter-spacing: -.01em; }
+.pg-h p { font-size: 12.5px; color: var(--text-2); }
+
+/* 대시보드 흐린 칸 */
+.dash { display: grid; grid-template-columns: 5fr 3fr 4fr; gap: 8px; }
+.ghost { border-radius: 6px; background: var(--panel); border: 1px solid var(--panel-line); opacity: .45; padding: 12px; }
+.ghost i { display: block; height: 9px; border-radius: 3px; background: var(--fill-2); margin-bottom: 9px; }
+.vote-card .row { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 14px; border-top: 1px solid var(--line-2); }
+.vote-card .row:first-of-type { border-top: 0; }
+.dday { font-size: 11.5px; font-weight: 700; color: var(--st-doing); }
+.dday.calm { color: var(--text-2); font-weight: 600; }
+.kind { flex-shrink: 0; font-size: 11px; font-weight: 600; color: var(--text-2); padding: 1px 6px; border-radius: 3px; background: var(--fill); }
+.arrow { color: var(--text-3); margin-left: auto; }
+
+/* 목록 */
+.tabs { display: flex; gap: 2px; padding: 8px 10px; border-bottom: 1px solid var(--panel-line); background: var(--panel-head); }
+.tab { height: 30px; padding: 0 10px; border-radius: 4px; font-size: 13px; color: var(--text-2); display: inline-flex; align-items: center; gap: 5px; }
+.tab.on { background: var(--text); color: var(--panel); font-weight: 600; }
+.tab .n { opacity: .7; font-size: 12px; }
+.list-row { display: grid; grid-template-columns: 1fr 120px 92px 60px 108px; align-items: center; gap: 12px; min-height: 56px; padding: 8px 14px; border-top: 1px solid var(--line-2); font-size: 13px; }
+.list-row:first-child { border-top: 0; }
+.list-row.head { min-height: 34px; font-size: 12px; font-weight: 600; color: var(--text-2); background: var(--panel); }
+.t1 { font-weight: 600; } .t2 { margin-top: 2px; font-size: 12px; color: var(--text-2); }
+.bar { height: 4px; border-radius: 2px; background: var(--fill); overflow: hidden; margin-top: 5px; }
+.bar i { display: block; height: 100%; background: var(--accent); }
+.me-st { font-size: 12px; font-weight: 600; }
+.me-st.todo { color: var(--accent); } .me-st.done { color: var(--text-2); }
+.decided { font-size: 12px; font-weight: 600; color: var(--st-done); }
+
+/* 상세 */
+.detail { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 12px; align-items: start; }
+.d-body { padding: 16px 18px; }
+.d-title { font-size: 19px; font-weight: 700; letter-spacing: -.01em; }
+.d-meta { margin-top: 4px; font-size: 12.5px; color: var(--text-2); }
+.d-text { margin-top: 12px; font-size: 14px; line-height: 1.6; }
+.d-link { margin-top: 10px; display: inline-flex; gap: 6px; font-size: 12.5px; color: var(--accent); }
+.vote { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line-2); }
+.vote-h { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--text-2); margin-bottom: 8px; }
+.opt { position: relative; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border-radius: 6px; box-shadow: inset 0 0 0 1px var(--panel-line); margin-bottom: 6px; overflow: hidden; font-size: 13.5px; }
+.opt .fillbar { position: absolute; inset: 0 auto 0 0; background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.opt > * { position: relative; }
+.opt .rad { width: 16px; height: 16px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--text-3); flex-shrink: 0; }
+.opt .rad.sq { border-radius: 4px; }
+.opt.mine { box-shadow: inset 0 0 0 2px var(--accent); }
+.opt.mine .rad { box-shadow: inset 0 0 0 5px var(--accent); }
+.opt.mine .rad.sq { box-shadow: none; background: var(--accent); }
+.opt .who { margin-left: auto; font-size: 12px; color: var(--text-2); }
+.opt .c { font-weight: 700; min-width: 18px; text-align: right; }
+.yn { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.yn .opt { justify-content: center; margin: 0; }
+.not-yet { margin-top: 8px; font-size: 12px; color: var(--text-2); }
+.side .row2 { display: flex; justify-content: space-between; padding: 9px 14px; border-top: 1px solid var(--line-2); font-size: 12.5px; }
+.side .row2:first-of-type { border-top: 0; }
+.side .row2 span:first-child { color: var(--text-2); }
+.close-box { padding: 12px 14px; border-top: 1px solid var(--panel-line); display: grid; gap: 8px; }
+.comments { margin-top: 12px; }
+.cm { display: flex; gap: 10px; padding: 12px 16px; border-top: 1px solid var(--line-2); }
+.cm:first-child { border-top: 0; }
+.av { display: grid; place-items: center; width: 28px; height: 28px; flex-shrink: 0; border-radius: 50%; background: var(--fill-2); font-size: 12px; font-weight: 700; color: var(--text-2); }
+.cm-n { font-size: 12.5px; font-weight: 600; } .cm-n span { font-weight: 400; color: var(--text-2); margin-left: 6px; }
+.cm-t { margin-top: 2px; font-size: 13.5px; }
+.cm-v { display: inline-block; margin-left: 6px; font-size: 11px; font-weight: 600; color: var(--accent); }
+.cm-in { display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--panel-line); background: var(--panel-head); }
+.cm-in .input { flex: 1; }
+.result { margin-top: 16px; padding: 12px 14px; border-radius: 6px; background: color-mix(in srgb, var(--st-done) 10%, var(--panel)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--st-done) 35%, var(--panel-line)); font-size: 13.5px; }
+.result b { color: var(--st-done); margin-right: 6px; }
+
+/* 올리기 */
+.form { display: grid; gap: 14px; padding: 18px; max-width: 640px; }
+.fl { display: grid; gap: 6px; }
+.fl > label { font-size: 12.5px; font-weight: 600; } .fl > label em { color: var(--danger); font-style: normal; margin-left: 2px; }
+.seg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; padding: 3px; border-radius: 6px; background: var(--fill); }
+.seg span { display: grid; place-items: center; min-height: 34px; border-radius: 4px; font-size: 12.5px; color: var(--text-2); text-align: center; }
+.seg span.on { background: var(--panel); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+.hint { font-size: 12px; color: var(--text-2); }
+.opts-in { display: grid; gap: 6px; }
+.opts-in div { display: flex; gap: 6px; } .opts-in .input { flex: 1; }
+.x { display: grid; place-items: center; width: 34px; color: var(--text-3); }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+/* MCP 대화 */
+.chat { background: var(--chat); padding: 16px 18px; display: grid; gap: 12px; font-size: 13.5px; }
+.u { justify-self: end; max-width: 80%; padding: 8px 12px; border-radius: 12px 12px 2px 12px; background: var(--accent-bg); color: #fff; }
+.a { max-width: 88%; display: grid; gap: 6px; }
+.tool { font-family: var(--mono); font-size: 11.5px; color: var(--text-2); }
+.tool::before { content: "⏺ "; color: var(--st-done); }
+.draft { padding: 10px 12px; border-radius: 6px; background: var(--panel); box-shadow: inset 0 0 0 1px var(--panel-line); }
+.draft pre { font-family: var(--sans); white-space: pre-wrap; font-size: 13px; }
+.mcp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.tool-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.tool-table th, .tool-table td { text-align: left; padding: 7px 12px; border-top: 1px solid var(--line-2); vertical-align: top; }
+.tool-table th { font-weight: 600; color: var(--text-2); background: var(--panel-head); border-top: 0; }
+.tool-table code { font-family: var(--mono); font-size: 12px; }
+
+.phone { width: 390px; max-width: 100%; }
+.phones { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+
+@media (max-width: 900px) {
+  .detail, .mcp-grid, .dash { grid-template-columns: 1fr; }
+  .list-row { grid-template-columns: 1fr 80px; } .list-row > :nth-child(n+3) { display: none; }
+}
+</style>
+</head>
+<body>
+<button id="mode" class="mode" type="button" onclick="flipTheme()">
+  <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5a6.5 6.5 0 1 0 0 13z" fill="currentColor"/><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.3"/></svg>
+  <span>다크로 보기</span>
+</button>
+
+<header class="ask">
+  <p class="ask-path">dayLine · 새 기능 시안 1차</p>
+  <h1>논의 — 올리고, 투표하고, 댓글로 의견 남기기</h1>
+  <p class="ask-sub">지금은 슬랙 대화로 그때그때 정하시니까, 슬랙처럼 흘러가 버리지 않고 <b>"무엇을 · 누가 · 어떻게 정했는지"가 남는 곳</b>으로 잡았어요. 위에서 아래로 ① 어디에 보이는지 ② 목록 ③ 자세히 보기(투표 · 댓글) ④ 올리기 ⑤ 휴대폰 ⑥ Claude 연결 순서예요.</p>
+</header>
+
+<!-- ① 위치 -->
+<section class="sec">
+  <div class="sec-h"><b>1</b><h2>어디에 보이나 — 상단 바 "논의" + 대시보드 작은 카드</h2></div>
+  <p class="sec-p">상단 바에 "논의"가 생기고, 내가 아직 투표 안 한 논의 수가 파란 숫자로 붙어요. 대시보드에는 <b>내가 투표할 게 있을 때만</b> 작은 카드가 나타나요(없으면 카드 자체가 없음).</p>
+  <div class="win">
+    <div class="win-bar"><div class="win-dots"><i></i><i></i><i></i></div><div class="win-url">mcp-test-drab.vercel.app/p/dayline</div></div>
+    <div class="tb">
+      <span class="logo"><svg width="20" height="20" viewBox="0 0 20 20"><rect x="2" y="9" width="16" height="2.4" rx="1.2" fill="currentColor"/><circle cx="10" cy="10.2" r="3.4" fill="currentColor"/></svg>dayLine</span>
+      <span class="sw">dayLine 팀 ⌄</span>
+      <nav class="tb-nav">
+        <span class="tb-link on new">논의 <span class="cnt num">2</span></span>
+        <span class="tb-link">관리</span>
+        <span class="tb-link">설정</span>
+        <span class="tb-link">전현우 ⌄</span>
+      </nav>
+    </div>
+    <div class="pg">
+      <div class="dash">
+        <div class="ghost" style="height:250px"><i style="width:40%"></i><i style="width:70%"></i><i style="width:55%"></i><i style="width:65%"></i></div>
+        <div style="display:grid; gap:8px; align-content:start">
+          <div class="panel vote-card new">
+            <div class="p-head">투표 기다리는 논의 <span class="num" style="color:var(--accent)">2</span><span style="margin-left:auto; font-weight:400; font-size:12px; color:var(--accent)">전체 보기 →</span></div>
+            <div class="row"><div class="truncate" style="flex:1"><div class="t1 truncate">배포 요일 정하기</div><div class="t2">하나 고르기 · 4/6명</div></div><span class="dday">오늘 마감</span></div>
+            <div class="row"><div class="truncate" style="flex:1"><div class="t1 truncate">랜딩 시안 B안으로 갈까요?</div><div class="t2">찬반 · 2/6명</div></div><span class="dday calm">D-3</span></div>
+          </div>
+          <div class="ghost" style="height:110px"><i style="width:50%"></i><i style="width:80%"></i></div>
+        </div>
+        <div class="ghost" style="height:250px"><i style="width:45%"></i><i style="width:75%"></i><i style="width:60%"></i></div>
+      </div>
+    </div>
+  </div>
+  <ul class="note">
+    <li>카드는 지금 "초대 안내 · 진행률" 칸 위에 끼워 넣어요. 다른 카드 배치는 그대로예요.</li>
+    <li>숫자는 "진행 중 + 내가 아직 투표 안 함 + 투표가 있는 논의"만 셉니다. 댓글만 있는 논의는 세지 않아요.</li>
+  </ul>
+</section>
+
+<!-- ② 목록 -->
+<section class="sec">
+  <div class="sec-h"><b>2</b><h2>논의 목록 — /p/dayline/discuss</h2></div>
+  <p class="sec-p">진행 중 · 결정됨 · 전체 탭. 한 줄에 제목, 투표 방식, 참여 수(막대), 댓글 수, 내 상태가 보여요. 결정된 논의는 결론 한 줄이 같이 보여요.</p>
+  <div class="win">
+    <div class="win-bar"><div class="win-dots"><i></i><i></i><i></i></div><div class="win-url">mcp-test-drab.vercel.app/p/dayline/discuss</div></div>
+    <div class="pg">
+      <div class="pg-h"><h3>논의</h3><span class="btn-primary">+ 논의 올리기</span></div>
+      <div class="panel">
+        <div class="tabs"><span class="tab on">진행 중 <span class="n num">3</span></span><span class="tab">결정됨 <span class="n num">5</span></span><span class="tab">전체 <span class="n num">8</span></span></div>
+        <div class="list-row head"><span>제목</span><span>투표</span><span>마감</span><span>댓글</span><span>나</span></div>
+        <div class="list-row"><div><div class="t1">배포 요일 정하기</div><div class="t2">이서준 · 12/2 · 관련 할 일 #12</div></div><div><span class="kind">하나 고르기</span><div class="bar"><i style="width:66%"></i></div><div class="t2 num">4/6명</div></div><span class="dday">오늘 마감</span><span class="num">3</span><span class="me-st todo">● 투표 안 함</span></div>
+        <div class="list-row"><div><div class="t1">랜딩 시안 B안으로 갈까요?</div><div class="t2">박하윤 · 12/3</div></div><div><span class="kind">찬반</span><div class="bar"><i style="width:33%"></i></div><div class="t2 num">2/6명</div></div><span class="dday calm">12/6 · D-3</span><span class="num">5</span><span class="me-st todo">● 투표 안 함</span></div>
+        <div class="list-row"><div><div class="t1">회의록은 노션 vs 깃허브?</div><div class="t2">전현우 · 12/1</div></div><div><span class="kind">의견만</span></div><span class="dday calm">마감 없음</span><span class="num">7</span><span class="me-st done">댓글 남김</span></div>
+      </div>
+      <div class="panel" style="margin-top:10px">
+        <div class="list-row" style="grid-template-columns:1fr auto"><div><div class="t1">스탠드업 시간 <span class="decided" style="margin-left:6px">결정됨</span></div><div class="t2">결론: 매일 10시 · 슬랙 허들 15분 — 이서준이 12/1에 닫음</div></div><span class="t2">하나 고르기 · 6/6명</span></div>
+      </div>
+      <p class="t2" style="margin-top:6px">↑ "결정됨" 탭에서는 이렇게 결론이 먼저 보여요.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ③ 상세 -->
+<section class="sec">
+  <div class="sec-h"><b>3</b><h2>자세히 보기 — 투표 + 댓글 (한 화면)</h2></div>
+  <p class="sec-p">왼쪽은 내용 · 투표 · 댓글, 오른쪽은 정보와 "결론 적고 닫기"(올린 사람 · 관리자만). 투표는 <b>기명</b>이라 선택지 옆에 누가 골랐는지 보이고, 마감 전까지 바꿀 수 있어요. 댓글에는 그 사람이 고른 표가 작게 붙어요.</p>
+  <div class="win">
+    <div class="win-bar"><div class="win-dots"><i></i><i></i><i></i></div><div class="win-url">mcp-test-drab.vercel.app/p/dayline/discuss/4</div></div>
+    <div class="pg">
+      <p class="t2" style="margin-bottom:8px">← 논의 목록</p>
+      <div class="detail">
+        <div>
+          <div class="panel">
+            <div class="d-body">
+              <div class="d-title">배포 요일 정하기</div>
+              <div class="d-meta">이서준 · 12/2 올림 · 관련 할 일 <span style="color:var(--accent)">#12 배포 환경변수 정리</span></div>
+              <p class="d-text">이번 달부터 정기 배포를 주 1회로 묶으려고 해요. 리뷰가 끝나는 요일 기준으로 골라 주세요. 금요일은 문제 생기면 주말에 걸려서 개인적으로는 비추.</p>
+              <span class="d-link">↗ 슬랙 대화 보기 (#dev 12/2)</span>
+              <div class="vote">
+                <div class="vote-h"><span>하나 고르기 · <span class="num">4/6</span>명 참여</span><span>오늘 23:59 마감</span></div>
+                <div class="opt"><span class="fillbar" style="width:25%"></span><span class="rad"></span>화요일<span class="who">김민지</span><span class="c num">1</span></div>
+                <div class="opt mine"><span class="fillbar" style="width:50%"></span><span class="rad"></span>목요일<span class="who">이서준 · 나</span><span class="c num">2</span></div>
+                <div class="opt"><span class="fillbar" style="width:25%"></span><span class="rad"></span>금요일<span class="who">최도윤</span><span class="c num">1</span></div>
+                <p class="not-yet">아직 안 한 사람: 박하윤 · 정지우</p>
+              </div>
+            </div>
+          </div>
+          <div class="panel comments">
+            <div class="p-head">댓글 <span class="num">3</span></div>
+            <div class="cm"><span class="av">민</span><div><div class="cm-n">김민지<span>어제 16:20</span><span class="cm-v">화요일</span></div><p class="cm-t">화요일이면 수요일에 핫픽스 여유가 있어서 좋을 것 같아요.</p></div></div>
+            <div class="cm"><span class="av">도</span><div><div class="cm-n">최도윤<span>어제 18:02</span><span class="cm-v">금요일</span></div><p class="cm-t">금요일 오전 배포면 오후에 볼 수 있으니 괜찮지 않을까요</p></div></div>
+            <div class="cm"><span class="av">현</span><div><div class="cm-n">전현우<span>오늘 09:41</span><span class="cm-v">목요일</span></div><p class="cm-t">목요일 오후에 배포하고 금요일에 지켜보는 게 안전할 듯</p></div></div>
+            <div class="cm-in"><span class="input">의견 남기기…</span><span class="btn-primary">남기기</span></div>
+          </div>
+        </div>
+        <div class="panel side">
+          <div class="row2"><span>상태</span><span style="color:var(--st-doing); font-weight:600">● 진행 중</span></div>
+          <div class="row2"><span>투표 방식</span><span>하나 고르기 · 기명</span></div>
+          <div class="row2"><span>마감</span><span class="num">12/3 23:59</span></div>
+          <div class="row2"><span>올린 사람</span><span>이서준</span></div>
+          <div class="close-box">
+            <span style="font-size:12.5px; font-weight:600">결론 적고 닫기</span>
+            <span class="input">예: 목요일 14시 배포</span>
+            <span class="btn-ghost">닫기</span>
+            <span class="hint">올린 사람 · 관리자만 보여요. 닫으면 투표 · 댓글이 멈추고 결론이 맨 위에 붙어요.</span>
+          </div>
+        </div>
+      </div>
+
+      <p class="t2" style="margin:18px 0 6px">찬반 투표일 때 (같은 자리에 이렇게 바뀜)</p>
+      <div class="panel" style="max-width:640px"><div class="d-body" style="padding-top:12px">
+        <div class="vote-h"><span>찬반 · <span class="num">2/6</span>명</span><span>12/6 마감</span></div>
+        <div class="yn">
+          <div class="opt mine" style="flex-direction:column; gap:0; padding:6px"><b style="color:var(--st-done)">동의 <span class="num">1</span></b><span class="t2">나</span></div>
+          <div class="opt" style="flex-direction:column; gap:0; padding:6px"><b style="color:var(--danger)">비동의 <span class="num">1</span></b><span class="t2">최도윤</span></div>
+          <div class="opt" style="flex-direction:column; gap:0; padding:6px"><b style="color:var(--text-2)">보류 <span class="num">0</span></b><span class="t2">—</span></div>
+        </div>
+      </div></div>
+
+      <p class="t2" style="margin:18px 0 6px">닫힌 뒤</p>
+      <div class="result" style="max-width:640px"><b>결정됨</b>매일 10시 · 슬랙 허들 15분 <span class="t2" style="margin-left:6px">이서준 · 12/1</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ④ 올리기 -->
+<section class="sec">
+  <div class="sec-h"><b>4</b><h2>논의 올리기</h2></div>
+  <p class="sec-p">투표 방식은 4가지: <b>의견만</b>(투표 없이 댓글) · <b>찬반</b>(동의/비동의/보류 고정) · <b>하나 고르기</b> · <b>여러 개 고르기</b>. 선택지는 2~8개. 올린 뒤에는 투표가 하나라도 생기면 선택지를 못 바꿔요(결과가 꼬이지 않게).</p>
+  <div class="win" style="max-width:720px">
+    <div class="win-bar"><div class="win-dots"><i></i><i></i><i></i></div><div class="win-url">…/p/dayline/discuss/new</div></div>
+    <div class="form" style="background:var(--panel)">
+      <div class="fl"><label>제목<em>*</em></label><span class="input" style="color:var(--text)">배포 요일 정하기</span></div>
+      <div class="fl"><label>내용</label><span class="input area">배경 · 고려할 점 (선택, 1000자까지)</span></div>
+      <div class="fl"><label>투표 방식<em>*</em></label><div class="seg"><span>의견만</span><span>찬반</span><span class="on">하나 고르기</span><span>여러 개 고르기</span></div></div>
+      <div class="fl"><label>선택지<em>*</em></label>
+        <div class="opts-in"><div><span class="input" style="color:var(--text)">화요일</span><span class="x">✕</span></div><div><span class="input" style="color:var(--text)">목요일</span><span class="x">✕</span></div><div><span class="input" style="color:var(--text)">금요일</span><span class="x">✕</span></div></div>
+        <span class="btn-ghost quiet" style="justify-self:start">+ 선택지 추가</span>
+      </div>
+      <div class="two">
+        <div class="fl"><label>마감</label><span class="input">없음 ⌄ (오늘 · 내일 · 3일 · 7일 · 날짜 고르기)</span></div>
+        <div class="fl"><label>관련 할 일</label><span class="input">#12 배포 환경변수 정리 ⌄</span></div>
+      </div>
+      <div class="fl"><label>슬랙 대화 링크</label><span class="input">https://….slack.com/archives/… (선택)</span><span class="hint">슬랙에서 하던 얘기를 이어 받을 때 붙여 두면, 논의에서 바로 열 수 있어요.</span></div>
+      <div style="display:flex; gap:8px; justify-content:flex-end"><span class="btn-ghost quiet">취소</span><span class="btn-primary">올리기</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ⑤ 휴대폰 -->
+<section class="sec">
+  <div class="sec-h"><b>5</b><h2>휴대폰 (390px)</h2></div>
+  <p class="sec-p">자세히 보기는 한 줄로 쌓여요: 내용 → 투표 → 결론 닫기(권한 있을 때) → 댓글. 댓글 입력칸은 맨 아래 고정. 상단 바 "논의"는 이름 메뉴 안으로 들어가지 않고 그대로 보여요.</p>
+  <div class="phones">
+    <div class="win phone">
+      <div class="tb" style="padding:0 12px; gap:8px"><span class="logo"><svg width="20" height="20" viewBox="0 0 20 20"><rect x="2" y="9" width="16" height="2.4" rx="1.2" fill="currentColor"/><circle cx="10" cy="10.2" r="3.4" fill="currentColor"/></svg></span><span class="sw truncate">dayLine 팀 ⌄</span><nav class="tb-nav"><span class="tb-link on">논의 <span class="cnt num">2</span></span><span class="tb-link">≡</span></nav></div>
+      <div style="padding:14px 16px">
+        <p class="t2" style="margin-bottom:8px">← 논의 목록</p>
+        <div class="d-title" style="font-size:18px">배포 요일 정하기</div>
+        <div class="d-meta">이서준 · 12/2 · <span class="dday">오늘 마감</span></div>
+        <div class="vote" style="border:0; padding-top:4px">
+          <div class="vote-h"><span>하나 고르기 · <span class="num">4/6</span>명</span></div>
+          <div class="opt"><span class="fillbar" style="width:25%"></span><span class="rad"></span>화요일<span class="c num" style="margin-left:auto">1</span></div>
+          <div class="opt mine"><span class="fillbar" style="width:50%"></span><span class="rad"></span>목요일<span class="c num" style="margin-left:auto">2</span></div>
+          <div class="opt"><span class="fillbar" style="width:25%"></span><span class="rad"></span>금요일<span class="c num" style="margin-left:auto">1</span></div>
+          <p class="not-yet">누가 골랐는지 보기 ⌄</p>
+        </div>
+      </div>
+      <div class="panel" style="border-radius:0; border-left:0; border-right:0">
+        <div class="p-head">댓글 3</div>
+        <div class="cm"><span class="av">민</span><div><div class="cm-n">김민지<span class="cm-v">화요일</span></div><p class="cm-t">화요일이면 수요일에 핫픽스 여유가…</p></div></div>
+        <div class="cm-in"><span class="input">의견 남기기…</span><span class="btn-primary">남기기</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ⑥ MCP -->
+<section class="sec">
+  <div class="sec-h"><b>6</b><h2>Claude 연결 (MCP)</h2></div>
+  <p class="sec-p">지금 규칙 그대로: <b>보기는 team</b>(읽기 전용), <b>투표 · 댓글 · 올리기는 mylog</b>(내 이름으로, 초안 보여 주고 "만들어" 후 실행). 프로젝트는 지금처럼 폴더의 <code>.dayline.json</code>으로 정해져요. 논의는 프로젝트 안 번호 <b>D4</b>처럼 가리켜요(할 일 #03 과 헷갈리지 않게).</p>
+  <div class="mcp-grid">
+    <div class="win">
+      <div class="win-bar"><div class="win-dots"><i></i><i></i><i></i></div><div class="win-url">Claude Code</div></div>
+      <div class="chat">
+        <div class="u">진행 중인 논의 뭐 있어?</div>
+        <div class="a"><span class="tool">team · list_discussions</span><div>[dayLine 팀] 진행 중 3개예요.<br>· <b>D4 배포 요일 정하기</b> — 하나 고르기, 오늘 마감, 목요일 2 · 화 1 · 금 1 (<b>나는 투표 안 함</b>)<br>· <b>D5 랜딩 시안 B안?</b> — 찬반, 12/6 마감, 동의 1 · 비동의 1<br>· D3 회의록 노션 vs 깃허브 — 의견만, 댓글 7</div></div>
+        <div class="u">D4 목요일로 투표하고 "금요일에 지켜볼 수 있어서" 댓글도 달아 줘</div>
+        <div class="a"><span class="tool">team · get_discussion D4</span><div class="draft"><pre>[dayLine 팀] D4 배포 요일 정하기
+· 투표: 목요일
+· 댓글: 금요일에 지켜볼 수 있어서</pre></div><div>이렇게 남길까요? "만들어"라고 하시면 올려요.</div></div>
+        <div class="u">만들어</div>
+        <div class="a"><span class="tool">mylog · vote D4 ["목요일"]</span><span class="tool">mylog · comment D4</span><div>남겼어요. 지금 목요일 3 · 화 1 · 금 1 (5/6명).</div></div>
+      </div>
+    </div>
+    <div style="display:grid; gap:12px; align-content:start">
+      <div class="win">
+        <div class="win-bar"><div class="win-dots"><i></i><i></i><i></i></div><div class="win-url">Claude Code — 슬랙에서 옮겨 오기</div></div>
+        <div class="chat">
+          <div class="u">#dev 에서 배포 요일 얘기한 거 논의로 올려 줘</div>
+          <div class="a"><span class="tool">slack · read_thread</span><div class="draft"><pre>[dayLine 팀] 새 논의
+제목: 배포 요일 정하기
+방식: 하나 고르기 — 화요일 / 목요일 / 금요일
+마감: 내일
+내용: 슬랙 #dev 에서 나온 의견 요약 (3줄)
+슬랙 링크: 붙임</pre></div><div>"만들어" 하시면 올릴게요.</div></div>
+        </div>
+      </div>
+      <div class="panel">
+        <table class="tool-table">
+          <tr><th>도구</th><th>하는 일</th></tr>
+          <tr><td><code>team.list_discussions</code></td><td>진행 중 · 결정됨 목록, 내가 투표했는지</td></tr>
+          <tr><td><code>team.get_discussion</code></td><td>한 논의의 내용 · 투표 현황 · 댓글</td></tr>
+          <tr><td><code>mylog.open_discussion</code></td><td>논의 올리기 (방식 · 선택지 · 마감)</td></tr>
+          <tr><td><code>mylog.vote</code></td><td>내 표 남기기 · 바꾸기 · 취소</td></tr>
+          <tr><td><code>mylog.comment</code></td><td>댓글 남기기 · 내 댓글 고치기 · 지우기</td></tr>
+          <tr><td><code>mylog.close_discussion</code></td><td>결론 적고 닫기 (올린 사람 · 관리자만)</td></tr>
+        </table>
+      </div>
+    </div>
+  </div>
+  <ul class="note">
+    <li>슬랙에서 옮겨 오기는 Claude 쪽 슬랙 연결을 쓰는 거라 dayLine 에 따로 만들 건 없어요(슬랙 링크 칸만).</li>
+    <li>dayLine 이 슬랙에 알림을 보내는 기능은 이번엔 빼고, 필요하면 다음에 따로 붙여요.</li>
+  </ul>
+</section>
+</body>
+</html>
