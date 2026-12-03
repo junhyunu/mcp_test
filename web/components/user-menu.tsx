@@ -117,8 +117,8 @@ export function UserMenu({ name, links = [] }: { name: string; links?: MenuLink[
         title={name}
         onClick={() => (open ? close(false) : openWith("first"))}
         onKeyDown={onButtonKey}
-        className={`flex size-11 items-center justify-center gap-1.5 rounded hover:bg-panel-hover hover:text-text sm:h-10 sm:w-auto sm:max-w-[18ch] sm:px-2 sm:text-[13px] sm:text-text-2 ${
-          open ? "bg-panel-hover sm:text-text" : ""
+        className={`flex size-11 items-center justify-center gap-1.5 rounded hover:bg-fill hover:text-text sm:h-10 sm:w-auto sm:max-w-[18ch] sm:px-2 sm:text-[13px] sm:text-text-2 ${
+          open ? "bg-fill sm:text-text" : ""
         }`}
       >
         {/* 휴대폰: 이름 첫 글자 동그라미 */}

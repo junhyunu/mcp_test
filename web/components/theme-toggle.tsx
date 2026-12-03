@@ -47,7 +47,7 @@ export function ThemeToggle() {
       aria-label={`화면 모드: ${NAME[mode]}. 눌러서 ${NAME[NEXT[mode]]}(으)로 바꾸기`}
       title={`화면 모드: ${NAME[mode]}`}
       /* 상단 바 글자 링크와 같은 모양: 테두리 없이 아이콘 · 글자와 hover 바탕만. 누르는 자리 휴대폰 44×44 · PC 높이 40 */
-      className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded text-text-2 hover:bg-panel-hover hover:text-text sm:h-10 sm:w-auto sm:px-2.5"
+      className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded text-text-2 hover:bg-fill hover:text-text sm:h-10 sm:w-auto sm:px-2.5"
     >
       <svg aria-hidden viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="1.5">
         {mode === "light" ? (

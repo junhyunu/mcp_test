@@ -24,8 +24,8 @@ type TopBarProps = {
 // 상단 바 글자 링크 (논의 · 설정 · 관리): 테두리 없이 글자만, 지금 화면은 진하게 + 옅은 바탕.
 // 누르는 자리 휴대폰 44px · PC 40px
 const linkClass = (current: boolean) =>
-  `inline-flex h-11 shrink-0 items-center gap-1.5 rounded px-2.5 text-[13px] hover:bg-panel-hover hover:text-text sm:h-10 ${
-    current ? "bg-panel-hover font-semibold text-text" : "text-text-2"
+  `inline-flex h-11 shrink-0 items-center gap-1.5 rounded px-2.5 text-[13px] hover:bg-fill hover:text-text sm:h-10 ${
+    current ? "bg-fill font-semibold text-text" : "text-text-2"
   }`;
 
 // 모든 화면 공통 상단 바
