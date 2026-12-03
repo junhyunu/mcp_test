@@ -50,9 +50,12 @@ export function PendingDiscussions({ slug, items, now }: { slug: string; items: 
                     {KIND_LABEL[d.kind]} · <span className="num">{d.voter_count}/{d.member_count}</span>명
                   </span>
                 </span>
-                <span className={`shrink-0 whitespace-nowrap text-[12px] ${DUE_TONE[due.tone]}`}>
-                  {due.text}
-                </span>
+                {/* 마감 없음은 카드에서 비워 둔다 (목록에서만 "마감 없음") */}
+                {due.tone !== "none" && (
+                  <span className={`shrink-0 whitespace-nowrap text-[12px] ${DUE_TONE[due.tone]}`}>
+                    {due.text}
+                  </span>
+                )}
               </Link>
             </li>
           );

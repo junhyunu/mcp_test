@@ -121,7 +121,7 @@ function RemoveBody({
             className="mt-0.5 size-4 shrink-0 accent-[var(--danger)]"
           />
           <span className="flex min-w-0 flex-col gap-0.5">
-            <span className="text-[14px] font-semibold">이 프로젝트의 할 일 · 기록도 지우기</span>
+            <span className="text-[14px] font-semibold">이 프로젝트의 할 일 · 기록 · 표 · 댓글도 지우기</span>
             <span id={`${name}-sum`} className="text-[12px] leading-[18px] text-text-2" aria-live="polite">
               {preview.kind === "loading" && (
                 <>

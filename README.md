@@ -40,7 +40,7 @@ Supabase DB              ← members(계정 프로필) · projects · project_me
 | `2026-12-02_multi_project_2_keys.sql` | 2. 키로 부르는 함수(mylog · team)에 프로젝트 지정 (1 바로 뒤에, 사람이 실행) |
 | `2026-12-02_multi_project_4_counts.sql` | 4. 내 프로젝트 카드 "진행 중" 수 · 받은 초대 팀원 수 (지우는 것 없음) |
 | `2026-12-03_discussions_1_schema.sql` | 논의 테이블 · 권한 · 웹용 함수 (삭제 포함 → 사람이 SQL Editor 에서 실행) |
-| `2026-12-03_discussions_2_keys.sql` | 키로 부르는 논의 함수(mylog · team) (1 바로 뒤에, 사람이 실행) |
+| `2026-12-03_discussions_2_keys.sql` | 키로 부르는 논의 함수(mylog · team), 팀원 내보내기(`remove_member`)가 표 · 댓글도 지우게 바꿈 (1 바로 뒤에, 사람이 실행) |
 | `tests/discussions_test.sql` | 논의 권한 · 투표 테스트 (성공: `ERROR: ALL_TESTS_PASSED`) |
 | `tests/multi_project_test.sql` | 프로젝트 격리 · 권한 테스트 (성공: `ERROR: ALL_TESTS_PASSED`, 일부러 되돌림) |
 | `demo/2026-12-02_demo_project.sql` | 데모 프로젝트 넣기 (아래 "데모") |
