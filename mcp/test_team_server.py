@@ -251,6 +251,68 @@ class TeamServerTest(unittest.TestCase):
         self.assertTrue(set(self.rpc_names()) <= {"mylog_projects", "team_tasks", "team_members", "team_logs"})
         self.assertTrue(all(r.method == "POST" for r in self.requests))
 
+    # ---------- 논의 ----------
+
+    def test_list_discussions_sends_status_and_adds_id(self):
+        self.data["team_discussions"] = [
+            {"no": 4, "title": "로고 색", "kind": "하나", "created_at": "2026-12-03T01:05:09.123456+00:00",
+             "due_at": "2026-12-05T14:59:59+00:00", "closed_at": None},
+        ]
+        out = team_server.list_discussions(project="dayline")
+        self.assertEqual(self.body_of("team_discussions"),
+                         {"p_key": "dlk_test", "p_project": "dayline", "p_status": "진행 중"})
+        self.assertEqual(out["project"], {"slug": "dayline", "name": "데이라인"})
+        d = out["result"][0]
+        self.assertEqual(d["id"], "D4")
+        self.assertEqual(d["created_at"], "2026-12-03 10:05")  # 한국 시간
+        self.assertEqual(d["due_at"], "2026-12-05 23:59")
+        self.assertIsNone(d["closed_at"])
+        self.assertNotIn("dlk_", json.dumps(out, ensure_ascii=False))
+
+    def test_list_discussions_all_status(self):
+        self.data["team_discussions"] = []
+        out = team_server.list_discussions(status="전체", project="dayline")
+        self.assertEqual(self.body_of("team_discussions")["p_status"], "전체")
+        self.assertEqual(out["result"], [])
+
+    def test_list_discussions_bad_status_makes_no_call(self):
+        with self.assertRaises(ValueError):
+            team_server.list_discussions(status="열림", project="dayline")
+        self.assertEqual(self.requests, [])
+
+    def test_get_discussion_sends_no_and_formats(self):
+        self.data["team_discussion"] = {
+            "no": 4, "title": "로고 색", "kind": "하나", "created_at": "2026-12-02T15:00:00+00:00",
+            "due_at": None, "closed_at": "2026-12-03T00:30:00+00:00",
+            "options": [{"id": 1, "label": "파랑", "votes": 2}],
+            "comments": [{"id": 7, "body": "좋아요", "created_at": "2026-12-03T00:00:00+00:00", "edited_at": None}],
+        }
+        out = team_server.get_discussion(4, project="dayline")
+        self.assertEqual(self.body_of("team_discussion"), {"p_key": "dlk_test", "p_project": "dayline", "p_no": 4})
+        r = out["result"]
+        self.assertEqual(r["id"], "D4")
+        self.assertEqual((r["created_at"], r["closed_at"]), ("2026-12-03 00:00", "2026-12-03 09:30"))
+        self.assertEqual(r["comments"][0]["created_at"], "2026-12-03 09:00")
+        self.assertIsNone(r["comments"][0]["edited_at"])
+        self.assertNotIn("dlk_", json.dumps(out, ensure_ascii=False))
+
+    def test_discussions_unknown_project_makes_no_call(self):
+        with self.assertRaises(project.ProjectUnknown):
+            team_server.list_discussions()
+        with self.assertRaises(project.ProjectUnknown):
+            team_server.get_discussion(4)
+        self.assertEqual(set(self.rpc_names()), {"mylog_projects"})
+
+    def test_discussion_error_has_no_key(self):
+        self.reply = httpx.Response(400, json={"message": "없는 논의입니다 dlk_test"})
+        with self.assertRaises(RuntimeError) as ctx:
+            team_server.get_discussion(99, project="dayline")
+        self.assertNotIn("dlk_", str(ctx.exception))
+
+    def test_discussion_rpcs_are_read_only_allowed(self):
+        self.assertTrue({"team_discussions", "team_discussion"} <= team_server.READ_RPCS)
+        self.assertFalse(any(n.startswith("mylog_") and n != "mylog_projects" for n in team_server.READ_RPCS))
+
 
 if __name__ == "__main__":
     unittest.main()

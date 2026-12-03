@@ -191,6 +191,127 @@ class MylogServerTest(unittest.TestCase):
             mylog_server.my_tasks(project="dayline")
         self.assertNotIn("dlk_test", str(ctx.exception))
 
+    # ---------- 논의 ----------
+
+    def test_open_discussion_sends_every_param(self):
+        self.reply = httpx.Response(200, json={"no": 4, "title": "로고 색"})
+        out = mylog_server.open_discussion("로고 색", kind="하나", options=["파랑", "빨강"], project="dayline")
+        self.assertEqual(self.body_of("mylog_open_discussion"), {
+            "p_key": "dlk_test", "p_project": "dayline", "p_title": "로고 색", "p_kind": "하나",
+            "p_options": ["파랑", "빨강"], "p_body": "", "p_due": None, "p_task_no": None, "p_slack_url": None,
+        })
+        self.assertEqual(out["result"], {"id": "D4", "no": 4, "title": "로고 색"})
+        self.assertNotIn("dlk_", json.dumps(out, ensure_ascii=False))
+
+    def test_open_discussion_full(self):
+        self.reply = httpx.Response(200, json={"no": 5, "title": "t"})
+        mylog_server.open_discussion("t", kind="찬반", body="b", due_date="2026-12-10", task_no=3,
+                                     slack_url="https://x.slack.com/a", project="dayline")
+        body = self.body_of("mylog_open_discussion")
+        self.assertEqual((body["p_kind"], body["p_options"], body["p_body"], body["p_due"], body["p_task_no"],
+                          body["p_slack_url"]), ("찬반", None, "b", "2026-12-10", 3, "https://x.slack.com/a"))
+
+    def test_open_discussion_bad_kind_makes_no_call(self):
+        with self.assertRaises(ValueError) as ctx:
+            mylog_server.open_discussion("t", kind="투표", project="dayline")
+        self.assertIn("여러개", str(ctx.exception))
+        self.assertEqual(self.requests, [])
+
+    def test_discussion_writes_unknown_project_make_no_write_call(self):
+        calls = [
+            lambda: mylog_server.open_discussion("t"),
+            lambda: mylog_server.update_discussion(4, title="t"),
+            lambda: mylog_server.vote(4, ["파랑"]),
+            lambda: mylog_server.comment(4, "c"),
+            lambda: mylog_server.update_comment(7, "c"),
+            lambda: mylog_server.delete_comment(7),
+            lambda: mylog_server.close_discussion(4, "결론"),
+            lambda: mylog_server.reopen_discussion(4),
+        ]
+        for call in calls:
+            with self.assertRaises(project.ProjectUnknown):
+                call()
+        self.assertEqual(set(self.rpc_names()), {"mylog_projects"})
+
+    def test_vote_sends_choices_list(self):
+        self.reply = httpx.Response(200, json={"no": 4, "options": [{"label": "파랑", "votes": 1, "mine": True}]})
+        out = mylog_server.vote(4, ["파랑", "빨강"], project="dayline")
+        self.assertEqual(self.body_of("mylog_vote"),
+                         {"p_key": "dlk_test", "p_project": "dayline", "p_no": 4, "p_choices": ["파랑", "빨강"]})
+        self.assertEqual(out["result"]["id"], "D4")
+        self.assertEqual(out["result"]["options"][0]["mine"], True)
+
+    def test_vote_empty_list_cancels(self):
+        self.reply = httpx.Response(200, json={"no": 4, "options": []})
+        mylog_server.vote(4, [], project="dayline")
+        self.assertEqual(self.body_of("mylog_vote")["p_choices"], [])
+
+    def test_update_discussion_omits_blanks(self):
+        self.reply = httpx.Response(204)
+        out = mylog_server.update_discussion(4, title="새 제목", clear_due=True, project="dayline")
+        self.assertEqual(self.body_of("mylog_update_discussion"),
+                         {"p_key": "dlk_test", "p_project": "dayline", "p_no": 4,
+                          "p_patch": {"title": "새 제목", "due": None}})
+        self.assertIn("D4", out["result"])
+
+    def test_update_discussion_all_fields(self):
+        self.reply = httpx.Response(204)
+        mylog_server.update_discussion(4, body="b", due_date="2026-12-20", options=["a", "b"], project="dayline")
+        self.assertEqual(self.body_of("mylog_update_discussion")["p_patch"],
+                         {"body": "b", "due": "2026-12-20", "options": ["a", "b"]})
+
+    def test_update_discussion_nothing_or_conflict_makes_no_call(self):
+        with self.assertRaises(ValueError):
+            mylog_server.update_discussion(4, project="dayline")
+        with self.assertRaises(ValueError):
+            mylog_server.update_discussion(4, due_date="2026-12-20", clear_due=True, project="dayline")
+        self.assertEqual(self.requests, [])
+
+    def test_comment_calls(self):
+        self.reply = httpx.Response(200, json={"id": 12})
+        out = mylog_server.comment(4, "좋아요", project="dayline")
+        self.assertEqual(self.body_of("mylog_comment"),
+                         {"p_key": "dlk_test", "p_project": "dayline", "p_no": 4, "p_body": "좋아요"})
+        self.assertEqual(out["result"], {"id": 12, "discussion": "D4"})
+        self.reply = httpx.Response(204)
+        mylog_server.update_comment(12, "고침", project="dayline")
+        self.assertEqual(self.body_of("mylog_update_comment"),
+                         {"p_key": "dlk_test", "p_project": "dayline", "p_id": 12, "p_body": "고침"})
+        out = mylog_server.delete_comment(12, project="dayline")
+        self.assertEqual(self.body_of("mylog_delete_comment"), {"p_key": "dlk_test", "p_project": "dayline", "p_id": 12})
+        self.assertIsInstance(out["result"], str)
+
+    def test_close_and_reopen(self):
+        self.reply = httpx.Response(204)
+        out = mylog_server.close_discussion(4, "파랑으로", project="dayline")
+        self.assertEqual(self.body_of("mylog_close_discussion"),
+                         {"p_key": "dlk_test", "p_project": "dayline", "p_no": 4, "p_conclusion": "파랑으로"})
+        self.assertIn("D4", out["result"])
+        mylog_server.reopen_discussion(4, project="dayline")
+        self.assertEqual(self.body_of("mylog_reopen_discussion"),
+                         {"p_key": "dlk_test", "p_project": "dayline", "p_no": 4, "p_due": None, "p_no_due": False})
+        mylog_server.reopen_discussion(4, due_date="2026-12-20", project="dayline")
+        self.assertEqual(self.body_of("mylog_reopen_discussion")["p_due"], "2026-12-20")
+        mylog_server.reopen_discussion(4, no_due=True, project="dayline")
+        self.assertEqual(self.body_of("mylog_reopen_discussion")["p_no_due"], True)
+
+    def test_reopen_conflict_makes_no_call(self):
+        with self.assertRaises(ValueError):
+            mylog_server.reopen_discussion(4, due_date="2026-12-20", no_due=True, project="dayline")
+        self.assertEqual(self.requests, [])
+
+    def test_discussion_error_has_no_key(self):
+        self.reply = httpx.Response(400, json={"message": "없는 선택지입니다: dlk_test"})
+        with self.assertRaises(RuntimeError) as ctx:
+            mylog_server.vote(4, ["dlk_test"], project="dayline")
+        self.assertNotIn("dlk_", str(ctx.exception))
+
+    def test_no_delete_discussion_tool(self):
+        self.assertFalse(hasattr(mylog_server, "delete_discussion"))
+
+    def test_instructions_mention_discussions(self):
+        self.assertIn("D4", mylog_server.server.instructions)
+
     def test_key_never_in_error_text(self):
         self.reply = httpx.Response(500, text="boom dlk_test")
         with self.assertRaises(RuntimeError) as ctx:

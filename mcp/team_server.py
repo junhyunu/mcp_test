@@ -1,10 +1,10 @@
 """dayLine 팀 현황 MCP 서버 (읽기 전용).
 
-지금 프로젝트의 할 일 · 팀원 · 작업 기록과 docs/*.md 를 읽어서
+지금 프로젝트의 할 일 · 팀원 · 작업 기록 · 논의와 docs/*.md 를 읽어서
 누가 어떤 일을 맡았고, 얼마나 했는지 알려 준다.
 
 개인 키(DAYLINE_KEY)로 읽기 전용 DB 함수(team_tasks · team_members · team_logs ·
-mylog_projects)만 부른다. 그 함수들은 DB 에서 쓰기를 막고, 내가 팀원인 프로젝트만 보여 준다.
+team_discussions · team_discussion · mylog_projects)만 부른다. 그 함수들은 DB 에서 쓰기를 막고, 내가 팀원인 프로젝트만 보여 준다.
 어느 프로젝트인지는 project 인자 → .dayline.json → DAYLINE_PROJECT →
 (내 프로젝트가 하나뿐이면) 그것 순서로 정한다(project.py · session.py).
 
@@ -38,13 +38,17 @@ READ_ONLY = ToolAnnotations(readOnlyHint=True, destructiveHint=False, openWorldH
 
 LINE_MAX = 200  # search_docs 가 돌려주는 한 줄의 최대 글자 수 (잘린 쪽의 … 는 빼고)
 
-# 이 서버가 부를 수 있는 DB 함수. 모두 DB 에서 읽기 전용이다.
-READ_RPCS = frozenset({"mylog_projects", "team_tasks", "team_members", "team_logs"})
+# 이 서버가 부를 수 있는 DB 함수. 모두 DB 에서 읽기 전용이다(STABLE).
+READ_RPCS = frozenset({
+    "mylog_projects", "team_tasks", "team_members", "team_logs", "team_discussions", "team_discussion",
+})
+DISCUSSION_STATUSES = ("진행 중", "결정됨", "전체")
 
 server = MCPServer(
     name="team",
     instructions=(
-        "지금 프로젝트의 할 일 · 진행률 · 팀원별 작업량 · 기획 문서를 조회하는 읽기 전용 도구입니다. "
+        "지금 프로젝트의 할 일 · 진행률 · 팀원별 작업량 · 기획 문서 · 논의(투표 · 댓글 · 결론)를 조회하는 "
+        "읽기 전용 도구입니다. 논의는 D4 처럼 가리킵니다. "
         "데이터를 바꾸는 도구는 없습니다. 결과에 없는 내용은 지어내지 마세요. "
         "어느 프로젝트인지는 project 인자 → 폴더의 .dayline.json → 환경변수 DAYLINE_PROJECT → "
         "내 프로젝트가 하나뿐이면 그것 순서로 정합니다. 사용자가 다른 프로젝트를 말했을 때만 project 를 넘기세요. "
@@ -60,7 +64,7 @@ def _cwd() -> Path:
     return Path.cwd()
 
 
-def _read(name: str, slug: str, **args: Any) -> list[dict]:
+def _read(name: str, slug: str, **args: Any) -> Any:
     """프로젝트 slug 의 읽기 전용 DB 함수 name 을 부른다 (키는 본문으로만, POST)."""
     if name not in READ_RPCS:
         raise RuntimeError(f"team 서버는 {name} 을 부를 수 없습니다 (읽기 전용).")
@@ -69,6 +73,33 @@ def _read(name: str, slug: str, **args: Any) -> list[dict]:
 
 def _today() -> date:
     return datetime.now(KST).date()
+
+
+def _kst(value: Any) -> Any:
+    """DB 시각(ISO, UTC 등) → 한국 시간 'YYYY-MM-DD HH:MM'. 비었거나 읽을 수 없으면 그대로."""
+    if not isinstance(value, str) or not value:
+        return value
+    try:
+        at = datetime.fromisoformat(value)
+    except ValueError:
+        return value
+    if at.tzinfo is None:  # 시간대가 없으면 UTC 로 본다 (DB 는 timestamptz 라 늘 붙어 온다)
+        at = at.replace(tzinfo=timezone.utc)
+    return at.astimezone(KST).strftime("%Y-%m-%d %H:%M")
+
+
+def _times_to_kst(value: Any) -> Any:
+    """dict · list 안의 '..._at' 칸을 모두 한국 시간 글자로 바꾼다."""
+    if isinstance(value, list):
+        return [_times_to_kst(v) for v in value]
+    if isinstance(value, dict):
+        return {k: _kst(v) if k.endswith("_at") else _times_to_kst(v) for k, v in value.items()}
+    return value
+
+
+def _discussion(d: dict) -> dict:
+    """논의 하나: 맨 앞에 "id": "D4" 를 붙이고 시각은 한국 시간으로."""
+    return {"id": f"D{d.get('no')}", **_times_to_kst(d)}
 
 
 # ---------- 도구 1: 할 일 보기 ----------
@@ -184,7 +215,36 @@ def due_soon(days: int = 7, project: str = "") -> dict:
     return session.wrap(slug, out)
 
 
-# ---------- 도구 5: 문서 찾기 ----------
+# ---------- 도구 5 · 6: 논의 ----------
+
+@server.tool(title="논의_목록", annotations=READ_ONLY)
+def list_discussions(status: str = "진행 중", project: str = "") -> dict:
+    """[논의_목록] 지금 프로젝트의 논의 목록을 최근 올린 순으로 보여 줍니다. 논의는 id(D4 처럼)로 가리키세요.
+
+    - status: '진행 중'(안 닫힘, 마감 지난 것 포함) / '결정됨'(닫힘) / '전체'. 기본 '진행 중'. 그 밖의 값이면 오류.
+    - project: 프로젝트 주소(slug). 사용자가 다른 프로젝트를 말했을 때만 넘기세요.
+    반환: {project, result: [id · no · 제목 · 방식(kind) · 올린 사람 · 마감(due_at) · overdue · 결론 · 표/댓글 수 · my_voted …]}.
+    시각은 한국 시간 'YYYY-MM-DD HH:MM'.
+    """
+    state = status.strip()
+    if state not in DISCUSSION_STATUSES:  # DB 부르기 전에
+        raise ValueError(f"status 는 {' / '.join(DISCUSSION_STATUSES)} 중 하나여야 합니다. 받은 값: {state!r}")
+    slug = session.resolve(project, _cwd())
+    return session.wrap(slug, [_discussion(d) for d in _read("team_discussions", slug, p_status=state)])
+
+
+@server.tool(title="논의_보기", annotations=READ_ONLY)
+def get_discussion(no: int, project: str = "") -> dict:
+    """[논의_보기] 논의 하나(번호 no, D4 면 4)의 내용 · 선택지별 표와 고른 사람 · 아직 안 한 사람 · 댓글 · 결론을 보여 줍니다.
+
+    - project: 프로젝트 주소(slug). 사용자가 다른 프로젝트를 말했을 때만 넘기세요.
+    없는 번호면 '없는 논의입니다' 오류. 시각은 한국 시간 'YYYY-MM-DD HH:MM'.
+    """
+    slug = session.resolve(project, _cwd())
+    return session.wrap(slug, _discussion(_read("team_discussion", slug, p_no=no)))
+
+
+# ---------- 도구 7: 문서 찾기 ----------
 
 def _docs_dir() -> Path:
     """.dayline.json 이 있는 폴더의 docs/. 설정 파일이 없으면 이 레포의 docs/ (설정 파일 내용은 보지 않는다)."""
