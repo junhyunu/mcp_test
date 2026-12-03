@@ -1,8 +1,15 @@
 // 논의 도우미 테스트. 실행: node --test lib/discussions.test.ts
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { friendlyError } from "./ui.ts";
 import {
+  DISCUSSION_MSG,
   KIND_LABEL,
+  discussionErrorField,
+  dueAtLabel,
+  monthDay,
+  stampLabel,
+  ymdLabel,
   dueChoice,
   dueLabel,
   myState,
@@ -75,9 +82,9 @@ test("parse_title_length", () => {
   const ok = parseDiscussionForm(form({ ...base, title: "가".repeat(100) }), TODAY);
   assert.equal(ok.ok, true);
   const long = parseDiscussionForm(form({ ...base, title: "가".repeat(101) }), TODAY);
-  assert.deepEqual(long.ok ? null : long.error, "제목은 1~100자로 적어 주세요");
+  assert.deepEqual(long.ok ? null : long.error, "제목은 1~100자로 적어 주세요.");
   const blank = parseDiscussionForm(form({ ...base, title: " \t " }), TODAY);
-  assert.equal(blank.ok ? null : blank.error, "제목은 1~100자로 적어 주세요");
+  assert.equal(blank.ok ? null : blank.error, "제목은 1~100자로 적어 주세요.");
   // 이모지 하나는 한 글자 (DB char_length 와 같게)
   assert.equal(parseDiscussionForm(form({ ...base, title: "😀".repeat(100) }), TODAY).ok, true);
 });
@@ -85,30 +92,30 @@ test("parse_title_length", () => {
 test("parse_body_length", () => {
   assert.equal(parseDiscussionForm(form({ ...base, body: "a".repeat(1000) }), TODAY).ok, true);
   const r = parseDiscussionForm(form({ ...base, body: "a".repeat(1001) }), TODAY);
-  assert.equal(r.ok ? null : r.error, "내용은 1000자까지 적을 수 있습니다");
+  assert.equal(r.ok ? null : r.error, "내용은 1000자까지 적을 수 있어요.");
 });
 
 test("parse_kind", () => {
   const r = parseDiscussionForm(form({ ...base, kind: "아무거나" }), TODAY);
-  assert.equal(r.ok ? null : r.error, "투표 방식은 의견 · 찬반 · 하나 · 여러개 중 하나여야 합니다");
+  assert.equal(r.ok ? null : r.error, "투표 방식을 골라 주세요.");
   const missing = form({ title: "x" });
   assert.equal(parseDiscussionForm(missing, TODAY).ok, false);
 });
 
 test("parse_options_count_and_dupes", () => {
   const one = parseDiscussionForm(form({ ...base, option: ["김밥", " "] }), TODAY);
-  assert.equal(one.ok ? null : one.error, "선택지는 2~8개입니다");
+  assert.equal(one.ok ? null : one.error, "선택지는 2~8개로 적어 주세요.");
   const nine = parseDiscussionForm(form({ ...base, option: ["1", "2", "3", "4", "5", "6", "7", "8", "9"] }), TODAY);
-  assert.equal(nine.ok ? null : nine.error, "선택지는 2~8개입니다");
+  assert.equal(nine.ok ? null : nine.error, "선택지는 2~8개로 적어 주세요.");
   const eight = parseDiscussionForm(form({ ...base, kind: "여러개", option: ["1", "2", "3", "4", "5", "6", "7", "8"] }), TODAY);
   assert.equal(eight.ok && eight.value.options.length, 8);
   const dup = parseDiscussionForm(form({ ...base, option: [" 화 ", "화"] }), TODAY);
-  assert.equal(dup.ok ? null : dup.error, "같은 선택지가 있습니다");
+  assert.equal(dup.ok ? null : dup.error, "같은 선택지가 있어요. 하나를 지우거나 바꿔 주세요.");
   const dupCase = parseDiscussionForm(form({ ...base, option: ["Yes", "yes"] }), TODAY);
-  assert.equal(dupCase.ok ? null : dupCase.error, "같은 선택지가 있습니다");
+  assert.equal(dupCase.ok ? null : dupCase.error, "같은 선택지가 있어요. 하나를 지우거나 바꿔 주세요.");
   assert.equal(parseDiscussionForm(form({ ...base, option: ["a".repeat(40), "b"] }), TODAY).ok, true);
   const long = parseDiscussionForm(form({ ...base, option: ["a".repeat(41), "b"] }), TODAY);
-  assert.equal(long.ok ? null : long.error, "선택지는 40자까지 적을 수 있습니다");
+  assert.equal(long.ok ? null : long.error, "선택지는 하나에 40자까지 적을 수 있어요.");
 });
 
 test("parse_options_ignored_for_opinion_and_yesno", () => {
@@ -121,7 +128,7 @@ test("parse_options_ignored_for_opinion_and_yesno", () => {
 test("parse_slack_url", () => {
   const ok = parseDiscussionForm(form({ ...base, slack_url: " https://team.slack.com/archives/C1 " }), TODAY);
   assert.equal(ok.ok && ok.value.slackUrl, "https://team.slack.com/archives/C1");
-  const msg = "슬랙 대화 링크(https://….slack.com/)만 넣을 수 있습니다";
+  const msg = "슬랙 대화 링크는 https://….slack.com/ 주소만 넣을 수 있어요.";
   for (const bad of [
     "https://evil.com/slack.com/",
     "http://team.slack.com/archives/C1",
@@ -145,7 +152,7 @@ test("parse_task_no", () => {
   // DB 고치기 함수가 ^[0-9]{1,9}$ 만 받으므로 10자리부터 거절
   for (const bad of ["0", "-1", "1.5", "abc", "1000000000", "#1234567890", "99999999999"]) {
     const r = parseDiscussionForm(form({ ...base, task_no: bad }), TODAY);
-    assert.equal(r.ok ? null : r.error, "할 일 번호가 올바르지 않습니다", bad);
+    assert.equal(r.ok ? null : r.error, "관련 할 일을 다시 골라 주세요.", bad);
   }
 });
 
@@ -156,10 +163,10 @@ test("parse_due", () => {
   };
   assert.equal(due({ due_choice: "tomorrow" }), "2026-12-04");
   assert.equal(due({ due_choice: "date", due_date: "2026-12-03" }), "2026-12-03");
-  assert.equal(due({ due_choice: "date", due_date: "2026-12-02" }), "ERR:마감은 오늘이나 그 뒤 날짜로 정해 주세요");
-  assert.equal(due({ due_choice: "date", due_date: "" }), "ERR:마감 날짜 형식이 올바르지 않습니다");
-  assert.equal(due({ due_choice: "date", due_date: "2026-02-30" }), "ERR:마감 날짜 형식이 올바르지 않습니다");
-  assert.equal(due({ due_choice: "someday" }), "ERR:마감 날짜 형식이 올바르지 않습니다");
+  assert.equal(due({ due_choice: "date", due_date: "2026-12-02" }), "ERR:마감은 오늘이나 그 뒤 날짜로 골라 주세요.");
+  assert.equal(due({ due_choice: "date", due_date: "" }), "ERR:마감 날짜를 다시 골라 주세요.");
+  assert.equal(due({ due_choice: "date", due_date: "2026-02-30" }), "ERR:마감 날짜를 다시 골라 주세요.");
+  assert.equal(due({ due_choice: "someday" }), "ERR:마감 날짜를 다시 골라 주세요.");
   // 칸이 없으면 마감 없음
   const f = form({ title: "x", kind: "의견" });
   const r = parseDiscussionForm(f, TODAY);
@@ -248,4 +255,52 @@ test("sort_open_ties_and_empty", () => {
   const same = "2026-12-01T00:00:00Z";
   const out = sortOpen([row({ no: 1, created_at: same }), row({ no: 2, created_at: same })]).map((r) => r.no);
   assert.deepEqual(out, [2, 1]); // 같은 시각이면 번호 큰 것(나중 것) 먼저
+});
+
+test("db_messages_read_in_app_tone", () => {
+  // DB 가 낸 논의 문구(~습니다, 마침표 없음)는 화면에서 ~요 체로 바뀌고, 폼 검사 문구와 같다
+  const db = (message: string) => friendlyError({ code: "P0001", message });
+  assert.equal(db("제목은 1~100자로 적어 주세요"), DISCUSSION_MSG.title);
+  assert.equal(db("같은 선택지가 있습니다"), DISCUSSION_MSG.optionDup);
+  assert.equal(db("선택지는 2~8개입니다"), DISCUSSION_MSG.optionCount);
+  assert.equal(db("마감은 오늘이나 그 뒤 날짜로 정해 주세요"), DISCUSSION_MSG.duePast);
+  assert.equal(db("슬랙 대화 링크(https://….slack.com/)만 넣을 수 있습니다"), DISCUSSION_MSG.slack);
+  assert.equal(db("마감이 지나 투표할 수 없습니다"), "마감이 지나 투표할 수 없어요.");
+  assert.equal(
+    db("다른 사람의 표나 댓글이 있어 지울 수 없습니다. 관리자에게 부탁하세요"),
+    "다른 사람의 표나 댓글이 있어 지울 수 없어요. 관리자에게 부탁해 주세요.",
+  );
+  // 값이 뒤에 붙는 문구
+  assert.equal(db("없는 선택지입니다: 42"), "선택지가 바뀌었어요. 새로고침한 뒤 다시 골라 주세요.");
+  // 모든 논의 문구는 ~요. 로 끝난다
+  for (const m of [
+    "닫힌 논의입니다", "없는 논의입니다", "하나만 고를 수 있습니다", "내 댓글만 고칠 수 있습니다",
+    "결론을 적어 주세요", "결론은 200자까지 적을 수 있습니다", "이 프로젝트에 없는 할 일입니다",
+    "마감이 지났어요. 새 마감을 정하거나 마감 없음을 고르세요",
+  ]) {
+    assert.match(db(m), /(요|세요)\.$/, m);
+  }
+});
+
+test("discussion_error_field", () => {
+  assert.equal(discussionErrorField(DISCUSSION_MSG.title), "title");
+  assert.equal(discussionErrorField(DISCUSSION_MSG.optionDup), "option");
+  assert.equal(discussionErrorField(DISCUSSION_MSG.duePast), "due");
+  assert.equal(discussionErrorField(friendlyError({ message: "이 프로젝트에 없는 할 일입니다" })), "task_no");
+  assert.equal(discussionErrorField(DISCUSSION_MSG.slack), "slack_url");
+  assert.equal(discussionErrorField("권한이 없어요."), null);
+  assert.equal(discussionErrorField(undefined), null);
+});
+
+test("date_labels", () => {
+  const now = new Date("2026-12-03T05:00:00Z"); // 한국 14:00
+  assert.equal(stampLabel("2026-12-03T00:41:00Z", now), "오늘 09:41");
+  assert.equal(stampLabel("2026-12-02T07:20:00Z", now), "어제 16:20");
+  assert.equal(stampLabel("2026-11-30T15:30:00Z", now), "12/1 00:30"); // 한국 날짜로 12/1
+  assert.equal(stampLabel("2025-12-01T01:02:00Z", now), "2025/12/1 10:02");
+  assert.equal(stampLabel("nope", now), "");
+  assert.equal(monthDay("2026-12-01T16:00:00Z"), "12/2");
+  assert.equal(ymdLabel("2026-12-05"), "12/5(토)");
+  assert.equal(dueAtLabel("2026-12-06T14:59:59Z"), "12/6(일) 23:59");
+  assert.equal(dueAtLabel(null), "마감 없음");
 });

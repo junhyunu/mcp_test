@@ -5,15 +5,15 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { friendlyError } from "@/lib/ui";
 import { isValidSlug } from "@/lib/slug";
-import { TASK_NO_MAX, discussionFormValues, parseDiscussionForm } from "@/lib/discussions";
+import { DISCUSSION_MSG, TASK_NO_MAX, discussionFormValues, parseDiscussionForm } from "@/lib/discussions";
 import type { FormState } from "@/app/actions";
 
 // 논의 쓰기. 첫 인자는 항상 slug. DB 함수가 slug 로 프로젝트를 찾고 내가 그 팀원인지 · 권한이 있는지 검사하므로
 // 여기서는 slug 모양과 숫자 · 길이를 먼저 거르고 그대로 부른다. DB 가 낸 문구(한국어)는 friendlyError 를 거쳐 화면에 간다.
 
-const NO_PROJECT: FormState = { error: "프로젝트가 없거나 내 프로젝트가 아닙니다. 새로고침해 주세요." };
-const NO_DISCUSSION: FormState = { error: "논의를 찾지 못했습니다. 새로고침해 주세요." };
-const NO_COMMENT: FormState = { error: "댓글을 찾지 못했습니다. 새로고침해 주세요." };
+const NO_PROJECT: FormState = { error: "프로젝트가 없거나 내 프로젝트가 아니에요. 새로고침해 주세요." };
+const NO_DISCUSSION: FormState = { error: "논의를 찾지 못했어요. 새로고침해 주세요." };
+const NO_COMMENT: FormState = { error: "댓글을 찾지 못했어요. 새로고침해 주세요." };
 
 const INT_MAX = 2_147_483_647;
 /** DB int 칸에 들어가는 양의 정수 (논의 번호) */
@@ -34,9 +34,9 @@ function isYmd(s: unknown): s is string {
 }
 
 const MAX_OPTIONS = 8;
-const COMMENT_MSG = "댓글은 1~1000자로 적어 주세요";
-const CONCLUSION_EMPTY = "결론을 적어 주세요";
-const CONCLUSION_LONG = "결론은 200자까지 적을 수 있습니다";
+const COMMENT_MSG = "댓글은 1~1000자로 적어 주세요.";
+const CONCLUSION_EMPTY = "결론을 적어 주세요.";
+const CONCLUSION_LONG = "결론은 200자까지 적을 수 있어요.";
 
 /** 목록 · 상세 · 상단 배지 · 대시보드 카드가 모두 /p/[slug] 아래라 레이아웃째 새로 읽는다 */
 const refresh = (slug: string) => revalidatePath(`/p/${slug}`, "layout");
@@ -86,49 +86,49 @@ export type DiscussionPatch = {
 export async function updateDiscussion(slug: string, no: number, patch: DiscussionPatch): Promise<FormState> {
   if (!okSlug(slug)) return NO_PROJECT;
   if (!isNo(no)) return NO_DISCUSSION;
-  if (patch === null || typeof patch !== "object" || Array.isArray(patch)) return { error: "고칠 내용이 올바르지 않습니다." };
+  if (patch === null || typeof patch !== "object" || Array.isArray(patch)) return { error: "고칠 내용이 올바르지 않아요. 새로고침한 뒤 다시 해 주세요." };
 
   const out: Record<string, unknown> = {};
   if (patch.title !== undefined) {
     const t = clean(patch.title);
-    if (len(t) < 1 || len(t) > 100) return { error: "제목은 1~100자로 적어 주세요" };
+    if (len(t) < 1 || len(t) > 100) return { error: DISCUSSION_MSG.title };
     out.title = t;
   }
   if (patch.body !== undefined) {
     const b = patch.body === null ? "" : clean(patch.body);
-    if (len(b) > 1000) return { error: "내용은 1000자까지 적을 수 있습니다" };
+    if (len(b) > 1000) return { error: DISCUSSION_MSG.body };
     out.body = b;
   }
   if (patch.due !== undefined) {
-    if (patch.due !== null && !isYmd(patch.due)) return { error: "마감 날짜 형식이 올바르지 않습니다" };
+    if (patch.due !== null && !isYmd(patch.due)) return { error: DISCUSSION_MSG.dueFormat };
     out.due = patch.due;
   }
   if (patch.options !== undefined) {
-    if (!Array.isArray(patch.options)) return { error: "선택지는 2~8개입니다" };
+    if (!Array.isArray(patch.options)) return { error: DISCUSSION_MSG.optionCount };
     const opts = patch.options.map(clean).filter((o) => o !== "");
-    if (opts.length < 2 || opts.length > MAX_OPTIONS) return { error: "선택지는 2~8개입니다" };
-    if (opts.some((o) => len(o) > 40)) return { error: "선택지는 40자까지 적을 수 있습니다" };
+    if (opts.length < 2 || opts.length > MAX_OPTIONS) return { error: DISCUSSION_MSG.optionCount };
+    if (opts.some((o) => len(o) > 40)) return { error: DISCUSSION_MSG.optionLength };
     out.options = opts;
   }
   if (patch.task_no !== undefined) {
     const t = patch.task_no;
     if (t !== null && !(typeof t === "number" && Number.isInteger(t) && t >= 1 && t <= TASK_NO_MAX)) {
-      return { error: "할 일 번호가 올바르지 않습니다" };
+      return { error: DISCUSSION_MSG.taskNo };
     }
     out.task_no = t;
   }
   if (patch.slack_url !== undefined) {
     const s = patch.slack_url === null ? "" : clean(patch.slack_url);
-    if (len(s) > 500) return { error: "슬랙 대화 링크(https://….slack.com/)만 넣을 수 있습니다" };
+    if (len(s) > 500) return { error: DISCUSSION_MSG.slack };
     out.slack_url = s === "" ? null : s;
   }
-  if (Object.keys(out).length === 0) return { ok: "바뀐 내용이 없습니다." };
+  if (Object.keys(out).length === 0) return { ok: "바뀐 내용이 없어요." };
 
   const supabase = await createClient();
   const { error } = await supabase.rpc("update_discussion", { p_project: slug, p_no: no, p_patch: out });
   if (error) return { error: friendlyError(error) };
   refresh(slug);
-  return { ok: "바꿨습니다." };
+  return { ok: "고쳤어요." };
 }
 
 /** 투표: 내 표를 통째로 바꾼다. 빈 배열 = 내 표 취소 */
@@ -136,7 +136,7 @@ export async function voteDiscussion(slug: string, no: number, optionIds: number
   if (!okSlug(slug)) return NO_PROJECT;
   if (!isNo(no)) return NO_DISCUSSION;
   if (!Array.isArray(optionIds) || optionIds.length > MAX_OPTIONS || !optionIds.every(isId)) {
-    return { error: "선택지가 올바르지 않습니다. 새로고침해 주세요." };
+    return { error: "선택지가 올바르지 않아요. 새로고침해 주세요." };
   }
   const ids = [...new Set(optionIds)];
 
@@ -144,7 +144,7 @@ export async function voteDiscussion(slug: string, no: number, optionIds: number
   const { error } = await supabase.rpc("vote_discussion", { p_project: slug, p_no: no, p_option_ids: ids });
   if (error) return { error: friendlyError(error) };
   refresh(slug);
-  return { ok: ids.length ? "투표했습니다." : "투표를 취소했습니다." };
+  return { ok: ids.length ? "투표했어요." : "내 표를 취소했어요." };
 }
 
 /** 결론 적고 닫기 (폼 칸: conclusion). 올린 사람 · 관리자 */
@@ -161,7 +161,7 @@ export async function closeDiscussion(slug: string, no: number, _: FormState, fo
   const { error } = await supabase.rpc("close_discussion", { p_project: slug, p_no: no, p_conclusion: conclusion });
   if (error) return { error: friendlyError(error), values };
   refresh(slug);
-  return { ok: "결론을 적고 닫았습니다." };
+  return { ok: "결론을 적고 닫았어요." };
 }
 
 /**
@@ -171,7 +171,7 @@ export async function closeDiscussion(slug: string, no: number, _: FormState, fo
 export async function reopenDiscussion(slug: string, no: number, due: string | null, noDue: boolean): Promise<FormState> {
   if (!okSlug(slug)) return NO_PROJECT;
   if (!isNo(no)) return NO_DISCUSSION;
-  if (due !== null && !isYmd(due)) return { error: "마감 날짜 형식이 올바르지 않습니다" };
+  if (due !== null && !isYmd(due)) return { error: DISCUSSION_MSG.dueFormat };
   const no_due = noDue === true;
 
   const supabase = await createClient();
@@ -183,7 +183,7 @@ export async function reopenDiscussion(slug: string, no: number, due: string | n
   });
   if (error) return { error: friendlyError(error) };
   refresh(slug);
-  return { ok: "다시 열었습니다." };
+  return { ok: "다시 열었어요." };
 }
 
 /** 논의 지우기: 관리자, 또는 올린 사람(남의 표 · 댓글이 없을 때). 성공하면 목록으로 이동 */
@@ -213,7 +213,7 @@ export async function addComment(slug: string, no: number, _: FormState, form: F
   const { error } = await supabase.rpc("comment_discussion", { p_project: slug, p_no: no, p_body: body });
   if (error) return { error: friendlyError(error), values };
   refresh(slug);
-  return { ok: "댓글을 남겼습니다." };
+  return { ok: "댓글을 남겼어요." };
 }
 
 /** 내 댓글 고치기 */
@@ -227,7 +227,7 @@ export async function editComment(slug: string, id: number, body: string): Promi
   const { error } = await supabase.rpc("update_discussion_comment", { p_project: slug, p_id: id, p_body: text });
   if (error) return { error: friendlyError(error) };
   refresh(slug);
-  return { ok: "바꿨습니다." };
+  return { ok: "고쳤어요." };
 }
 
 /** 댓글 지우기: 내 댓글 또는 관리자 */
@@ -239,5 +239,5 @@ export async function removeComment(slug: string, id: number): Promise<FormState
   const { error } = await supabase.rpc("delete_discussion_comment", { p_project: slug, p_id: id });
   if (error) return { error: friendlyError(error) };
   refresh(slug);
-  return { ok: "지웠습니다." };
+  return { ok: "댓글을 지웠어요." };
 }

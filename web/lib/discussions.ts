@@ -114,18 +114,48 @@ export function dueChoice(choice: DueChoice, today: string, date?: string): stri
   }
 }
 
-const MSG = {
-  title: "제목은 1~100자로 적어 주세요",
-  body: "내용은 1000자까지 적을 수 있습니다",
-  kind: "투표 방식은 의견 · 찬반 · 하나 · 여러개 중 하나여야 합니다",
-  optionCount: "선택지는 2~8개입니다",
-  optionLength: "선택지는 40자까지 적을 수 있습니다",
-  optionDup: "같은 선택지가 있습니다",
-  dueFormat: "마감 날짜 형식이 올바르지 않습니다",
-  duePast: "마감은 오늘이나 그 뒤 날짜로 정해 주세요",
-  taskNo: "할 일 번호가 올바르지 않습니다",
-  slack: "슬랙 대화 링크(https://….slack.com/)만 넣을 수 있습니다",
+/** 폼 오류 문구 (~요 체, 무엇을 하면 되는지까지). DB 가 낸 같은 뜻의 문구도 friendlyError(lib/ui.ts)가 이것으로 바꾼다 */
+export const DISCUSSION_MSG = {
+  title: "제목은 1~100자로 적어 주세요.",
+  body: "내용은 1000자까지 적을 수 있어요.",
+  kind: "투표 방식을 골라 주세요.",
+  optionCount: "선택지는 2~8개로 적어 주세요.",
+  optionLength: "선택지는 하나에 40자까지 적을 수 있어요.",
+  optionDup: "같은 선택지가 있어요. 하나를 지우거나 바꿔 주세요.",
+  dueFormat: "마감 날짜를 다시 골라 주세요.",
+  duePast: "마감은 오늘이나 그 뒤 날짜로 골라 주세요.",
+  taskNo: "관련 할 일을 다시 골라 주세요.",
+  slack: "슬랙 대화 링크는 https://….slack.com/ 주소만 넣을 수 있어요.",
 } as const;
+const MSG = DISCUSSION_MSG;
+
+/** 올리기 폼 오류가 어느 칸 때문인가 (그 칸 아래에 보여 주고 포커스를 옮긴다). 모르는 문구는 null */
+export function discussionErrorField(
+  error: string | undefined,
+): "title" | "body" | "kind" | "option" | "due" | "task_no" | "slack_url" | null {
+  switch (error) {
+    case MSG.title:
+      return "title";
+    case MSG.body:
+      return "body";
+    case MSG.kind:
+      return "kind";
+    case MSG.optionCount:
+    case MSG.optionLength:
+    case MSG.optionDup:
+      return "option";
+    case MSG.dueFormat:
+    case MSG.duePast:
+      return "due";
+    case MSG.taskNo:
+    case "이 프로젝트에 없는 할 일이에요. 다시 골라 주세요.":
+      return "task_no";
+    case MSG.slack:
+      return "slack_url";
+    default:
+      return null;
+  }
+}
 
 /** 글자 수: DB char_length 처럼 코드 포인트로 센다 (이모지 하나 = 1) */
 const len = (s: string) => [...s].length;
@@ -278,4 +308,41 @@ export function sortOpen(rows: DiscussionRow[]): DiscussionRow[] {
         (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0) ||
         b.no - a.no,
     );
+}
+
+// ---------- 날짜 · 시각 표시 (한국 시간) ----------
+
+const WEEKDAY = ["일", "월", "화", "수", "목", "금", "토"];
+const hm = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+
+/** 2026-12-02T… → 12/2 (한국 날짜) */
+export function monthDay(iso: string): string {
+  const d = kstDate(new Date(iso));
+  return `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
+}
+
+/** 댓글 · 기록 시각: 오늘 09:41 · 어제 16:20 · 12/1 10:02 · 올해가 아니면 2025/12/1 */
+export function stampLabel(iso: string, now: Date): string {
+  const t = new Date(iso);
+  if (Number.isNaN(t.getTime())) return "";
+  const day = kstDate(t);
+  const today = kstDate(now);
+  const time = hm.format(t);
+  if (day === today) return `오늘 ${time}`;
+  if (day === addDays(today, -1)) return `어제 ${time}`;
+  const md = `${Number(day.slice(5, 7))}/${Number(day.slice(8, 10))}`;
+  return `${day.slice(0, 4) === today.slice(0, 4) ? md : `${day.slice(0, 4)}/${md}`} ${time}`;
+}
+
+/** 마감 날짜 YYYY-MM-DD → "12/6(토)" */
+export function ymdLabel(ymd: string): string {
+  const d = new Date(`${ymd}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return "";
+  return `${d.getUTCMonth() + 1}/${d.getUTCDate()}(${WEEKDAY[d.getUTCDay()]})`;
+}
+
+/** 상세의 마감 칸: "12/6(토) 23:59", 없으면 "마감 없음" */
+export function dueAtLabel(dueAt: string | null): string {
+  if (!dueAt || Number.isNaN(Date.parse(dueAt))) return "마감 없음";
+  return `${ymdLabel(kstDate(new Date(dueAt)))} ${hm.format(new Date(dueAt))}`;
 }
