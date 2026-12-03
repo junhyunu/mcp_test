@@ -4,6 +4,7 @@
 Claude 가 지금 프로젝트의 팀 현황을 읽고(team) 내 기록을 대신 남기는(mylog) MCP 서버.
 
 - 한 사람이 여러 프로젝트에 속할 수 있다. 프로젝트의 데이터는 **그 프로젝트 팀원에게만** 보인다 (DB 의 RLS 가 막는다).
+- **논의**: 팀원이 안건을 올려 의견을 나누고 투표해 결론을 낸다. 투표 방식은 의견만 · 찬반 · 하나 고르기 · 여러 개 고르기, 마감일을 둘 수 있고, 결론을 적어 닫는다. 상단 "논의" 에 투표할 게 남았으면 배지가 뜨고, 대시보드에 "투표 기다리는 논의" 카드가 나온다. 논의는 `D4` 로 가리킨다.
 - 초대는 **링크** 또는 **깃허브 아이디 · 이메일 지정**. 로그인은 이메일 · 비밀번호 또는 **구글**.
 
 ## 구조
@@ -38,11 +39,15 @@ Supabase DB              ← members(계정 프로필) · projects · project_me
 | `2026-12-02_multi_project_1_schema.sql` | 1. 새 테이블 · 권한 · 웹용 함수 · 기존 데이터를 `dayline` 프로젝트로 옮기기 (삭제 포함 → 사람이 실행) |
 | `2026-12-02_multi_project_2_keys.sql` | 2. 키로 부르는 함수(mylog · team)에 프로젝트 지정 (1 바로 뒤에, 사람이 실행) |
 | `2026-12-02_multi_project_4_counts.sql` | 4. 내 프로젝트 카드 "진행 중" 수 · 받은 초대 팀원 수 (지우는 것 없음) |
+| `2026-12-03_discussions_1_schema.sql` | 논의 테이블 · 권한 · 웹용 함수 (삭제 포함 → 사람이 SQL Editor 에서 실행) |
+| `2026-12-03_discussions_2_keys.sql` | 키로 부르는 논의 함수(mylog · team) (1 바로 뒤에, 사람이 실행) |
+| `tests/discussions_test.sql` | 논의 권한 · 투표 테스트 (성공: `ERROR: ALL_TESTS_PASSED`) |
 | `tests/multi_project_test.sql` | 프로젝트 격리 · 권한 테스트 (성공: `ERROR: ALL_TESTS_PASSED`, 일부러 되돌림) |
 | `demo/2026-12-02_demo_project.sql` | 데모 프로젝트 넣기 (아래 "데모") |
 | `demo/2026-12-02_demo_project_remove.sql` | 데모 프로젝트 지우기 (삭제 포함 → 사람이 실행) |
 
 - 1 · 2 를 실행하는 순간 옛 웹 · 옛 MCP 서버는 동작하지 않는다. 새 코드와 같이 나가야 한다 (팀원은 레포를 새로 받으면 됨).
+- 논의는 1 → 2 → `discussions_test.sql` 순서로 **사람이 SQL Editor 에서** 실행한다 (함수에 delete 가 들어 있어서). `multi_project_test.sql` 도 논의 추가에 맞게 고쳐 두었다.
 - 그 앞의 `2026-11-*` 파일은 이전 변경 기록이다.
 
 ## 웹앱 (web/)
@@ -56,6 +61,7 @@ Supabase DB              ← members(계정 프로필) · projects · project_me
 | `/projects` | 내 프로젝트 카드 · 프로젝트 추가 · 받은 초대 (참여 · 거절) |
 | `/p/<slug>` | 프로젝트 대시보드 (내 오늘 · 진행률 · 마감 임박 · 팀 할 일 · 최근 기록) |
 | `/p/<slug>/members` | 팀원 · 초대 (보기는 팀원 모두, 초대 · 내보내기 · 관리자 지정은 관리자). 관리자에게는 "관리" 화면: 팀원 · 할 일 · 작업 기록 탭 (`?tab=tasks` · `?tab=logs`, 모든 할 일 · 기록 추가 · 수정 · 삭제) |
+| `/p/<slug>/discuss` · `/new` · `/<no>` | 논의 목록 · 새 논의 · 논의 보기 (투표 · 댓글 · 결론으로 닫기) |
 | `/p/<slug>/settings` | 프로젝트 정보 · Claude 연결(`.dayline.json` 복사) · 내 직군 · 나가기 · (관리자) 삭제 |
 | `/p/<slug>/admin` | 옛 주소: (관리자) `/p/<slug>/members?tab=tasks` 로 보낸다. 관리자가 아니면 찾을 수 없음 |
 | `/join/<code>` | 초대 링크 → 직군 고르고 참여 |
@@ -115,9 +121,11 @@ team · mylog 모두 **개인 키(`DAYLINE_KEY`) 하나로 내가 속한 모든 
 | 진행률 (`progress`) | 직군별 · 전체 완료율 |
 | 팀원_현황 (`member_status`) | 사람별 맡은 일 · 완료 · 작업 기록 수 · 마지막 활동 |
 | 마감_임박 (`due_soon`) | N일 안 마감인 미완료 일 |
+| 논의_목록 (`list_discussions`) | 논의 목록 (상태로 거르기) |
+| 논의_보기 (`get_discussion`) | 논의 하나: 선택지 · 투표 결과 · 댓글 · 결론 (`no`) |
 | 문서_찾기 (`search_docs`) | `docs/*.md` 키워드 검색 (`.dayline.json` 옆의 `docs/`, 없으면 이 레포의 `docs/`) |
 
-- `search_docs` 를 뺀 네 도구는 선택 인자 `project` 를 받고, 내가 팀원인 프로젝트만 보여 준다.
+- `search_docs` 를 뺀 여섯 도구는 선택 인자 `project` 를 받고, 내가 팀원인 프로젝트만 보여 준다.
 
 ## mylog 도구 (내 것만)
 | 도구 | 하는 일 |
@@ -126,8 +134,12 @@ team · mylog 모두 **개인 키(`DAYLINE_KEY`) 하나로 내가 속한 모든 
 | `whoami` · `my_tasks` · `my_logs` | 키 주인 · 지금 프로젝트 · 내 할 일 · 최근 내 기록 보기 |
 | `add_task` · `update_task` · `delete_task` | 내 할 일 추가 · 수정 · 삭제 (할 일은 프로젝트 안 번호 `task_no`) |
 | `log_work` · `update_log` · `delete_log` | 작업 기록 · 수정 · 삭제 (기록은 `log_id`) |
+| `open_discussion` · `update_discussion` | 논의 올리기 · 수정 (논의는 `no`, `D4`) |
+| `vote` · `comment` · `update_comment` · `delete_comment` | 투표 · 댓글 · 댓글 수정 · 삭제 (댓글은 `comment_id`) |
+| `close_discussion` · `reopen_discussion` | 결론 적어 닫기 · 다시 열기 |
 
 - 모든 도구가 선택 인자 `project` 를 받는다. 관리자 키여도 mylog 로는 본인 것만 다룬다.
+- 논의 삭제 도구는 없다 (웹에서만).
 
 Claude 에게 "오늘 로그인 화면 작업했어, 기록해 줘"라고 하면 `[프로젝트 이름]` 을 붙인 초안을 보여 주고, "만들어" 하면 등록한다.
 
