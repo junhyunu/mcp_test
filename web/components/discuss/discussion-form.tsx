@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { unstable_rethrow } from "next/navigation";
 import { useActionState, useEffect, useId, useMemo, useRef, useState } from "react";
 import type { FormState } from "@/app/actions";
 import { createDiscussion } from "@/app/p/[slug]/discuss/actions";
@@ -15,7 +16,7 @@ import {
 } from "@/lib/discussions";
 import { taskNo } from "@/lib/ui";
 import { FieldLabel, RequiredLegend, RequiredMark } from "@/components/field-label";
-import { TALL } from "@/components/discuss/bits";
+import { OFFLINE, TALL } from "@/components/discuss/bits";
 
 export const MIN_OPTIONS = 2;
 export const MAX_OPTIONS = 8;
@@ -185,7 +186,17 @@ export const initialOpts = (values: string[]) => {
 /** 새 논의 올리기 폼. 실패하면 입력값은 그대로 두고 오류를 그 칸 아래에 보여 준 뒤 그 칸으로 포커스 */
 export function DiscussionForm({ slug, tasks, today }: { slug: string; tasks: TaskChoice[]; today: string }) {
   const [state, action, pending] = useActionState<FormState, FormData>(
-    useMemo(() => createDiscussion.bind(null, slug), [slug]),
+    useMemo(
+      () => async (prev: FormState, form: FormData) => {
+        try {
+          return await createDiscussion(slug, prev, form);
+        } catch (err) {
+          unstable_rethrow(err); // 올린 뒤 상세로 가는 이동(redirect)은 그대로
+          return { error: OFFLINE };
+        }
+      },
+      [slug],
+    ),
     undefined,
   );
   const [title, setTitle] = useState("");

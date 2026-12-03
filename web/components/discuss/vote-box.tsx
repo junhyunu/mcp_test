@@ -1,9 +1,10 @@
 "use client";
 
-import { useId, useOptimistic, useState, useTransition } from "react";
+import { useId, useOptimistic, useRef, useState, useTransition } from "react";
 import { voteDiscussion } from "@/app/p/[slug]/discuss/actions";
 import { KIND_LABEL, type DiscussionKind, type DiscussionOption, type DiscussionVoter } from "@/lib/discussions";
 import { displayName } from "@/lib/ui";
+import { OFFLINE } from "@/components/discuss/bits";
 
 type Person = { member: string; name: string };
 
@@ -35,6 +36,7 @@ export function VoteBox({
   voterCount,
   memberCount,
   notVoted,
+  due,
 }: {
   slug: string;
   no: number;
@@ -48,22 +50,41 @@ export function VoteBox({
   voterCount: number;
   memberCount: number;
   notVoted: Person[];
+  /** 투표 머리 오른쪽 마감 표시 (PC). 없으면 그리지 않는다 */
+  due?: { text: string; tone: string };
 }) {
   const [mine, setMine] = useOptimistic(myOptionIds);
   const [, startTransition] = useTransition();
   const [error, setError] = useState<string>();
   const [done, setDone] = useState("");
   const name = useId();
+  const listRef = useRef<HTMLDivElement>(null);
 
-  const vote = (next: number[]) => {
+  /** 같은 문구를 다시 알리도록 비운 뒤 다음 프레임에 넣는다 */
+  const announce = (text: string) => {
+    setDone("");
+    requestAnimationFrame(() => setDone(text));
+  };
+
+  const vote = (next: number[], after?: () => void) => {
     setError(undefined);
     startTransition(async () => {
       setMine(next);
-      const r = await voteDiscussion(slug, no, next);
-      if (r?.error) setError(r.error);
-      else setDone(r?.ok ?? "");
+      try {
+        const r = await voteDiscussion(slug, no, next);
+        if (r?.error) setError(r.error);
+        else announce(r?.ok ?? "");
+      } catch {
+        // 연결이 끊김: 낙관적 표시는 transition 이 끝나며 서버 값으로 돌아간다
+        setError(OFFLINE);
+      }
+      after?.();
     });
   };
+
+  /** 내 표 취소 뒤: 버튼이 사라지므로 첫 선택지로 포커스 */
+  const cancel = () =>
+    vote([], () => requestAnimationFrame(() => listRef.current?.querySelector<HTMLInputElement>("input")?.focus()));
 
   // 서버 값에서 내 표만 낙관적 값으로 바꿔 센다
   const had = new Set(myOptionIds);
@@ -105,18 +126,22 @@ export function VoteBox({
         {status ? (
           <p className="text-[12px] text-text-2">{status}</p>
         ) : (
-          iVoted && (
+          <span className="flex items-center gap-3">
+            {due && <span className={`text-[12px] max-sm:hidden ${due.tone}`}>{due.text}</span>}
+            {iVoted && (
             <button
               type="button"
-              onClick={() => vote([])}
+              onClick={cancel}
               className="-my-2.5 -mr-2 inline-flex h-11 items-center px-2 text-[12px] font-medium text-text-2 underline decoration-text-3/50 underline-offset-[3px] hover:text-text hover:decoration-current sm:-my-2 sm:h-10"
             >
               내 표 취소
             </button>
-          )
+            )}
+          </span>
         )}
       </div>
 
+      <div ref={listRef}>
       {kind === "찬반" ? (
         <div className="grid grid-cols-3 gap-2">
           {shown.map((o) => {
@@ -125,7 +150,7 @@ export function VoteBox({
             const body = (
               <>
                 <span className={`text-[14px] font-semibold ${tone.text}`}>{o.label}</span>
-                <span className="num text-[20px] font-semibold leading-6">{o.votes}</span>
+                <span aria-hidden className="num text-[20px] font-semibold leading-6">{o.votes}</span>
                 <span aria-hidden className="mt-1 block h-1 w-full overflow-hidden rounded-full bg-fill">
                   <span
                     className={`block h-full origin-left rounded-full transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] ${tone.bar}`}
@@ -133,7 +158,7 @@ export function VoteBox({
                   />
                 </span>
                 <Names voters={o.voters} nameOf={nameOf} className="mt-1.5 w-full text-center max-sm:hidden" />
-                {o.isMine && <MineMark className="absolute right-1.5 top-1.5" />}
+                {o.isMine && <MineMark aria-hidden className="absolute right-1.5 top-1.5" />}
               </>
             );
             const box = `relative flex min-h-[92px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-md px-2 py-2.5 text-center ${
@@ -153,7 +178,7 @@ export function VoteBox({
                   className="sr-only"
                   aria-describedby={`${name}-n-${o.id}`}
                 />
-                <span id={`${name}-n-${o.id}`} className="sr-only">
+                <span id={`${name}-n-${o.id}`} aria-hidden className="sr-only">
                   {o.votes}표
                 </span>
                 {body}
@@ -185,11 +210,11 @@ export function VoteBox({
                   className="pointer-events-none absolute inset-0 origin-left bg-[color-mix(in_srgb,var(--accent)_10%,transparent)] transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)]"
                   style={{ transform: `scaleX(${ratio})` }}
                 />
-                <span dir="auto" className={`relative min-w-0 flex-1 text-[14px] leading-5 [overflow-wrap:anywhere] ${lead ? "font-semibold" : ""}`}>
+                <span dir="auto" className={`relative min-w-0 flex-1 text-[14px] leading-5 break-keep [overflow-wrap:anywhere] ${lead ? "font-semibold" : ""}`}>
                   {o.label}
                 </span>
                 <Names voters={o.voters} nameOf={nameOf} className="relative max-w-[42%] shrink text-right max-sm:hidden" />
-                <span className={`num relative w-6 shrink-0 text-right text-[14px] ${o.votes ? "font-semibold" : "text-text-2"}`}>{o.votes}</span>
+                <span aria-hidden className={`num relative w-6 shrink-0 text-right text-[14px] ${o.votes ? "font-semibold" : "text-text-2"}`}>{o.votes}</span>
               </>
             );
             return (
@@ -209,7 +234,7 @@ export function VoteBox({
                       aria-describedby={`${name}-n-${o.id}`}
                       className="relative size-4 shrink-0 cursor-pointer accent-[var(--accent)] focus-visible:outline-none"
                     />
-                    <span id={`${name}-n-${o.id}`} className="sr-only">
+                    <span id={`${name}-n-${o.id}`} aria-hidden className="sr-only">
                       {o.votes}표
                     </span>
                     {inner}
@@ -230,6 +255,7 @@ export function VoteBox({
           })}
         </ul>
       )}
+      </div>
 
       {error && (
         <p role="alert" className="mt-2 text-[13px] text-danger">
@@ -308,16 +334,16 @@ function Names({ voters, nameOf, className = "" }: { voters: DiscussionVoter[]; 
   const all = voters.map(nameOf);
   const rest = all.length - SHOWN_NAMES;
   return (
-    <span title={all.join(" · ")} className={`block truncate text-[12px] text-text-2 ${className}`}>
+    <span aria-hidden title={all.join(" · ")} className={`block truncate text-[12px] text-text-2 ${className}`}>
       {all.slice(0, SHOWN_NAMES).join(" · ")}
       {rest > 0 && <> 외 <span className="num">{rest}</span>명</>}
     </span>
   );
 }
 
-function MineMark({ className = "" }: { className?: string }) {
+function MineMark({ className = "", ...rest }: { className?: string; "aria-hidden"?: boolean }) {
   return (
-    <span className={`inline-flex h-4 shrink-0 items-center rounded-[3px] bg-accent-bg px-1 text-[10px] font-bold leading-none text-white ${className}`}>
+    <span {...rest} className={`inline-flex h-4 shrink-0 items-center rounded-[3px] bg-accent-bg px-1 text-[10px] font-bold leading-none text-white ${className}`}>
       내 표
     </span>
   );

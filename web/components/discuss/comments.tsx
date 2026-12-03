@@ -5,7 +5,7 @@ import type { FormState } from "@/app/actions";
 import { addComment, editComment, removeComment } from "@/app/p/[slug]/discuss/actions";
 import { stampLabel, type DiscussionComment } from "@/lib/discussions";
 import { displayName } from "@/lib/ui";
-import { Avatar } from "@/components/discuss/bits";
+import { Avatar, OFFLINE, focusLater } from "@/components/discuss/bits";
 import { ConfirmDialog } from "@/components/discuss/confirm-dialog";
 
 const MAX = 1000;
@@ -47,14 +47,21 @@ export function Comments({
   const [list, addPending] = useOptimistic<Pending[], Pending>(comments, (cur, c) => [...cur, c]);
   const [removed, markRemoved] = useState<Set<number>>(new Set());
   // 고치는 중인 댓글 수: 휴대폰에서 아래 고정 입력칸이 고치기 칸의 버튼을 가리지 않게 그동안은 고정을 푼다
-  const [editing, setEditing] = useState(0);
+  const [editing, setEditing] = useState<Set<number>>(new Set());
+  const stopEditing = (cid: number) =>
+    setEditing((s) => {
+      if (!s.has(cid)) return s;
+      const n = new Set(s);
+      n.delete(cid);
+      return n;
+    });
   const shown = list.filter((c) => !removed.has(c.id));
   const titleId = useId();
 
   return (
     <section aria-labelledby={titleId} className="panel overflow-visible">
       <div className="flex min-h-10 items-center gap-2 rounded-t-[6px] border-b border-panel-line bg-panel-head px-4">
-        <h2 id={titleId} className="label">
+        <h2 id={titleId} tabIndex={-1} className="label focus:outline-none">
           댓글 <span className="num ml-1">{shown.filter((c) => !c.pending).length}</span>
           <span className="sr-only">개</span>
         </h2>
@@ -73,8 +80,13 @@ export function Comments({
               comment={c}
               canEdit={c.mine && !closed && !c.pending}
               canDelete={!c.pending && ((c.mine && !closed) || isAdmin)}
-              onRemoved={() => markRemoved((s) => new Set(s).add(c.id))}
-              onEditing={(on) => setEditing((n) => Math.max(0, n + (on ? 1 : -1)))}
+              onRemoved={() => {
+                markRemoved((s) => new Set(s).add(c.id));
+                stopEditing(c.id);
+                // 지운 댓글 자리의 버튼이 사라지므로 댓글 제목으로 포커스
+                focusLater(titleId);
+              }}
+              onEditing={(on) => (on ? setEditing((s) => new Set(s).add(c.id)) : stopEditing(c.id))}
               now={nowDate}
             />
           ))}
@@ -86,7 +98,7 @@ export function Comments({
           닫힌 논의라 댓글을 더 남길 수 없어요.
         </p>
       ) : (
-        <CommentInput slug={slug} no={no} me={me} myChoices={myChoices} addPending={addPending} sticky={editing === 0} />
+        <CommentInput slug={slug} no={no} me={me} myChoices={myChoices} addPending={addPending} sticky={editing.size === 0} />
       )}
     </section>
   );
@@ -110,9 +122,12 @@ function CommentItem({
   now: Date;
 }) {
   const [editing, setEditingState] = useState(false);
+  const editBtn = useRef<HTMLButtonElement>(null);
   const setEditing = (on: boolean) => {
     setEditingState(on);
     onEditing(on);
+    // 고치기를 마치면(저장 · 취소) 고치기 버튼으로 포커스를 돌린다
+    if (!on) requestAnimationFrame(() => editBtn.current?.focus());
   };
   const name = displayName(c);
 
@@ -146,7 +161,7 @@ function CommentItem({
           {(canEdit || canDelete) && !editing && (
             <span className="ml-auto flex items-center">
               {canEdit && (
-                <button type="button" onClick={() => setEditing(true)} className={TEXT_BTN} aria-label="내 댓글 고치기">
+                <button ref={editBtn} type="button" onClick={() => setEditing(true)} className={TEXT_BTN} aria-label="내 댓글 고치기">
                   고치기
                 </button>
               )}
@@ -169,7 +184,7 @@ function CommentItem({
         {editing ? (
           <EditComment slug={slug} comment={c} onDone={() => setEditing(false)} />
         ) : (
-          <p dir="auto" className="mt-1 whitespace-pre-wrap text-[14px] leading-[22px] [overflow-wrap:anywhere]">
+          <p dir="auto" className="mt-1 whitespace-pre-wrap text-[14px] leading-[22px] break-keep [overflow-wrap:anywhere]">
             {c.body}
           </p>
         )}
@@ -198,7 +213,13 @@ function EditComment({ slug, comment, onDone }: { slug: string; comment: Discuss
     if (text.trim() === comment.body.trim()) return onDone();
     setError(undefined);
     start(async () => {
-      const r = await editComment(slug, comment.id, text);
+      let r: FormState;
+      try {
+        r = await editComment(slug, comment.id, text);
+      } catch {
+        setError(OFFLINE);
+        return;
+      }
       if (r?.error) setError(r.error);
       else onDone();
     });
@@ -283,6 +304,8 @@ function CommentInput({
   sticky: boolean;
 }) {
   const [text, setText] = useState("");
+  const areaRef = useRef<HTMLTextAreaElement>(null);
+  const [said, setSaid] = useState("");
   const [state, formAction, pending] = useActionState<FormState, FormData>(async (prev, form) => {
     const body = String(form.get("body") ?? "").trim();
     addPending({
@@ -297,21 +320,33 @@ function CommentInput({
       mine: true,
       pending: true,
     });
-    return addComment(slug, no, prev, form);
+    let r: FormState;
+    try {
+      r = await addComment(slug, no, prev, form);
+    } catch {
+      // 연결이 끊김: 보내는 중 댓글은 사라지고, 글은 칸에 되돌린다
+      r = { error: OFFLINE, values: { body: String(form.get("body") ?? "") } };
+    }
+    if (r?.error) {
+      // 실패하면 보낸 글을 칸에 되돌린다 (그새 새로 쓴 글이 있으면 그대로 둔다)
+      const back = r.values?.body ?? "";
+      setText((cur) => (cur === "" ? back : cur));
+    } else {
+      // 같은 문구도 다시 읽히게 비운 뒤 넣는다
+      setSaid("");
+      requestAnimationFrame(() => setSaid("댓글을 남겼어요."));
+    }
+    // 보내는 동안 꺼졌던 버튼에서 빠진 포커스를 입력칸으로 돌려 이어 쓸 수 있게
+    requestAnimationFrame(() => areaRef.current?.focus());
+    return r;
   }, undefined);
   const id = useId();
   const formRef = useRef<HTMLFormElement>(null);
+  /** 보낸 횟수: 같은 오류가 다시 와도 알림을 새로 그려 다시 읽히게 */
+  const [sent, setSent] = useState(0);
   const n = count(text.trim());
 
-  // 실패하면 보낸 글을 칸에 되돌린다 (그새 새로 쓴 글이 있으면 그대로 둔다)
-  const restored = useRef<FormState>(undefined);
-  useEffect(() => {
-    if (state?.error && state !== restored.current) {
-      restored.current = state;
-      const back = state.values?.body ?? "";
-      setText((cur) => (cur === "" ? back : cur));
-    }
-  }, [state]);
+
 
   const submit = () => {
     const form = formRef.current;
@@ -319,6 +354,7 @@ function CommentInput({
     if (n < 1 || n > MAX) return;
     const data = new FormData(form);
     setText(""); // 보내면 바로 비운다
+    setSent((x) => x + 1);
     startTransition(() => formAction(data));
   };
 
@@ -337,6 +373,7 @@ function CommentInput({
       <div className="flex items-end gap-2">
         <textarea
           id={id}
+          ref={areaRef}
           name="body"
           value={text}
           maxLength={MAX}
@@ -367,10 +404,13 @@ function CommentInput({
         </span>
       </div>
       {state?.error && (
-        <p role="alert" className="mt-1 text-[13px] text-danger">
+        <p key={sent} role="alert" className="mt-1 text-[13px] text-danger">
           {state.error}
         </p>
       )}
+      <p className="sr-only" aria-live="polite">
+        {said}
+      </p>
     </form>
   );
 }

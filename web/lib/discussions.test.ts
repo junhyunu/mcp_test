@@ -1,7 +1,7 @@
 // 논의 도우미 테스트. 실행: node --test lib/discussions.test.ts
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { friendlyError } from "./ui.ts";
+import { UNKNOWN_ERROR, friendlyError } from "./ui.ts";
 import {
   DISCUSSION_MSG,
   KIND_LABEL,
@@ -303,4 +303,15 @@ test("date_labels", () => {
   assert.equal(ymdLabel("2026-12-05"), "12/5(토)");
   assert.equal(dueAtLabel("2026-12-06T14:59:59Z"), "12/6(일) 23:59");
   assert.equal(dueAtLabel(null), "마감 없음");
+});
+
+test("unknown_errors_are_generic", () => {
+  // 함수가 없을 때(PostgREST) · 영어 원문은 일반 문구로
+  assert.equal(
+    friendlyError({ code: "PGRST202", message: "Could not find the function public.vote_discussion(p_no) in the schema cache" }),
+    UNKNOWN_ERROR,
+  );
+  assert.equal(friendlyError({ code: "XX000", message: "internal error" }), UNKNOWN_ERROR);
+  // 모르는 한국어 DB 문구는 그대로
+  assert.equal(friendlyError({ code: "P0001", message: "새로 생긴 규칙입니다" }), "새로 생긴 규칙입니다");
 });

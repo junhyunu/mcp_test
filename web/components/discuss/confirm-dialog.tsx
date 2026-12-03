@@ -1,9 +1,10 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { unstable_rethrow } from "next/navigation";
 import type { FormState } from "@/app/actions";
 import { DialogShell } from "@/components/dash/dialog";
-import { TALL } from "@/components/discuss/bits";
+import { OFFLINE, TALL } from "@/components/discuss/bits";
 
 /**
  * 지우기 같은 되돌릴 수 없는 일의 확인 창. 누르는 버튼(trigger)과 창을 함께 그린다.
@@ -63,7 +64,14 @@ export function ConfirmDialog({
               onClick={() => {
                 setError(undefined);
                 startTransition(async () => {
-                  const r = await onConfirm();
+                  let r: FormState;
+                  try {
+                    r = await onConfirm();
+                  } catch (err) {
+                    unstable_rethrow(err); // 지운 뒤 목록으로 가는 이동(redirect)은 그대로
+                    setError(OFFLINE);
+                    return;
+                  }
                   if (r?.error) {
                     setError(r.error);
                     return;

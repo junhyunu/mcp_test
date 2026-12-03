@@ -57,13 +57,19 @@ export function DiscussionDetailView({
     totalVotes,
   };
 
-  const dueLine = d.due_at ? (
-    <span className={closed ? "text-text-2" : duePassed ? DUE_TONE.over : DUE_TONE[due.tone]}>
-      {closed ? `${dueAtLabel(d.due_at)} 마감` : duePassed ? "마감 지남" : due.tone === "urgent" ? "오늘 23:59 마감" : `${dueAtLabel(d.due_at)} 마감 · ${due.text}`}
-    </span>
-  ) : (
-    <span className="text-text-2">마감 없음</span>
-  );
+  const dueInfo = d.due_at
+    ? {
+        text: closed
+          ? `${dueAtLabel(d.due_at)} 마감`
+          : duePassed
+            ? "마감 지남"
+            : due.tone === "urgent"
+              ? "오늘 23:59 마감"
+              : `${dueAtLabel(d.due_at)} 마감 · ${due.text}`,
+        tone: closed ? "text-text-2" : duePassed ? DUE_TONE.over : DUE_TONE[due.tone],
+      }
+    : { text: "마감 없음", tone: "text-text-2" };
+  const dueLine = <span className={dueInfo.tone}>{dueInfo.text}</span>;
 
   return (
     <main className="mx-auto max-w-[1200px] px-4 pb-16 pt-2 sm:px-6 sm:pt-4">
@@ -86,7 +92,7 @@ export function DiscussionDetailView({
                   {d.closed_by_name ?? "알 수 없음"} · {monthDay(d.closed_at!)}
                 </span>
               </div>
-              <p dir="auto" className="mt-1 whitespace-pre-wrap text-[15px] font-semibold leading-[22px] [overflow-wrap:anywhere]">
+              <p dir="auto" className="mt-1 whitespace-pre-wrap text-[15px] font-semibold leading-[22px] break-keep [overflow-wrap:anywhere]">
                 {d.conclusion}
               </p>
             </div>
@@ -103,10 +109,10 @@ export function DiscussionDetailView({
                 </span>
               )}
             </div>
-            <h1 id="disc-title" dir="auto" className="mt-1.5 text-[19px] font-bold leading-[26px] tracking-[-0.01em] [overflow-wrap:anywhere] sm:text-[21px] sm:leading-7">
+            <h1 id="disc-title" tabIndex={-1} dir="auto" className="focus:outline-none mt-1.5 text-[19px] font-bold leading-[26px] tracking-[-0.01em] break-keep [overflow-wrap:anywhere] sm:text-[21px] sm:leading-7">
               {d.title}
             </h1>
-            <p className="mt-1.5 text-[12px] leading-[18px] text-text-2 [overflow-wrap:anywhere]">
+            <p className="mt-1.5 text-[12px] leading-[18px] text-text-2 break-keep [overflow-wrap:anywhere]">
               {d.created_by_name} · {monthDay(d.created_at)} 올림
               <span className="lg:hidden"> · {dueLine}</span>
               {d.task_no !== null && (
@@ -120,7 +126,7 @@ export function DiscussionDetailView({
             </p>
 
             {d.body && (
-              <p dir="auto" className="mt-3.5 max-w-[68ch] whitespace-pre-wrap text-[14px] leading-[23px] [overflow-wrap:anywhere]">
+              <p dir="auto" className="mt-3.5 max-w-[68ch] whitespace-pre-wrap text-[14px] leading-[23px] break-keep [overflow-wrap:anywhere]">
                 {d.body}
               </p>
             )}
@@ -154,6 +160,7 @@ export function DiscussionDetailView({
                   voterCount={d.voter_count}
                   memberCount={d.member_count}
                   notVoted={d.not_voted}
+                  due={dueInfo}
                 />
               </div>
             ) : (

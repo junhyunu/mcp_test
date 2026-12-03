@@ -129,8 +129,13 @@ export function friendlyError(e: { code?: string; message: string }): string {
   if (e.code === "22008" || e.code === "22007") return BAD_DATE;
   if (e.code === "23503") return "연결된 항목이 없어요. 새로고침한 뒤 다시 해 주세요.";
   if (e.code === "42501") return "권한이 없어요.";
-  return e.message;
+  // 그 밖: 한국어로 낸 DB 문구는 그대로, PostgREST(PGRST…) · 영어 원문은 일반 문구로 (내부 이름이 화면에 나오지 않게)
+  if (!e.code?.startsWith("PGRST") && /[가-힣]/.test(e.message)) return e.message;
+  return UNKNOWN_ERROR;
 }
+
+/** 원인을 화면에 보여 줄 수 없는 오류 */
+export const UNKNOWN_ERROR = "문제가 생겼어요. 잠시 뒤에 다시 해 주세요.";
 
 /** 2026-11-20 → 11/20 */
 export const shortDate = (ymd: string) => `${Number(ymd.slice(5, 7))}/${Number(ymd.slice(8, 10))}`;

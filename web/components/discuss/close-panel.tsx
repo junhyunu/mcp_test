@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useEffect, useId, useMemo, useRef, useState, useTransition } from "react";
+import { unstable_rethrow } from "next/navigation";
 import type { FormState } from "@/app/actions";
 import {
   closeDiscussion,
@@ -10,11 +11,11 @@ import {
   type DiscussionPatch,
 } from "@/app/p/[slug]/discuss/actions";
 import { addDays, kstDate } from "@/lib/dashboard";
-import { dueAtLabel, type DiscussionKind } from "@/lib/discussions";
+import { DISCUSSION_MSG, dueAtLabel, type DiscussionKind } from "@/lib/discussions";
 import { taskNo } from "@/lib/ui";
 import { DialogShell } from "@/components/dash/dialog";
 import { FieldLabel, RequiredLegend } from "@/components/field-label";
-import { TALL, discNo } from "@/components/discuss/bits";
+import { OFFLINE, TALL, discNo, focusLater } from "@/components/discuss/bits";
 import { ConfirmDialog } from "@/components/discuss/confirm-dialog";
 import { OptionsEditor, initialOpts, type TaskChoice } from "@/components/discuss/discussion-form";
 
@@ -79,7 +80,17 @@ export function ClosePanel({ slug, target, tasks, today }: { slug: string; targe
 
 function CloseForm({ slug, no, overdue }: { slug: string; no: number; overdue: boolean }) {
   const [state, action, pending] = useActionState<FormState, FormData>(
-    useMemo(() => closeDiscussion.bind(null, slug, no), [slug, no]),
+    useMemo(
+      () => async (prev: FormState, form: FormData) => {
+        try {
+          return await closeDiscussion(slug, no, prev, form);
+        } catch (err) {
+          unstable_rethrow(err);
+          return { error: OFFLINE, values: { conclusion: String(form.get("conclusion") ?? "") } };
+        }
+      },
+      [slug, no],
+    ),
     undefined,
   );
   const [text, setText] = useState("");
@@ -142,9 +153,16 @@ function ReopenButton({ slug, target, today }: { slug: string; target: ManageTar
     if (choice === "new" && !date) return setError("새 마감 날짜를 골라 주세요.");
     setError(undefined);
     start(async () => {
-      const r = await reopenDiscussion(slug, target.no, choice === "new" ? date : null, choice === "none");
-      if (r?.error) setError(r.error);
-      else setOpen(false);
+      try {
+        const r = await reopenDiscussion(slug, target.no, choice === "new" ? date : null, choice === "none");
+        if (r?.error) return setError(r.error);
+        setOpen(false);
+        // 닫기 패널이 결론 칸으로 바뀌므로 논의 제목으로 포커스를 옮긴다
+        focusLater("disc-title");
+      } catch (err) {
+        unstable_rethrow(err);
+        setError(OFFLINE);
+      }
     });
   };
 
@@ -271,6 +289,9 @@ function EditForm({
   }, [error]);
 
   const save = () => {
+    if (title.trim() === "") return setError(DISCUSSION_MSG.title);
+    // 마감 지난 논의는 지난 날짜가 그대로 들어 있다. 바꾼 경우에만 오늘 이후인지 본다
+    if (due !== startDue && due !== "" && due < today) return setError(DISCUSSION_MSG.duePast);
     const patch: DiscussionPatch = {};
     if (title.trim() !== target.title) patch.title = title;
     if (body.trim() !== target.body.trim()) patch.body = body;
@@ -285,14 +306,20 @@ function EditForm({
     if (Object.keys(patch).length === 0) return close();
     setError(undefined);
     start(async () => {
-      const r = await updateDiscussion(slug, target.no, patch);
-      if (r?.error) setError(r.error);
-      else close();
+      try {
+        const r = await updateDiscussion(slug, target.no, patch);
+        if (r?.error) setError(r.error);
+        else close();
+      } catch (err) {
+        unstable_rethrow(err);
+        setError(OFFLINE);
+      }
     });
   };
 
   return (
     <form
+      noValidate
       className="flex flex-col gap-4"
       aria-busy={pending}
       onSubmit={(e) => {

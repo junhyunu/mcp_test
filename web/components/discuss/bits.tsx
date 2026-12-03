@@ -12,6 +12,14 @@ export const DUE_TONE: Record<DueTone, string> = {
   none: "text-text-2",
 };
 
+/** 서버 액션이 던졌을 때(연결 끊김 등) 보여 줄 문구 */
+export const OFFLINE = "연결이 끊겼어요. 다시 시도해 주세요.";
+
+/** 화면이 다시 그려진 뒤 id 로 찾은 곳에 포커스 (제목 · 묶음은 tabIndex=-1) */
+export function focusLater(id: string) {
+  requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById(id)?.focus()));
+}
+
 /** 누르는 자리: 휴대폰 44px · PC 40px */
 export const TALL = "h-11 min-h-11 sm:h-10 sm:min-h-10";
 

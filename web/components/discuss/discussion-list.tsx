@@ -120,7 +120,7 @@ function Row({ row: r, href, now }: { row: DiscussionRow; href: string; now: Dat
         <span className="min-w-0">
           <span className="flex min-w-0 items-baseline gap-2">
             <span className="num shrink-0 text-[12px] text-text-2">{discNo(r.no)}</span>
-            <span dir="auto" title={r.title} className="min-w-0 text-[14px] font-semibold leading-5 [overflow-wrap:anywhere] max-md:line-clamp-2 md:truncate">
+            <span dir="auto" title={r.title} className="min-w-0 text-[14px] font-semibold leading-5 break-keep [overflow-wrap:anywhere] max-md:line-clamp-2 md:truncate">
               {r.title}
             </span>
             {closed && <DecidedTag className="max-md:hidden" />}
