@@ -131,7 +131,18 @@ function RemoveBody({
               )}
               {preview.kind === "ready" && (
                 <span className={deleteData ? "text-danger" : ""}>
-                  할 일 <N>{preview.counts.deletedTasks}</N>개 · 기록 <N>{preview.counts.deletedLogs}</N>개를 지우고, 할 일{" "}
+                  할 일 <N>{preview.counts.deletedTasks}</N>개 · 기록 <N>{preview.counts.deletedLogs}</N>개
+                  {preview.counts.deletedVotes > 0 && (
+                    <>
+                      {" "}· 표 <N>{preview.counts.deletedVotes}</N>개
+                    </>
+                  )}
+                  {preview.counts.deletedComments > 0 && (
+                    <>
+                      {" "}· 댓글 <N>{preview.counts.deletedComments}</N>개
+                    </>
+                  )}
+                  를 지우고, 할 일{" "}
                   <N>{preview.counts.unassignedTasks}</N>개는 담당자 없이 남아요
                 </span>
               )}
