@@ -68,8 +68,11 @@ export function MyStateText({ state, className = "" }: { state: MyState; classNa
     );
   if (state === "투표 안 함")
     return (
-      <span className={`inline-flex items-center gap-1.5 whitespace-nowrap text-[12px] font-semibold text-accent ${className}`}>
-        <span aria-hidden className="size-1.5 rounded-full bg-accent" />
+      // 파란색은 링크 · "나" 에 쓰므로 쓰지 않는다. 진한 글자 + 빈 동그라미 (투표함의 ✓ 와 같은 10px 자리)
+      <span className={`inline-flex items-center gap-1 whitespace-nowrap text-[12px] font-semibold text-text ${className}`}>
+        <svg aria-hidden viewBox="0 0 12 12" width="10" height="10" fill="none" stroke="currentColor" strokeWidth="1.6">
+          <circle cx="6" cy="6" r="4.2" />
+        </svg>
         투표 안 함
       </span>
     );

@@ -13,7 +13,7 @@ const REST_SHOW: [number, string][] = [
   [3, "hidden lg:inline"],
 ];
 
-/** 투표함: 칸에 들어가는 종이 한 장 (장식) */
+/** 투표함: 칸에 들어가는 종이 한 장 (장식, 파란색은 링크 · 숫자에만 쓰므로 회색) */
 function BallotIcon() {
   return (
     <svg
@@ -26,7 +26,7 @@ function BallotIcon() {
       strokeWidth="1.5"
       strokeLinecap="round"
       strokeLinejoin="round"
-      className="shrink-0 text-accent"
+      className="shrink-0 text-text-2"
     >
       <path d="M4.5 8.5V3a.5.5 0 0 1 .5-.5h6a.5.5 0 0 1 .5.5v5.5" />
       <path d="m6.3 5.6 1.2 1.2 2.2-2.3" />
