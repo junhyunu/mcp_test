@@ -13,11 +13,11 @@ import {
   type TaskFilter,
   type TaskSort,
 } from "@/lib/dashboard";
-import { displayName, shortDate, STATUS_DOT, STATUS_LIST, STATUS_TEXT, taskNo } from "@/lib/ui";
+import { displayName, shortDate, STATUS_DOT, STATUS_LIST, taskNo } from "@/lib/ui";
 import { Empty, Panel } from "@/components/dash/panel";
 import { FilterMenu } from "@/components/dash/filter-menu";
 import { TaskRowActions } from "@/components/dash/row-actions";
-import { StatusSelect } from "@/components/dash/task-row";
+import { StatusSelect, StatusText } from "@/components/dash/task-row";
 
 const FILTERS: TaskFilter[] = ["전체", ...STATUS_LIST, "마감 7일"];
 
@@ -139,7 +139,7 @@ export function TeamTasks({
               <th scope="col" className="w-16 border-b border-panel-line px-2 py-2 font-semibold">직군</th>
               <th scope="col" className="w-28 border-b border-panel-line px-2 py-2 font-semibold">담당</th>
               <th scope="col" className="w-16 border-b border-panel-line px-2 py-2 font-semibold">마감</th>
-              <th scope="col" className="w-44 border-b border-panel-line px-3 py-2 text-right font-semibold">상태</th>
+              <th scope="col" className="w-44 border-b border-panel-line px-3 py-2 font-semibold">상태</th>
             </tr>
           </thead>
           <tbody>
@@ -169,14 +169,17 @@ export function TeamTasks({
                     <td className={`num px-2 py-2 text-[12px] ${overdue ? "font-semibold text-danger" : "text-text-2"}`}>
                       {t.due_date ? shortDate(t.due_date) : "—"}
                     </td>
-                    <td className="px-3 py-1.5 text-right">
+                    <td className="px-3 py-1.5">
+                      {/* 점 · 글자 시작점은 모든 줄이 같다. 내 것만 글자 뒤에 작은 화살표(고르기) + 끝에 수정 · 삭제 */}
                       {mine ? (
-                        <span className="inline-flex items-center justify-end gap-1">
-                          <TaskRowActions slug={slug} task={t} logs={logs} me={me!} />
+                        <span className="flex items-center gap-1">
                           <StatusSelect slug={slug} task={t} />
+                          <span className="ml-auto">
+                            <TaskRowActions slug={slug} task={t} logs={logs} me={me!} />
+                          </span>
                         </span>
                       ) : (
-                        <span className={`text-[12px] font-semibold ${STATUS_TEXT[t.status]}`}>{t.status}</span>
+                        <StatusText status={t.status} />
                       )}
                     </td>
                   </tr>
