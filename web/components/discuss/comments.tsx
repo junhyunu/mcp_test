@@ -98,7 +98,7 @@ export function Comments({
           닫힌 논의라 댓글을 더 남길 수 없어요.
         </p>
       ) : (
-        <CommentInput slug={slug} no={no} me={me} myChoices={myChoices} addPending={addPending} sticky={editing.size === 0} />
+        <CommentInput slug={slug} no={no} me={me} myChoices={myChoices} addPending={addPending} sticky={!shown.some((c) => editing.has(c.id))} />
       )}
     </section>
   );
@@ -304,8 +304,11 @@ function CommentInput({
   sticky: boolean;
 }) {
   const [text, setText] = useState("");
+  const formRef = useRef<HTMLFormElement>(null);
   const areaRef = useRef<HTMLTextAreaElement>(null);
   const [said, setSaid] = useState("");
+  /** 결과를 받은 횟수: 같은 오류가 다시 와도 알림을 새로 그려 다시 읽히게 (결과가 나온 뒤에만 올린다) */
+  const [sent, setSent] = useState(0);
   const [state, formAction, pending] = useActionState<FormState, FormData>(async (prev, form) => {
     const body = String(form.get("body") ?? "").trim();
     addPending({
@@ -327,26 +330,25 @@ function CommentInput({
       // 연결이 끊김: 보내는 중 댓글은 사라지고, 글은 칸에 되돌린다
       r = { error: OFFLINE, values: { body: String(form.get("body") ?? "") } };
     }
+    setSent((x) => x + 1);
     if (r?.error) {
       // 실패하면 보낸 글을 칸에 되돌린다 (그새 새로 쓴 글이 있으면 그대로 둔다)
       const back = r.values?.body ?? "";
       setText((cur) => (cur === "" ? back : cur));
     } else {
-      // 같은 문구도 다시 읽히게 비운 뒤 넣는다
+      // 같은 문구도 다시 읽히게 비운 뒤 잠시 뒤에 넣는다
       setSaid("");
-      requestAnimationFrame(() => setSaid("댓글을 남겼어요."));
+      setTimeout(() => setSaid("댓글을 남겼어요."), 60);
     }
-    // 보내는 동안 꺼졌던 버튼에서 빠진 포커스를 입력칸으로 돌려 이어 쓸 수 있게
-    requestAnimationFrame(() => areaRef.current?.focus());
+    // 보내는 동안 꺼졌던 버튼에서 빠진 포커스를 입력칸으로 돌린다. 그새 다른 곳으로 옮겼으면 건드리지 않는다
+    requestAnimationFrame(() => {
+      const active = document.activeElement;
+      if (!active || active === document.body || formRef.current?.contains(active)) areaRef.current?.focus();
+    });
     return r;
   }, undefined);
   const id = useId();
-  const formRef = useRef<HTMLFormElement>(null);
-  /** 보낸 횟수: 같은 오류가 다시 와도 알림을 새로 그려 다시 읽히게 */
-  const [sent, setSent] = useState(0);
   const n = count(text.trim());
-
-
 
   const submit = () => {
     const form = formRef.current;
@@ -354,7 +356,6 @@ function CommentInput({
     if (n < 1 || n > MAX) return;
     const data = new FormData(form);
     setText(""); // 보내면 바로 비운다
-    setSent((x) => x + 1);
     startTransition(() => formAction(data));
   };
 
@@ -403,7 +404,7 @@ function CommentInput({
           <Counter id={`${id}-n`} n={n} />
         </span>
       </div>
-      {state?.error && (
+      {state?.error && !pending && (
         <p key={sent} role="alert" className="mt-1 text-[13px] text-danger">
           {state.error}
         </p>

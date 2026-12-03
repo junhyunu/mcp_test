@@ -60,10 +60,10 @@ export function VoteBox({
   const name = useId();
   const listRef = useRef<HTMLDivElement>(null);
 
-  /** 같은 문구를 다시 알리도록 비운 뒤 다음 프레임에 넣는다 */
+  /** 같은 문구를 다시 알리도록 비운 뒤 잠시(60ms) 뒤에 넣는다 */
   const announce = (text: string) => {
     setDone("");
-    requestAnimationFrame(() => setDone(text));
+    setTimeout(() => setDone(text), 60);
   };
 
   const vote = (next: number[], after?: () => void) => {
@@ -127,7 +127,7 @@ export function VoteBox({
           <p className="text-[12px] text-text-2">{status}</p>
         ) : (
           <span className="flex items-center gap-3">
-            {due && <span className={`text-[12px] max-sm:hidden ${due.tone}`}>{due.text}</span>}
+            {due && <span className={`text-[12px] max-lg:hidden ${due.tone}`}>{due.text}</span>}
             {iVoted && (
             <button
               type="button"
