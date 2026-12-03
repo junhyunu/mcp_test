@@ -164,7 +164,28 @@ begin
   return v_admin;
 end $$;
 
--- 논의 행을 잠그고 돌려준다. 쓰기 함수는 모두 이것을 먼저 부른다.
+-- 쓰기 함수용: 위와 같되 내 팀원 줄을 "for share" 로 잠근 채 확인한다(읽기 함수는 위의 잠그지 않는 것을 쓴다).
+--   왜: 팀원 내보내기(remove_member) · 나가기(leave_project) · 관리자 바꾸기는 이 줄을 update 한다.
+--       update 는 for share 와 부딪히므로(for key share 와는 안 부딪힌다 — 바뀌는 칸이 키가 아니라서),
+--       · 내가 먼저 잠그면: 그쪽은 내 표 · 댓글 쓰기가 끝날(commit) 때까지 기다린 뒤 지운다(remove_member 는
+--         지우기 전에 이 줄을 먼저 잠근다) → 내보낸 뒤에 표 · 댓글이 남지 않는다.
+--       · 그쪽이 먼저 바꾸면: 나는 기다렸다가 바뀐 줄로 조건(left_at is null)을 다시 보고 '없거나 내 프로젝트가 아닙니다'.
+--   잠금 순서(모든 함수 공통): 프로젝트 행 → 팀원 줄 → 논의 행. 이 함수는 프로젝트 행을 잠그지 않으므로,
+--   프로젝트 행이 필요한 _disc_create 는 이것을 부르기 전에 프로젝트 행부터 잠근다.
+--   STABLE 함수 안에서는 행을 잠글 수 없으므로 이 함수는 VOLATILE 이다.
+create function public._disc_member_lock(p_pid bigint, p_me text) returns boolean
+language plpgsql security definer set search_path = '' as $$
+declare v_admin boolean;
+begin
+  select pm.is_admin into v_admin
+    from public.project_members pm
+   where pm.project_id = p_pid and pm.member = p_me and pm.left_at is null
+     for share;
+  if v_admin is null then raise exception '없거나 내 프로젝트가 아닙니다'; end if;
+  return v_admin;
+end $$;
+
+-- 논의 행을 잠그고 돌려준다. 쓰기 함수는 모두 (팀원 줄을 잠가 확인한 뒤) 이것을 부른다.
 -- 같은 논의에 대한 쓰기(같은 사람의 거의 동시 투표 포함)가 한 줄로 서서 차례로 실행된다
 create function public._disc_lock(p_pid bigint, p_no int) returns public.discussions
 language plpgsql security definer set search_path = '' as $$
@@ -327,7 +348,10 @@ declare
   v_id    bigint;
   v_no    int;
 begin
-  perform public._disc_member_admin(p_pid, p_me);
+  -- 번호 트리거가 어차피 프로젝트 행을 잠근다. 잠금 순서(프로젝트 → 팀원 줄)를 지키려고 그것을 먼저 한다
+  -- (팀원 줄을 먼저 잠그면, 프로젝트를 잠근 채 내 팀원 줄을 바꾸려는 remove_member 등과 서로 기다리게 된다)
+  perform 1 from public.projects p where p.id = p_pid for update;
+  perform public._disc_member_lock(p_pid, p_me);
   v_title := public._disc_title(p_title);
   v_body  := public._disc_body(p_body);
   if p_kind is null or p_kind not in ('의견', '찬반', '하나', '여러개') then
@@ -358,7 +382,7 @@ end $$;
 create function public._disc_update(p_pid bigint, p_me text, p_no int, p_patch jsonb) returns void
 language plpgsql security definer set search_path = '' as $$
 declare
-  v_admin boolean := public._disc_member_admin(p_pid, p_me);
+  v_admin boolean := public._disc_member_lock(p_pid, p_me);
   r       public.discussions;
   v_key   text;
   v_opts  text[];
@@ -441,7 +465,7 @@ declare
   r     public.discussions;
   v_ids bigint[];
 begin
-  perform public._disc_member_admin(p_pid, p_me);
+  perform public._disc_member_lock(p_pid, p_me);
   r := public._disc_lock(p_pid, p_no);
   if r.closed_at is not null then raise exception '닫힌 논의입니다'; end if;
   if r.kind = '의견' then raise exception '투표가 없는 논의입니다'; end if;
@@ -470,7 +494,7 @@ declare
   r      public.discussions;
   v_id   bigint;
 begin
-  perform public._disc_member_admin(p_pid, p_me);
+  perform public._disc_member_lock(p_pid, p_me);
   r := public._disc_lock(p_pid, p_no);
   if r.closed_at is not null then raise exception '닫힌 논의입니다'; end if;
   insert into public.discussion_comments (discussion_id, member, body)
@@ -488,7 +512,7 @@ declare
   v_author text;
   r        public.discussions;
 begin
-  perform public._disc_member_admin(p_pid, p_me);
+  perform public._disc_member_lock(p_pid, p_me);
   select d.no into v_no
     from public.discussion_comments c
     join public.discussions d on d.id = c.discussion_id
@@ -510,7 +534,7 @@ end $$;
 create function public._disc_delete_comment(p_pid bigint, p_me text, p_id bigint) returns void
 language plpgsql security definer set search_path = '' as $$
 declare
-  v_admin  boolean := public._disc_member_admin(p_pid, p_me);
+  v_admin  boolean := public._disc_member_lock(p_pid, p_me);
   v_no     int;
   v_author text;
   r        public.discussions;
@@ -533,7 +557,7 @@ end $$;
 create function public._disc_close(p_pid bigint, p_me text, p_no int, p_conclusion text) returns void
 language plpgsql security definer set search_path = '' as $$
 declare
-  v_admin boolean := public._disc_member_admin(p_pid, p_me);
+  v_admin boolean := public._disc_member_lock(p_pid, p_me);
   v_text  text := public._disc_trim(p_conclusion);
   r       public.discussions;
 begin
@@ -554,7 +578,7 @@ end $$;
 create function public._disc_reopen(p_pid bigint, p_me text, p_no int, p_due date, p_no_due boolean) returns void
 language plpgsql security definer set search_path = '' as $$
 declare
-  v_admin boolean := public._disc_member_admin(p_pid, p_me);
+  v_admin boolean := public._disc_member_lock(p_pid, p_me);
   r       public.discussions;
   v_due   timestamptz;
 begin
@@ -580,7 +604,7 @@ end $$;
 create function public._disc_delete(p_pid bigint, p_me text, p_no int) returns void
 language plpgsql security definer set search_path = '' as $$
 declare
-  v_admin boolean := public._disc_member_admin(p_pid, p_me);
+  v_admin boolean := public._disc_member_lock(p_pid, p_me);
   r       public.discussions;
 begin
   r := public._disc_lock(p_pid, p_no);
@@ -821,6 +845,7 @@ grant select on public.discussions, public.discussion_options, public.discussion
 revoke execute on function
   public._disc_assign_no(),
   public._disc_member_admin(bigint, text),
+  public._disc_member_lock(bigint, text),
   public._disc_lock(bigint, int),
   public._disc_trim(text),
   public._disc_require_manager(public.discussions, text, boolean),
@@ -871,7 +896,7 @@ grant execute on function
 
 commit;
 
--- 적용 뒤 확인: 새 함수 37개. 웹용 12개만 authenticated = true, anon 은 모두 false
+-- 적용 뒤 확인: 새 함수 38개. 웹용 12개만 authenticated = true, anon 은 모두 false
 select p.proname                                                as function,
        has_function_privilege('authenticated', p.oid, 'execute') as authenticated_can_call,
        has_function_privilege('anon', p.oid, 'execute')          as anon_can_call

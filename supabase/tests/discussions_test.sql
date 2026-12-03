@@ -1,10 +1,12 @@
 -- dayLine 논의(투표 · 댓글) 테스트
--- (여러 프로젝트 1 → 2 → 4 → 5, 그리고 supabase/2026-12-03_discussions_1_schema.sql 적용 후 실행)
+-- (여러 프로젝트 1 → 2 → 4 → 5, 그리고 supabase/2026-12-03_discussions_1_schema.sql
+--  → supabase/2026-12-03_discussions_2_keys.sql 적용 후 실행)
 --
 -- 전체가 DO 블록 하나라서, 성공해도 마지막에 일부러 예외를 던져 모든 변경을 되돌린다.
 --   성공: ERROR  ALL_TESTS_PASSED
 --   실패: ERROR  FAIL t_<테스트 이름>: <이유>
 -- 테스트 계정 · 행은 남지 않는다. 초대 코드 값은 어디에도 찍지 않는다.
+-- 키 테스트는 실제 키가 아닌 지어낸 글자를 쓰고, DB 에는 그 sha256 만 넣는다. 키 글자는 찍지 않는다.
 --
 -- 사람: A(test-da) = 프로젝트 test-dpa 의 관리자, B(test-db) = test-dpa 팀원,
 --       C(test-dc) = 다른 프로젝트 test-dpc 의 관리자, D(test-dd) = test-dpa 에 들어와 투표 · 댓글을 남긴 뒤 나감
@@ -101,6 +103,34 @@ declare
   msg_slack       constant text := '슬랙 대화 링크(https://….slack.com/)만 넣을 수 있습니다';
   msg_due_fmt     constant text := '마감 날짜 형식이 올바르지 않습니다';
   msg_task_no     constant text := '할 일 번호가 올바르지 않습니다';
+  msg_key         constant text := '키가 올바르지 않습니다';
+  msg_status      constant text := '상태는 진행 중 · 결정됨 · 전체 중 하나입니다';
+  msg_no_disc     constant text := '없는 논의입니다';
+  -- 지어낸 키 글자 (DB 에는 sha256 만). key_old = A 가 폐기한 키, key_d = 나간 D 의 키
+  key_a   constant text := 'test-made-up-disc-key-a';
+  key_b   constant text := 'test-made-up-disc-key-b';
+  key_c   constant text := 'test-made-up-disc-key-c';
+  key_d   constant text := 'test-made-up-disc-key-d';
+  key_old constant text := 'test-made-up-disc-key-a-old';
+  -- MCP 키 함수 10개. %1$L = 키, %2$L = slug, %3$s = 논의 번호, %4$s = 댓글 id
+  key_calls constant text[] := array[
+    $f$select public.team_discussions(%1$L, %2$L, '전체')$f$,
+    $f$select public.team_discussion(%1$L, %2$L, %3$s)$f$,
+    $f$select public.mylog_open_discussion(%1$L, %2$L, '침입', '의견', null, null, null, null, null)$f$,
+    $f$select public.mylog_update_discussion(%1$L, %2$L, %3$s, '{"title": "침입"}'::jsonb)$f$,
+    $f$select public.mylog_vote(%1$L, %2$L, %3$s, array['월'])$f$,
+    $f$select public.mylog_comment(%1$L, %2$L, %3$s, '침입')$f$,
+    $f$select public.mylog_update_comment(%1$L, %2$L, %4$s, '침입')$f$,
+    $f$select public.mylog_delete_comment(%1$L, %2$L, %4$s)$f$,
+    $f$select public.mylog_close_discussion(%1$L, %2$L, %3$s, '침입')$f$,
+    $f$select public.mylog_reopen_discussion(%1$L, %2$L, %3$s, null, true)$f$];
+  key_funcs constant text[] := array[
+    'team_discussions', 'team_discussion', 'mylog_open_discussion', 'mylog_update_discussion', 'mylog_vote',
+    'mylog_comment', 'mylog_update_comment', 'mylog_delete_comment', 'mylog_close_discussion',
+    'mylog_reopen_discussion'];
+  disc_writers constant text[] := array[
+    '_disc_create', '_disc_update', '_disc_vote', '_disc_comment', '_disc_update_comment',
+    '_disc_delete_comment', '_disc_close', '_disc_reopen', '_disc_delete'];
   -- 쓰기 · 읽기 웹 함수 12개. %1$L = slug, %2$s = 논의 번호, %3$s = 선택지 id, %4$s = 댓글 id
   web_calls constant text[] := array[
     $f$select public.create_discussion(%1$L, '침입', null, '의견', null, null, null, null)$f$,
@@ -135,6 +165,7 @@ declare
   c_d bigint; c_a bigint; c_b bigint; c_due bigint; tmp bigint; dd date;
   ids_pa bigint[];
   q text; v text; j jsonb; r jsonb; i int;
+  s text; d_k int; id_k bigint; c_k bigint; o_thu bigint; o_fri bigint; cnt2 bigint;
 begin
   perform pg_temp.as_owner();
   insert into auth.users (id, email, aud, role) values
@@ -161,6 +192,13 @@ begin
   perform pg_temp.as_owner();
   select id into pa from public.projects where slug = 'test-dpa';
   select id into pc from public.projects where slug = 'test-dpc';
+  -- MCP 키: A · B · C · D 하나씩, A 는 폐기한 키도 하나
+  insert into public.api_keys (member, key_hash, label, revoked_at) values
+    ('test-da', encode(extensions.digest(key_a, 'sha256'), 'hex'), 'test-key', null),
+    ('test-db', encode(extensions.digest(key_b, 'sha256'), 'hex'), 'test-key', null),
+    ('test-dc', encode(extensions.digest(key_c, 'sha256'), 'hex'), 'test-key', null),
+    ('test-dd', encode(extensions.digest(key_d, 'sha256'), 'hex'), 'test-key', null),
+    ('test-da', encode(extensions.digest(key_old, 'sha256'), 'hex'), 'test-key', now());
 
   -- test-dpa 에는 할 일 1번만, test-dpc 에는 1 · 2번
   perform pg_temp.as_user(ua);
@@ -207,6 +245,33 @@ begin
                        '_disc_delete_comment', '_disc_close', '_disc_reopen', '_disc_delete')
      and pg_get_functiondef(p.oid) ilike '%public._disc_lock(%';
   if n <> 8 then raise exception 'FAIL t_no_sequence: writers using _disc_lock=% (기대: 8)', n; end if;
+
+  -- ------------------------------------------------------------
+  -- t_member_lock : 쓰기 함수는 팀원 줄을 for share 로 잠가 확인한다(내보내기 · 나가기와 차례로 선다).
+  --   읽기 함수는 잠그지 않는다(STABLE). 동시 실행은 DO 블록 하나(한 세션)로 재현할 수 없어 정의를 본다
+  -- ------------------------------------------------------------
+  select count(*) into n from pg_catalog.pg_proc p
+   where p.pronamespace = 'public'::regnamespace and p.proname = '_disc_member_lock' and p.provolatile = 'v'
+     and pg_get_functiondef(p.oid) ilike '%public.project_members%left_at is null%for share%';
+  if n <> 1 then raise exception 'FAIL t_member_lock: _disc_member_lock has no "for share"'; end if;
+  select count(*) into n from pg_catalog.pg_proc p
+   where p.pronamespace = 'public'::regnamespace and p.proname = any(disc_writers)
+     and pg_get_functiondef(p.oid) ilike '%public.\_disc\_member\_lock(%'
+     and pg_get_functiondef(p.oid) not ilike '%public.\_disc\_member\_admin(%';
+  if n <> 9 then raise exception 'FAIL t_member_lock: writers using _disc_member_lock only=% (기대: 9)', n; end if;
+  select count(*) into n from pg_catalog.pg_proc p
+   where p.pronamespace = 'public'::regnamespace
+     and p.proname in ('_disc_member_admin', '_disc_list', '_disc_detail', '_disc_pending', '_disc_summary')
+     and p.provolatile = 's'
+     and pg_get_functiondef(p.oid) not ilike '%\_disc\_member\_lock(%'
+     and pg_get_functiondef(p.oid) not ilike '%for share%'
+     and pg_get_functiondef(p.oid) not ilike '%for update%';
+  if n <> 5 then raise exception 'FAIL t_member_lock: lock-free stable readers=% (기대: 5)', n; end if;
+  -- 올리기는 프로젝트 행을 팀원 줄보다 먼저 잠근다(잠금 순서: 프로젝트 → 팀원 줄 → 논의)
+  select count(*) into n from pg_catalog.pg_proc p
+   where p.pronamespace = 'public'::regnamespace and p.proname = '_disc_create'
+     and pg_get_functiondef(p.oid) ilike '%public.projects%for update%public.\_disc\_member\_lock(%';
+  if n <> 1 then raise exception 'FAIL t_member_lock: _disc_create does not lock project before member row'; end if;
 
   -- ------------------------------------------------------------
   -- t_create_kinds : 4 방식. 찬반은 동의 · 비동의 · 보류 자동, 의견은 0개, 하나는 2~8개
@@ -796,6 +861,254 @@ begin
   j := public.my_pending_discussions('test-dpa');
   select count(*) into n from jsonb_array_elements(j) x where (x->>'no')::int in (d_one, d_multi, d_op);
   if n <> 0 then raise exception 'FAIL t_counts: B pending=%', j; end if;
+
+  -- ------------------------------------------------------------
+  -- t_key_isolation : MCP 키 함수 10개. 남의 프로젝트 · 없는 프로젝트 · 나간 프로젝트 → 같은 문구,
+  --   폐기한 키 · 틀린 키 → 키 오류. 실행 권한은 anon · authenticated (PUBLIC 아님), 읽기 2개만 STABLE
+  -- ------------------------------------------------------------
+  perform pg_temp.as_owner();
+  select count(*) into n from pg_catalog.pg_proc p
+   where p.pronamespace = 'public'::regnamespace and p.proname = any(key_funcs)
+     and p.prosecdef
+     and has_function_privilege('anon', p.oid, 'execute')
+     and has_function_privilege('authenticated', p.oid, 'execute')
+     and p.proacl is not null
+     and not exists (select 1 from aclexplode(p.proacl) a where a.grantee = 0);
+  if n <> 10 then raise exception 'FAIL t_key_isolation: callable key functions=% (기대: 10)', n; end if;
+  select count(*) into n from pg_catalog.pg_proc p
+   where p.pronamespace = 'public'::regnamespace and p.proname = any(key_funcs)
+     and p.provolatile = case when p.proname like 'team\_%' then 's' else 'v' end;
+  if n <> 10 then raise exception 'FAIL t_key_isolation: volatility (team_* = s, mylog_* = v) matched=%', n; end if;
+  select (select count(*) from public.discussions) + (select count(*) from public.discussion_options)
+       + (select count(*) from public.discussion_votes) + (select count(*) from public.discussion_comments) into cnt;
+
+  perform pg_temp.as_anon();
+  foreach s in array array['test-dpc', 'test-no-such', '', 'TEST-DPA'] loop
+    foreach q in array key_calls loop
+      perform pg_temp.must_fail('t_key_isolation (A 키, ' || s || ') ' || split_part(q, '(', 1),
+        format(q, key_a, s, d_one, c_a), msg_not_mine);
+    end loop;
+  end loop;
+  foreach q in array key_calls loop
+    perform pg_temp.must_fail('t_key_isolation (A 키, null 프로젝트) ' || split_part(q, '(', 1),
+      format(q, key_a, null, d_one, c_a), msg_not_mine);
+    -- 다른 프로젝트 사람(C) · 나간 사람(D)의 키로 test-dpa
+    perform pg_temp.must_fail('t_key_isolation (C 키) ' || split_part(q, '(', 1),
+      format(q, key_c, 'test-dpa', d_one, c_a), msg_not_mine);
+    perform pg_temp.must_fail('t_key_isolation (D 키, 나감) ' || split_part(q, '(', 1),
+      format(q, key_d, 'test-dpa', d_one, c_a), msg_not_mine);
+    -- 폐기한 키 · 틀린 키는 프로젝트가 맞아도 키 오류
+    perform pg_temp.must_fail('t_key_isolation (폐기한 키) ' || split_part(q, '(', 1),
+      format(q, key_old, 'test-dpa', d_one, c_a), msg_key);
+    perform pg_temp.must_fail('t_key_isolation (틀린 키) ' || split_part(q, '(', 1),
+      format(q, 'test-made-up-wrong-key', 'test-dpa', d_one, c_a), msg_key);
+  end loop;
+  perform pg_temp.as_owner();
+  select (select count(*) from public.discussions) + (select count(*) from public.discussion_options)
+       + (select count(*) from public.discussion_votes) + (select count(*) from public.discussion_comments) into cnt2;
+  if cnt2 <> cnt then raise exception 'FAIL t_key_isolation: rows changed % -> %', cnt, cnt2; end if;
+  select count(*) into n from public.api_keys where label = 'test-key' and last_used_at is not null;
+  if n <> 0 then raise exception 'FAIL t_key_isolation: failed calls left last_used_at on % keys', n; end if;
+
+  -- ------------------------------------------------------------
+  -- t_key_vote_by_label : 선택지를 이름으로(앞뒤 공백 · 대소문자 무시). 없는 이름은 오류이고 표는 그대로.
+  --   나머지 키 쓰기(올리기 · 고치기 · 댓글 · 닫기 · 다시 열기)와 읽기(목록 상태 · 상세 my_*)도 여기서
+  -- ------------------------------------------------------------
+  perform pg_temp.as_anon();
+  j := public.mylog_open_discussion(key_b, 'test-dpa', '  요일 정하기 ', '하나', array['수요일', '목요일', 'Fri'],
+                                    null, null, null, null);
+  d_k := (j->>'no')::int;
+  if d_k is null or j <> jsonb_build_object('no', d_k, 'title', '요일 정하기') then
+    raise exception 'FAIL t_key_vote_by_label: open result=%', j;
+  end if;
+  perform pg_temp.as_owner();
+  select id into id_k from public.discussions where project_id = pa and no = d_k and created_by = 'test-db';
+  if id_k is null then raise exception 'FAIL t_key_vote_by_label: not created by key owner'; end if;
+  select id into o_thu from public.discussion_options where discussion_id = id_k and label = '목요일';
+  select id into o_fri from public.discussion_options where discussion_id = id_k and label = 'Fri';
+  select count(*) into n from public.api_keys where member = 'test-db' and label = 'test-key' and last_used_at is not null;
+  if n <> 1 then raise exception 'FAIL t_key_vote_by_label: write did not record last_used_at'; end if;
+
+  perform pg_temp.as_anon();
+  j := public.mylog_vote(key_b, 'test-dpa', d_k, array[' 목요일 ']);
+  if (j->>'no')::int <> d_k or jsonb_array_length(j->'options') <> 3
+     or j->'options'->1 <> '{"label": "목요일", "votes": 1, "mine": true}'::jsonb
+     or j->'options'->0 <> '{"label": "수요일", "votes": 0, "mine": false}'::jsonb
+     or j->'options'->2 <> '{"label": "Fri", "votes": 0, "mine": false}'::jsonb then
+    raise exception 'FAIL t_key_vote_by_label: vote result=%', j;
+  end if;
+  j := public.mylog_vote(key_b, 'test-dpa', d_k, array[E' fRI\t']);           -- 대소문자 · 탭 무시, 표를 바꾼다
+  if (j->'options'->2->>'votes')::int <> 1 or (j->'options'->1->>'votes')::int <> 0 then
+    raise exception 'FAIL t_key_vote_by_label: case-insensitive re-vote=%', j;
+  end if;
+  perform pg_temp.must_fail('t_key_vote_by_label (없는 이름)',
+    format('select public.mylog_vote(%L, %L, %s, %L::text[])', key_b, 'test-dpa', d_k, array['토요일']),
+    '없는 선택지입니다: 토요일');
+  perform pg_temp.must_fail('t_key_vote_by_label (있는 이름 + 없는 이름)',
+    format('select public.mylog_vote(%L, %L, %s, %L::text[])', key_b, 'test-dpa', d_k, array['목요일', ' 토요일 ']),
+    '없는 선택지입니다: 토요일');
+  perform pg_temp.must_fail('t_key_vote_by_label (하나에 두 이름)',
+    format('select public.mylog_vote(%L, %L, %s, %L::text[])', key_b, 'test-dpa', d_k, array['수요일', '목요일']),
+    msg_one);
+  perform pg_temp.must_fail('t_key_vote_by_label (의견만)',
+    format('select public.mylog_vote(%L, %L, %s, %L::text[])', key_b, 'test-dpa', d_op, array['아무거나']),
+    msg_no_vote);
+  perform pg_temp.must_fail('t_key_vote_by_label (없는 논의)',
+    format('select public.mylog_vote(%L, %L, 999, %L::text[])', key_b, 'test-dpa', array['목요일']), msg_no_disc);
+  perform pg_temp.as_owner();
+  select array_agg(option_id)::text into v from public.discussion_votes where discussion_id = id_k and member = 'test-db';
+  if v is distinct from format('{%s}', o_fri) then raise exception 'FAIL t_key_vote_by_label: vote after errors=%', v; end if;
+  perform pg_temp.as_anon();
+  j := public.mylog_vote(key_b, 'test-dpa', d_k, '{}'::text[]);                -- 빈 목록 = 취소
+  if (select sum((x->>'votes')::int) from jsonb_array_elements(j->'options') x) <> 0 then
+    raise exception 'FAIL t_key_vote_by_label: cancel=%', j;
+  end if;
+  perform public.mylog_vote(key_b, 'test-dpa', d_k, array['목요일']);          -- 내보내기 테스트에서 쓴다
+
+  -- 댓글 · 고치기 · 닫기 · 다시 열기
+  j := public.mylog_comment(key_b, 'test-dpa', d_k, '키로 단 댓글');
+  c_k := (j->>'id')::bigint;
+  if c_k is null or j <> jsonb_build_object('id', c_k) then raise exception 'FAIL t_key_vote_by_label: comment=%', j; end if;
+  perform public.mylog_update_comment(key_b, 'test-dpa', c_k, '키로 고친 댓글');
+  tmp := (public.mylog_comment(key_b, 'test-dpa', d_k, '지울 댓글')->>'id')::bigint;
+  perform public.mylog_delete_comment(key_b, 'test-dpa', tmp);
+  perform pg_temp.must_fail('t_key_vote_by_label (A 키로 B 댓글 고치기)',
+    format('select public.mylog_update_comment(%L, %L, %s, %L)', key_a, 'test-dpa', c_k, 'x'), msg_own_comment);
+  perform public.mylog_update_discussion(key_b, 'test-dpa', d_k, '{"body": "키로 고친 내용"}'::jsonb);
+  perform public.mylog_close_discussion(key_b, 'test-dpa', d_k, '목요일로');
+  perform pg_temp.as_owner();
+  select count(*) into n from public.discussion_comments where id = c_k and member = 'test-db' and body = '키로 고친 댓글';
+  if n <> 1 then raise exception 'FAIL t_key_vote_by_label: key comment edit'; end if;
+  select count(*) into n from public.discussion_comments where id = tmp;
+  if n <> 0 then raise exception 'FAIL t_key_vote_by_label: key comment delete'; end if;
+  select count(*) into n from public.discussions
+   where id = id_k and body = '키로 고친 내용' and closed_by = 'test-db' and conclusion = '목요일로';
+  if n <> 1 then raise exception 'FAIL t_key_vote_by_label: key update / close'; end if;
+
+  -- 목록 상태: 진행 중 = 안 닫힘, 결정됨 = 닫힘, 전체 = 모두
+  perform pg_temp.as_anon();
+  j := public.team_discussions(key_a, 'test-dpa', '결정됨');
+  if not exists (select 1 from jsonb_array_elements(j) x where (x->>'no')::int = d_k)
+     or exists (select 1 from jsonb_array_elements(j) x where x->>'closed_at' is null) then
+    raise exception 'FAIL t_key_vote_by_label: 결정됨 list=%', j;
+  end if;
+  j := public.team_discussions(key_a, 'test-dpa', '진행 중');
+  if exists (select 1 from jsonb_array_elements(j) x where (x->>'no')::int = d_k or x->>'closed_at' is not null)
+     or not exists (select 1 from jsonb_array_elements(j) x where (x->>'no')::int = d_one) then
+    raise exception 'FAIL t_key_vote_by_label: 진행 중 list=%', j;
+  end if;
+  if not (j->0 ?& list_keys) then raise exception 'FAIL t_key_vote_by_label: list keys=%', j->0; end if;
+  j := public.team_discussions(key_a, 'test-dpa', '전체');
+  perform pg_temp.as_owner();
+  select count(*) into n from public.discussions where project_id = pa;
+  if jsonb_array_length(j) <> n then
+    raise exception 'FAIL t_key_vote_by_label: 전체 rows=% (기대: %)', jsonb_array_length(j), n;
+  end if;
+  perform pg_temp.as_anon();
+  perform pg_temp.must_fail('t_key_vote_by_label (상태 틀림)',
+    format('select public.team_discussions(%L, %L, %L)', key_a, 'test-dpa', '열림'), msg_status);
+  perform pg_temp.must_fail('t_key_vote_by_label (상태 null)',
+    format('select public.team_discussions(%L, %L, null)', key_a, 'test-dpa'), msg_status);
+  perform public.mylog_reopen_discussion(key_b, 'test-dpa', d_k, null, true);
+  perform pg_temp.as_owner();
+  select count(*) into n from public.discussions where id = id_k and closed_at is null and conclusion is null;
+  if n <> 1 then raise exception 'FAIL t_key_vote_by_label: key reopen'; end if;
+
+  -- 상세: my_* · can_manage 는 키 주인 기준
+  perform pg_temp.as_anon();
+  j := public.team_discussion(key_b, 'test-dpa', d_k);
+  if not (j ?& (list_keys || detail_keys)) or not (j->>'my_voted')::boolean or not (j->>'my_commented')::boolean
+     or j->'my_option_ids' <> jsonb_build_array(o_thu) or not (j->>'can_manage')::boolean then
+    raise exception 'FAIL t_key_vote_by_label: B detail=%', j;
+  end if;
+  j := public.team_discussion(key_a, 'test-dpa', d_k);
+  if (j->>'my_voted')::boolean or (j->>'my_commented')::boolean or j->'my_option_ids' <> '[]'::jsonb
+     or not (j->>'can_manage')::boolean then
+    raise exception 'FAIL t_key_vote_by_label: A detail=%', j;
+  end if;
+  perform pg_temp.must_fail('t_key_vote_by_label (없는 논의 상세)',
+    format('select public.team_discussion(%L, %L, 999)', key_a, 'test-dpa'), msg_no_disc);
+
+  -- ------------------------------------------------------------
+  -- t_key_readonly : team_* 는 STABLE 이라 아무것도 쓰지 않는다(행 수 · 키의 "마지막 사용" 그대로)
+  -- ------------------------------------------------------------
+  perform pg_temp.as_owner();
+  select count(*) into n from pg_catalog.pg_proc p
+   where p.pronamespace = 'public'::regnamespace and p.proname in ('team_discussions', 'team_discussion')
+     and p.provolatile = 's'
+     and pg_get_functiondef(p.oid) ilike '%public.\_member\_by\_key\_ro(%';
+  if n <> 2 then raise exception 'FAIL t_key_readonly: stable team_* using _member_by_key_ro=%', n; end if;
+  update public.api_keys set last_used_at = null where label = 'test-key';
+  select (select count(*) from public.discussions) + (select count(*) from public.discussion_options)
+       + (select count(*) from public.discussion_votes) + (select count(*) from public.discussion_comments)
+       + (select count(*) from public.projects) + (select count(*) from public.project_members) into cnt;
+  perform pg_temp.as_anon();
+  perform public.team_discussions(key_a, 'test-dpa', '전체');
+  perform public.team_discussions(key_b, 'test-dpa', '진행 중');
+  perform public.team_discussion(key_a, 'test-dpa', d_k);
+  perform public.team_discussion(key_b, 'test-dpa', d_one);
+  perform pg_temp.as_owner();
+  select (select count(*) from public.discussions) + (select count(*) from public.discussion_options)
+       + (select count(*) from public.discussion_votes) + (select count(*) from public.discussion_comments)
+       + (select count(*) from public.projects) + (select count(*) from public.project_members) into cnt2;
+  if cnt2 <> cnt then raise exception 'FAIL t_key_readonly: rows changed % -> %', cnt, cnt2; end if;
+  select count(*) into n from public.api_keys where label = 'test-key' and last_used_at is not null;
+  if n <> 0 then raise exception 'FAIL t_key_readonly: read recorded last_used_at on % keys', n; end if;
+
+  -- ------------------------------------------------------------
+  -- t_remove_member_votes : "기록도 지우기"로 내보내면 그 사람의 그 프로젝트 표 · 댓글이 0, 올린 논의는 남는다.
+  --   미리보기 숫자 = 실제 지운 수. 남의 표 · 댓글은 그대로. 기록 남기기로 내보내면 0 이고 표 · 댓글도 남는다
+  --   B 의 것: d_one(화) · d_yn(동의) · d_multi(3개) · d_due(p) · d_k(목요일) 표 7개, d_k 댓글 1개, 올린 논의 d_k
+  -- ------------------------------------------------------------
+  perform pg_temp.as_owner();
+  select count(*) into n from public.discussion_votes v join public.discussions d on d.id = v.discussion_id
+   where d.project_id = pa and v.member = 'test-db';
+  select count(*) into n2 from public.discussion_comments c join public.discussions d on d.id = c.discussion_id
+   where d.project_id = pa and c.member = 'test-db';
+  if n <> 7 or n2 <> 1 then raise exception 'FAIL t_remove_member_votes: setup votes=% comments=%', n, n2; end if;
+  select (select count(*) from public.discussion_votes where member <> 'test-db')
+       + (select count(*) from public.discussion_comments where member <> 'test-db') into cnt;
+  perform pg_temp.as_user(ua);
+  j := public.remove_member_preview('test-dpa', 'test-db');
+  if j <> jsonb_build_object('deleted_tasks', 0, 'deleted_logs', 0, 'unassigned_tasks', 0,
+                             'deleted_votes', n, 'deleted_comments', n2) then
+    raise exception 'FAIL t_remove_member_votes: preview=%', j;
+  end if;
+  perform pg_temp.as_owner();
+  select count(*) into i from public.discussion_votes where member = 'test-db';
+  if i <> n then raise exception 'FAIL t_remove_member_votes: preview changed data'; end if;
+  perform pg_temp.as_user(ua);
+  r := public.remove_member('test-dpa', 'test-db', true);
+  if r <> j then raise exception 'FAIL t_remove_member_votes: result=% (미리보기 %)', r, j; end if;
+  perform pg_temp.as_owner();
+  select (select count(*) from public.discussion_votes where member = 'test-db')
+       + (select count(*) from public.discussion_comments where member = 'test-db') into n;
+  if n <> 0 then raise exception 'FAIL t_remove_member_votes: B votes+comments left=%', n; end if;
+  select count(*) into n from public.discussions where id = id_k and created_by = 'test-db';
+  if n <> 1 then raise exception 'FAIL t_remove_member_votes: discussion posted by B was deleted'; end if;
+  select (select count(*) from public.discussion_votes where member <> 'test-db')
+       + (select count(*) from public.discussion_comments where member <> 'test-db') into cnt2;
+  if cnt2 <> cnt then raise exception 'FAIL t_remove_member_votes: others rows % -> %', cnt, cnt2; end if;
+  -- 내보낸 B 의 키로는 더 못 쓴다
+  perform pg_temp.as_anon();
+  perform pg_temp.must_fail('t_remove_member_votes (내보낸 뒤 키로 투표)',
+    format('select public.mylog_vote(%L, %L, %s, %L::text[])', key_b, 'test-dpa', d_k, array['목요일']), msg_not_mine);
+  -- 기록 남기기로 내보내기(이미 나간 D): 새 칸도 0, D 의 표 · 댓글은 남는다
+  perform pg_temp.as_user(ua);
+  r := public.remove_member('test-dpa', 'test-dd', false);
+  if r <> '{"deleted_tasks": 0, "deleted_logs": 0, "unassigned_tasks": 0, "deleted_votes": 0, "deleted_comments": 0}'::jsonb then
+    raise exception 'FAIL t_remove_member_votes: keep-data result=%', r;
+  end if;
+  perform pg_temp.as_owner();
+  select (select count(*) from public.discussion_votes where member = 'test-dd')
+       + (select count(*) from public.discussion_comments where id = c_d) into n;
+  if n <> 2 then raise exception 'FAIL t_remove_member_votes: keep-data removed D votes/comments (%)', n; end if;
+  -- 지우기 전에 그 사람의 팀원 줄을 잠근다(동시에 들어오는 표 · 댓글이 남지 않게)
+  select count(*) into n from pg_catalog.pg_proc p
+   where p.pronamespace = 'public'::regnamespace and p.proname = 'remove_member'
+     and pg_get_functiondef(p.oid) ilike
+         '%public.project\_members%for no key update%\_remove\_counts(%delete from public.discussion\_votes%delete from public.discussion\_comments%';
+  if n <> 1 then raise exception 'FAIL t_remove_member_votes: remove_member does not lock the member row before deleting'; end if;
 
   -- ------------------------------------------------------------
   -- t_project_delete_cascades : 프로젝트를 지우면 그 논의 · 선택지 · 표 · 댓글이 함께 지워진다

@@ -732,7 +732,8 @@ begin
   if n <> 1 then raise exception 'FAIL t_removed_cannot_rejoin_by_link: pending invitation not visible before removal'; end if;
   perform pg_temp.as_user(ua);
   j := public.remove_member('test-pa', 'test-c', false);             -- 기록은 남기기
-  if j <> '{"deleted_tasks": 0, "deleted_logs": 0, "unassigned_tasks": 0}'::jsonb then
+  -- 논의 2 파일(2026-12-03_discussions_2_keys.sql)이 더한 표 · 댓글 칸은 discussions_test 가 본다
+  if j - array['deleted_votes', 'deleted_comments'] <> '{"deleted_tasks": 0, "deleted_logs": 0, "unassigned_tasks": 0}'::jsonb then
     raise exception 'FAIL t_removed_cannot_rejoin_by_link: keep-data result=%', j;
   end if;
   perform pg_temp.as_owner();
@@ -790,7 +791,7 @@ begin
   insert into public.work_logs (project_id, task_id, member, note) values (pa, c2, 'test-a', 'A 가 C 의 할 일에')
   returning id into la2;
   j2 := public.remove_member_preview('test-pa', 'test-c');
-  if j2 <> '{"deleted_tasks": 1, "deleted_logs": 2, "unassigned_tasks": 1}'::jsonb then
+  if j2 - array['deleted_votes', 'deleted_comments'] <> '{"deleted_tasks": 1, "deleted_logs": 2, "unassigned_tasks": 1}'::jsonb then
     raise exception 'FAIL t_remove_with_data_spares_others_logs: preview=%', j2;
   end if;
   perform pg_temp.as_owner();
@@ -1039,13 +1040,16 @@ begin
    where p.pronamespace = 'public'::regnamespace and p.provolatile = 's'
      and p.proname in ('team_tasks', 'team_members', 'team_logs', 'mylog_projects');
   if n <> 4 then raise exception 'FAIL t_team_functions_are_stable: stable functions=%', n; end if;
+  -- 논의 키 함수 10개(2026-12-03_discussions_2_keys.sql)는 discussions_test 가 본다
   select count(*) into n from pg_catalog.pg_proc p
-   where p.pronamespace = 'public'::regnamespace and (p.proname like 'mylog\_%' or p.proname like 'team\_%');
+   where p.pronamespace = 'public'::regnamespace and (p.proname like 'mylog\_%' or p.proname like 'team\_%')
+     and p.proname not like '%discussion%' and p.proname not in ('mylog_vote', 'mylog_comment', 'mylog_update_comment', 'mylog_delete_comment');
   if n <> 13 then
     raise exception 'FAIL t_team_functions_are_stable: mylog_/team_ functions=% (옛 서명이 남았거나 빠진 것이 있다)', n;
   end if;
   select count(*) into n from pg_catalog.pg_proc p
    where p.pronamespace = 'public'::regnamespace and (p.proname like 'mylog\_%' or p.proname like 'team\_%')
+     and p.proname not like '%discussion%' and p.proname not in ('mylog_vote', 'mylog_comment', 'mylog_update_comment', 'mylog_delete_comment')
      and p.prosecdef
      and has_function_privilege('anon', p.oid, 'execute')
      and has_function_privilege('authenticated', p.oid, 'execute')
