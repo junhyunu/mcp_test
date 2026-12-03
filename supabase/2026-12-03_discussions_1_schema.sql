@@ -46,7 +46,7 @@ create table public.discussions (
   id          bigint generated always as identity primary key,
   project_id  bigint not null references public.projects (id) on delete cascade,
   no          int not null check (no > 0),
-  title       text not null check (char_length(btrim(title)) >= 1 and char_length(title) <= 100),
+  title       text not null check (title ~ '[^[:space:]]' and char_length(title) <= 100),
   body        text not null default '' check (char_length(body) <= 1000),
   kind        text not null check (kind in ('의견', '찬반', '하나', '여러개')),
   due_at      timestamptz,
@@ -60,7 +60,7 @@ create table public.discussions (
   -- 닫은 사람의 프로필이 없어져도 논의 · 결론은 남긴다
   closed_by   text references public.members (github_id) on update cascade on delete set null,
   conclusion  text check (conclusion is null
-                          or (char_length(btrim(conclusion)) >= 1 and char_length(conclusion) <= 200)),
+                          or (conclusion ~ '[^[:space:]]' and char_length(conclusion) <= 200)),
   -- 닫힘과 결론은 함께 있거나 함께 없다
   constraint discussions_closed_has_conclusion check ((closed_at is null) = (conclusion is null)),
   constraint discussions_project_no_key unique (project_id, no),
@@ -77,7 +77,7 @@ create table public.discussion_options (
   id            bigint generated always as identity primary key,
   discussion_id bigint not null references public.discussions (id) on delete cascade,
   position      int not null check (position between 1 and 8),
-  label         text not null check (char_length(label) between 1 and 40 and label = btrim(label)),
+  label         text not null check (char_length(label) between 1 and 40 and label !~ '^[[:space:]]|[[:space:]]$'),
   constraint discussion_options_position_key unique (discussion_id, position),
   -- 표가 "그 논의의" 선택지만 가리키게 하는 외래 키용
   constraint discussion_options_discussion_id_id_key unique (discussion_id, id)
@@ -103,7 +103,7 @@ create table public.discussion_comments (
   id            bigint generated always as identity primary key,
   discussion_id bigint not null references public.discussions (id) on delete cascade,
   member        text not null references public.members (github_id) on update cascade on delete cascade,
-  body          text not null check (char_length(btrim(body)) >= 1 and char_length(body) <= 1000),
+  body          text not null check (body ~ '[^[:space:]]' and char_length(body) <= 1000),
   created_at    timestamptz not null default now(),
   edited_at     timestamptz
 );
@@ -178,9 +178,15 @@ begin
   return r;
 end $$;
 
+-- 앞뒤 공백 제거: 스페이스뿐 아니라 탭 · 줄바꿈 등 모든 공백 글자. null 은 ''
+create function public._disc_trim(p text) returns text
+language sql immutable set search_path = '' as $$
+  select regexp_replace(coalesce(p, ''), '^[[:space:]]+|[[:space:]]+$', '', 'g')
+$$;
+
 -- 올린 사람 또는 관리자만
 create function public._disc_require_manager(r public.discussions, p_me text, p_admin boolean) returns void
-language plpgsql immutable set search_path = '' as $$
+language plpgsql stable set search_path = '' as $$
 begin
   if not (coalesce(p_admin, false) or r.created_by = p_me) then
     raise exception '올린 사람이나 관리자만 할 수 있습니다';
@@ -188,37 +194,37 @@ begin
 end $$;
 
 create function public._disc_title(p_title text) returns text
-language plpgsql immutable set search_path = '' as $$
-declare v text := btrim(coalesce(p_title, ''));
+language plpgsql stable set search_path = '' as $$
+declare v text := public._disc_trim(p_title);
 begin
   if char_length(v) not between 1 and 100 then raise exception '제목은 1~100자로 적어 주세요'; end if;
   return v;
 end $$;
 
 create function public._disc_body(p_body text) returns text
-language plpgsql immutable set search_path = '' as $$
-declare v text := btrim(coalesce(p_body, ''));
+language plpgsql stable set search_path = '' as $$
+declare v text := public._disc_trim(p_body);
 begin
   if char_length(v) > 1000 then raise exception '내용은 1000자까지 적을 수 있습니다'; end if;
   return v;
 end $$;
 
 create function public._disc_comment_body(p_body text) returns text
-language plpgsql immutable set search_path = '' as $$
-declare v text := btrim(coalesce(p_body, ''));
+language plpgsql stable set search_path = '' as $$
+declare v text := public._disc_trim(p_body);
 begin
   if char_length(v) not between 1 and 1000 then raise exception '댓글은 1~1000자로 적어 주세요'; end if;
   return v;
 end $$;
 
--- 선택지 정리: 앞뒤 공백을 빼고 빈 칸은 버린다. 2~8개, 각 1~40자, 대소문자 무시 중복 금지
+-- 선택지 정리: 앞뒤 공백(탭 · 줄바꿈 포함)을 빼고 빈 칸은 버린다. 2~8개, 각 1~40자, 대소문자 무시 중복 금지
 create function public._disc_clean_options(p_options text[]) returns text[]
-language plpgsql immutable set search_path = '' as $$
+language plpgsql stable set search_path = '' as $$
 declare v text[];
 begin
-  v := array(select btrim(u.o)
+  v := array(select public._disc_trim(u.o)
                from unnest(coalesce(p_options, '{}'::text[])) with ordinality u(o, i)
-              where btrim(coalesce(u.o, '')) <> ''
+              where public._disc_trim(u.o) <> ''
               order by u.i);
   if cardinality(v) not between 2 and 8 then raise exception '선택지는 2~8개입니다'; end if;
   if exists (select 1 from unnest(v) x where char_length(x) > 40) then
@@ -243,8 +249,8 @@ end $$;
 
 -- 슬랙 대화 링크: 비어 있으면 null. https://<워크스페이스>.slack.com/ 으로 시작하고 500자 이하
 create function public._disc_slack(p_url text) returns text
-language plpgsql immutable set search_path = '' as $$
-declare v text := nullif(btrim(coalesce(p_url, '')), '');
+language plpgsql stable set search_path = '' as $$
+declare v text := nullif(public._disc_trim(p_url), '');
 begin
   if v is null then return null; end if;
   if char_length(v) > 500 or v !~ '^https://[a-z0-9-]+\.slack\.com/' then
@@ -356,6 +362,8 @@ declare
   r       public.discussions;
   v_key   text;
   v_opts  text[];
+  v_date  date;
+  v_txt   text;
 begin
   if p_patch is null or jsonb_typeof(p_patch) <> 'object' then
     raise exception '고칠 내용이 올바르지 않습니다';
@@ -370,11 +378,37 @@ begin
 
   if p_patch ? 'title' then r.title := public._disc_title(p_patch->>'title'); end if;
   if p_patch ? 'body' then r.body := public._disc_body(p_patch->>'body'); end if;
+  -- due: json null → 마감 없앰. 'YYYY-MM-DD' 글자만 받는다.
+  -- 지금 마감과 같은 날짜를 다시 보내면 그대로 둔다(마감이 지난 논의의 제목만 고칠 때 거절되지 않게)
   if p_patch ? 'due' then
-    r.due_at := public._disc_due((p_patch->>'due')::date);          -- json null → 마감 없앰
+    if jsonb_typeof(p_patch->'due') = 'null' then
+      r.due_at := null;
+    else
+      v_txt := p_patch->>'due';
+      if jsonb_typeof(p_patch->'due') <> 'string' or v_txt !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' then
+        raise exception '마감 날짜 형식이 올바르지 않습니다';
+      end if;
+      begin
+        v_date := v_txt::date;
+      exception when others then
+        raise exception '마감 날짜 형식이 올바르지 않습니다';
+      end;
+      if r.due_at is null or v_date <> (r.due_at at time zone 'Asia/Seoul')::date then
+        r.due_at := public._disc_due(v_date);
+      end if;
+    end if;
   end if;
+  -- task_no: json null → 연결 끊기. 0 이상의 정수(숫자 또는 숫자 글자)만 받는다
   if p_patch ? 'task_no' then
-    r.task_id := public._disc_task_id(p_pid, (p_patch->>'task_no')::int);   -- json null → 연결 끊기
+    if jsonb_typeof(p_patch->'task_no') = 'null' then
+      r.task_id := null;
+    else
+      v_txt := p_patch->>'task_no';
+      if jsonb_typeof(p_patch->'task_no') not in ('number', 'string') or v_txt !~ '^[0-9]{1,9}$' then
+        raise exception '할 일 번호가 올바르지 않습니다';
+      end if;
+      r.task_id := public._disc_task_id(p_pid, v_txt::int);
+    end if;
   end if;
   if p_patch ? 'slack_url' then r.slack_url := public._disc_slack(p_patch->>'slack_url'); end if;
 
@@ -472,7 +506,7 @@ begin
    where id = p_id;
 end $$;
 
--- 댓글 지우기: 내 댓글 또는 관리자. 닫힌 논의에서도 된다(관리자가 정리할 수 있게)
+-- 댓글 지우기: 내 댓글 또는 관리자. 닫힌 논의에서는 관리자만(댓글이 멈춘다. 관리자는 정리할 수 있게)
 create function public._disc_delete_comment(p_pid bigint, p_me text, p_id bigint) returns void
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -491,6 +525,7 @@ begin
     from public.discussion_comments c where c.id = p_id and c.discussion_id = r.id;
   if not found then raise exception '없는 댓글입니다'; end if;
   if v_author <> p_me and not v_admin then raise exception '내 댓글이나 관리자만 지울 수 있습니다'; end if;
+  if r.closed_at is not null and not v_admin then raise exception '닫힌 논의입니다'; end if;
   delete from public.discussion_comments where id = p_id;
 end $$;
 
@@ -499,7 +534,7 @@ create function public._disc_close(p_pid bigint, p_me text, p_no int, p_conclusi
 language plpgsql security definer set search_path = '' as $$
 declare
   v_admin boolean := public._disc_member_admin(p_pid, p_me);
-  v_text  text := btrim(coalesce(p_conclusion, ''));
+  v_text  text := public._disc_trim(p_conclusion);
   r       public.discussions;
 begin
   r := public._disc_lock(p_pid, p_no);
@@ -747,7 +782,7 @@ begin
 end $$;
 
 create function public.project_discussions(p_project text) returns jsonb
-language plpgsql security definer set search_path = '' as $$
+language plpgsql stable security definer set search_path = '' as $$
 declare
   v_pid bigint := public._project_id(p_project, false);
   v_me  text := public._require_me();
@@ -756,7 +791,7 @@ begin
 end $$;
 
 create function public.discussion_detail(p_project text, p_no int) returns jsonb
-language plpgsql security definer set search_path = '' as $$
+language plpgsql stable security definer set search_path = '' as $$
 declare
   v_pid bigint := public._project_id(p_project, false);
   v_me  text := public._require_me();
@@ -765,7 +800,7 @@ begin
 end $$;
 
 create function public.my_pending_discussions(p_project text) returns jsonb
-language plpgsql security definer set search_path = '' as $$
+language plpgsql stable security definer set search_path = '' as $$
 declare
   v_pid bigint := public._project_id(p_project, false);
   v_me  text := public._require_me();
@@ -787,6 +822,7 @@ revoke execute on function
   public._disc_assign_no(),
   public._disc_member_admin(bigint, text),
   public._disc_lock(bigint, int),
+  public._disc_trim(text),
   public._disc_require_manager(public.discussions, text, boolean),
   public._disc_title(text), public._disc_body(text), public._disc_comment_body(text),
   public._disc_clean_options(text[]), public._disc_due(date), public._disc_slack(text),
@@ -835,7 +871,7 @@ grant execute on function
 
 commit;
 
--- 적용 뒤 확인: 새 함수 36개. 웹용 12개만 authenticated = true, anon 은 모두 false
+-- 적용 뒤 확인: 새 함수 37개. 웹용 12개만 authenticated = true, anon 은 모두 false
 select p.proname                                                as function,
        has_function_privilege('authenticated', p.oid, 'execute') as authenticated_can_call,
        has_function_privilege('anon', p.oid, 'execute')          as anon_can_call

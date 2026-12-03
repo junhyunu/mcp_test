@@ -99,6 +99,8 @@ declare
   msg_body        constant text := '내용은 1000자까지 적을 수 있습니다';
   msg_comment     constant text := '댓글은 1~1000자로 적어 주세요';
   msg_slack       constant text := '슬랙 대화 링크(https://….slack.com/)만 넣을 수 있습니다';
+  msg_due_fmt     constant text := '마감 날짜 형식이 올바르지 않습니다';
+  msg_task_no     constant text := '할 일 번호가 올바르지 않습니다';
   -- 쓰기 · 읽기 웹 함수 12개. %1$L = slug, %2$s = 논의 번호, %3$s = 선택지 id, %4$s = 댓글 id
   web_calls constant text[] := array[
     $f$select public.create_discussion(%1$L, '침입', null, '의견', null, null, null, null)$f$,
@@ -130,7 +132,7 @@ declare
   d_b1 int; d_b2 int; d_b3 int; d_closed int; d_over int; d_voted int; d_soon int;
   id_one bigint; id_multi bigint; id_due bigint; id_b1 bigint; id_task bigint; id_edit bigint;
   o1 bigint; o2 bigint; o3 bigint; y1 bigint; y2 bigint; m1 bigint; m2 bigint; m3 bigint; q1 bigint;
-  c_d bigint; c_a bigint; c_b bigint; tmp bigint;
+  c_d bigint; c_a bigint; c_b bigint; c_due bigint; tmp bigint; dd date;
   ids_pa bigint[];
   q text; v text; j jsonb; r jsonb; i int;
 begin
@@ -397,6 +399,10 @@ begin
   perform pg_temp.as_owner();
   select array_agg(option_id)::text into v from public.discussion_votes where discussion_id = id_one and member = 'test-db';
   if v is distinct from format('{%s}', o2) then raise exception 'FAIL t_foreign_option: vote changed to %', v; end if;
+  -- 함수를 거치지 않아도(소유자 권한) 복합 외래 키가 다른 논의의 선택지를 막는다
+  perform pg_temp.must_fail('t_foreign_option (owner direct insert)',
+    format('insert into public.discussion_votes (discussion_id, option_id, member) values (%s, %s, %L)',
+           id_one, m1, 'test-da'));
 
   -- ------------------------------------------------------------
   -- t_locked_options : 표가 생긴 뒤에는 선택지를 못 바꾼다. 표가 없으면 바꾼다
@@ -438,12 +444,25 @@ begin
   perform pg_temp.as_owner();
   select id into id_due from public.discussions where project_id = pa and no = d_due;
   select id into q1 from public.discussion_options where discussion_id = id_due and position = 1;
-  update public.discussions set due_at = now() - interval '1 hour' where id = id_due;
+  update public.discussions set due_at = now() - interval '2 days' where id = id_due;
   perform pg_temp.as_user(ub);
   perform pg_temp.must_fail('t_due (vote)',
     format('select public.vote_discussion(%L, %s, array[%s]::bigint[])', 'test-dpa', d_due, q1), msg_due);
-  tmp := public.comment_discussion('test-dpa', d_due, '마감 뒤 댓글');
-  if tmp is null then raise exception 'FAIL t_due: comment after due returned null'; end if;
+  c_due := public.comment_discussion('test-dpa', d_due, '마감 뒤 댓글');
+  if c_due is null then raise exception 'FAIL t_due: comment after due returned null'; end if;
+  -- 지난 마감을 그대로 다시 보내며 제목만 고치면 된다. 다른 지난 날짜는 거절
+  perform pg_temp.as_owner();
+  select (due_at at time zone 'Asia/Seoul')::date into dd from public.discussions where id = id_due;
+  perform pg_temp.as_user(ua);
+  perform public.update_discussion('test-dpa', d_due, jsonb_build_object('title', '마감 논의 고침', 'due', dd));
+  perform pg_temp.as_owner();
+  select count(*) into n from public.discussions
+   where id = id_due and title = '마감 논의 고침' and due_at < now() and (due_at at time zone 'Asia/Seoul')::date = dd;
+  if n <> 1 then raise exception 'FAIL t_due: unchanged past due with title edit'; end if;
+  perform pg_temp.as_user(ua);
+  perform pg_temp.must_fail('t_due (다른 지난 날짜)',
+    format('select public.update_discussion(%L, %s, %L::jsonb)', 'test-dpa', d_due,
+           jsonb_build_object('due', v_today - 5)), msg_due_past);
 
   -- ------------------------------------------------------------
   -- t_close_reopen
@@ -469,8 +488,15 @@ begin
     format('select public.vote_discussion(%L, %s, array[%s]::bigint[])', 'test-dpa', d_due, q1), msg_closed);
   perform pg_temp.must_fail('t_close_reopen (닫힌 뒤 댓글)',
     format('select public.comment_discussion(%L, %s, %L)', 'test-dpa', d_due, '늦은 댓글'), msg_closed);
+  perform pg_temp.must_fail('t_close_reopen (닫힌 뒤 내 댓글 지우기)',
+    format('select public.delete_discussion_comment(%L, %s)', 'test-dpa', c_due), msg_closed);
   perform pg_temp.must_fail('t_close_reopen (B 다시 열기)',
     format('select public.reopen_discussion(%L, %s, null, true)', 'test-dpa', d_due), msg_manager);
+  perform pg_temp.as_user(ua);
+  perform public.delete_discussion_comment('test-dpa', c_due);       -- 관리자는 닫힌 뒤에도 지운다
+  perform pg_temp.as_owner();
+  select count(*) into n from public.discussion_comments where id = c_due;
+  if n <> 0 then raise exception 'FAIL t_close_reopen: admin delete on closed discussion'; end if;
   perform pg_temp.as_user(ua);
   perform pg_temp.must_fail('t_close_reopen (닫힌 뒤 고치기)',
     format('select public.update_discussion(%L, %s, %L::jsonb)', 'test-dpa', d_due, '{"title": "x"}'), msg_closed);
@@ -629,6 +655,35 @@ begin
   perform pg_temp.must_fail('t_validation (고치기 제목 101자)',
     format('select public.update_discussion(%L, %s, %L::jsonb)', 'test-dpa', d_edit,
            jsonb_build_object('title', repeat('가', 101))), msg_title);
+  -- 고치기의 마감 · 할 일 번호는 형식이 틀리면 알아보기 쉬운 문구로 거절한다
+  foreach q in array array['{"due": ""}', '{"due": "abc"}', '{"due": "2026-02-30"}', '{"due": 5}',
+                           '{"due": "2026-1-5"}'] loop
+    perform pg_temp.must_fail('t_validation (마감 형식 ' || q || ')',
+      format('select public.update_discussion(%L, %s, %L::jsonb)', 'test-dpa', d_edit, q), msg_due_fmt);
+  end loop;
+  foreach q in array array['{"task_no": ""}', '{"task_no": "abc"}', '{"task_no": 1.5}', '{"task_no": -1}',
+                           '{"task_no": true}', '{"task_no": 99999999999}'] loop
+    perform pg_temp.must_fail('t_validation (할 일 번호 형식 ' || q || ')',
+      format('select public.update_discussion(%L, %s, %L::jsonb)', 'test-dpa', d_edit, q), msg_task_no);
+  end loop;
+  -- 탭 · 줄바꿈만 있는 글은 빈 글이다
+  perform pg_temp.must_fail('t_validation (제목 탭 · 줄바꿈)',
+    format('select public.create_discussion(%L, %L, null, %L, null, null, null, null)',
+           'test-dpa', E'\t\n \r', '의견'), msg_title);
+  perform pg_temp.must_fail('t_validation (선택지 탭 · 줄바꿈은 빈 칸)',
+    format('select public.create_discussion(%L, %L, null, %L, %L::text[], null, null, null)',
+           'test-dpa', 'x', '하나', array['가', E'\t\n']), msg_opt_count);
+  perform pg_temp.must_fail('t_validation (댓글 탭 · 줄바꿈)',
+    format('select public.comment_discussion(%L, %s, %L)', 'test-dpa', d_edit, E' \n\t'), msg_comment);
+  perform pg_temp.must_fail('t_validation (결론 탭 · 줄바꿈)',
+    format('select public.close_discussion(%L, %s, %L)', 'test-dpa', d_edit, E'\n\t '), msg_conclusion);
+  n := public.create_discussion('test-dpa', E'\t앞뒤 공백\n', null, '여러개', array[E'\n가\t', ' 나 '], null, null, null);
+  perform pg_temp.as_owner();
+  select d.title || '|' || array_agg(o.label order by o.position)::text into v
+    from public.discussions d join public.discussion_options o on o.discussion_id = d.id
+   where d.project_id = pa and d.no = n group by d.title;
+  if v is distinct from '앞뒤 공백|{가,나}' then raise exception 'FAIL t_validation: trimmed=%', v; end if;
+  perform pg_temp.as_user(ua);
   -- 테이블 제약도 같은 규칙을 지킨다(함수 검사와 이중)
   perform pg_temp.as_owner();
   perform pg_temp.must_fail('t_validation (테이블: 제목 101자)',
@@ -637,6 +692,9 @@ begin
   perform pg_temp.must_fail('t_validation (테이블: 슬랙)',
     format('insert into public.discussions (project_id, title, kind, created_by, slack_url) values (%s, %L, %L, %L, %L)',
            pa, 'x', '의견', 'test-da', 'https://evil.com/slack.com/'));
+  perform pg_temp.must_fail('t_validation (테이블: 탭 · 줄바꿈 제목)',
+    format('insert into public.discussions (project_id, title, kind, created_by) values (%s, %L, %L, %L)',
+           pa, E'\t\n', '의견', 'test-da'));
   perform pg_temp.must_fail('t_validation (테이블: 결론 없이 닫힘)',
     format('update public.discussions set closed_at = now() where id = %s', id_edit));
 
