@@ -1,15 +1,9 @@
 import Link from "next/link";
-import { dueLabel, KIND_LABEL, type DueTone, type PendingDiscussion } from "@/lib/discussions";
+import { dueLabel, KIND_LABEL, type PendingDiscussion } from "@/lib/discussions";
 import { Panel } from "@/components/dash/panel";
+import { DUE_TONE } from "@/components/discuss/bits";
 
 const MAX_ROWS = 3;
-// 마감 표시 색: 오늘 마감 주황 굵게, 마감 지남(목록을 읽은 뒤 지난 경우) 빨강 굵게, 나머지 보조 글자
-const DUE_TONE: Record<DueTone, string> = {
-  urgent: "font-semibold text-st-doing",
-  over: "font-semibold text-danger",
-  calm: "text-text-2",
-  none: "text-text-2",
-};
 
 /**
  * 대시보드 "투표 기다리는 논의": 내가 아직 투표 안 한 진행 중 논의가 있을 때만 보인다 (없으면 아무것도 그리지 않는다).
