@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import { loadKeys, loadProject, loadProjects } from "@/lib/data";
+import { loadKeys, loadPendingDiscussions, loadProject, loadProjects } from "@/lib/data";
 import { requireProject } from "@/lib/guard";
 import { pathWithQuery } from "@/lib/next-path";
 import { originFrom } from "@/lib/origin";
@@ -18,7 +18,7 @@ export default async function ProjectSettingsPage({ params, searchParams }: Page
   const [{ slug }, query] = await Promise.all([params, searchParams]);
   const { viewer, project, members, tasks, logs } = await requireProject(slug, pathWithQuery(`/p/${slug}/settings`, query));
   const me = project.me;
-  const [projects, keys, h] = await Promise.all([loadProjects(), loadKeys(), headers()]);
+  const [projects, keys, pending, h] = await Promise.all([loadProjects(), loadKeys(), loadPendingDiscussions(project.slug), headers()]);
 
   const origin = originFrom({
     origin: h.get("origin"),
@@ -32,6 +32,7 @@ export default async function ProjectSettingsPage({ params, searchParams }: Page
       viewer={viewer}
       project={{ slug: project.slug, name: project.name, description: project.description, isAdmin: me.is_admin, role: me.role }}
       projects={projects}
+      pendingCount={pending.length}
       url={`${origin}/p/${project.slug}`}
       hasKey={keys.some((k) => !k.revoked_at)}
       block={leaveBlock(me, members)}

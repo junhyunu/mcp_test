@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { loadProject, loadProjects } from "@/lib/data";
+import { loadPendingDiscussions, loadProject, loadProjects } from "@/lib/data";
 import { requireProject } from "@/lib/guard";
 import { pathWithQuery } from "@/lib/next-path";
 import { myToday } from "@/lib/dashboard";
@@ -9,6 +9,7 @@ import { KpiDue, KpiProgress } from "@/components/dash/team-panels";
 import { RecentFeed } from "@/components/dash/recent-feed";
 import { TeamTasks } from "@/components/dash/team-tasks";
 import { InviteNudge } from "@/components/members/invite-nudge";
+import { PendingDiscussions } from "@/components/dash/pending-discussions";
 
 export async function generateMetadata({ params }: PageProps<"/p/[slug]">): Promise<Metadata> {
   const { slug } = await params;
@@ -22,20 +23,23 @@ export default async function ProjectDashboard({ params, searchParams }: PagePro
   const { due } = query;
   // 로그인 뒤 이 화면(쿼리 포함)으로 돌아오게
   const { viewer, project, members, tasks, logs, today } = await requireProject(slug, pathWithQuery(`/p/${slug}`, query));
-  const projects = await loadProjects();
+  const [projects, pending] = await Promise.all([loadProjects(), loadPendingDiscussions(project.slug)]);
+  const now = new Date();
   const me = project.me;
   const mine = myToday(tasks, me.github_id, today);
   const dueFilter = due === "7";
   const activeCount = members.filter((m) => !m.left).length;
   // 갓 만든 프로젝트: 관리자에게만, 팀원이 나 혼자일 때 팀 패널 자리에 초대 안내 (2명이 되면 사라진다)
   const nudge = me.is_admin && activeCount === 1;
+  // 진행률 칸 위에 쌓는 카드: 투표 기다리는 논의(있을 때만) · 초대 안내
+  const sideStack = nudge || pending.length > 0;
 
   const todayLabel = new Intl.DateTimeFormat("ko-KR", {
     timeZone: "Asia/Seoul",
     month: "long",
     day: "numeric",
     weekday: "long",
-  }).format(new Date());
+  }).format(now);
 
   return (
     <>
@@ -43,6 +47,7 @@ export default async function ProjectDashboard({ params, searchParams }: PagePro
         viewer={viewer}
         project={{ slug: project.slug, name: project.name, isAdmin: me.is_admin }}
         projects={projects}
+        pendingCount={pending.length}
       />
 
       <main className="mx-auto max-w-[1440px] px-4 pb-16 pt-5 sm:px-6">
@@ -69,9 +74,10 @@ export default async function ProjectDashboard({ params, searchParams }: PagePro
               today={today}
             />
           </div>
-          {nudge ? (
+          {sideStack ? (
             <div className="flex min-w-0 flex-col gap-2 lg:col-span-3 lg:row-span-2 [&>section:last-child]:flex-1">
-              <InviteNudge slug={project.slug} />
+              <PendingDiscussions slug={project.slug} items={pending} now={now} />
+              {nudge && <InviteNudge slug={project.slug} />}
               <KpiProgress tasks={tasks} />
             </div>
           ) : (

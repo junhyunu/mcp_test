@@ -5,7 +5,7 @@ import { ThemeToggle } from "@/components/theme-toggle";
 import { UserMenu, type MenuLink } from "@/components/user-menu";
 import { ProjectSwitcher, type SwitcherProject } from "@/components/project-switcher";
 
-type Section = "members" | "settings";
+type Section = "discuss" | "members" | "settings";
 
 type TopBarProps = {
   viewer: Viewer;
@@ -15,22 +15,34 @@ type TopBarProps = {
   projects?: SwitcherProject[];
   /** 프로젝트 안 지금 보는 화면 (그 링크를 진하게) */
   section?: Section;
+  /** 프로젝트 안에서만: 내가 아직 투표 안 한 논의 수 ("논의" 옆 숫자) */
+  pendingCount?: number;
   /** 로그인 화면 자신: 로그인 버튼을 숨긴다 */
   hideLogin?: boolean;
 };
 
+// 상단 바 글자 링크 (논의 · 설정 · 관리): 테두리 없이 글자만, 지금 화면은 진하게 + 옅은 바탕.
+// 누르는 자리 휴대폰 44px · PC 40px
+const linkClass = (current: boolean) =>
+  `inline-flex h-11 shrink-0 items-center gap-1.5 rounded px-2.5 text-[13px] hover:bg-panel-hover hover:text-text sm:h-10 ${
+    current ? "bg-panel-hover font-semibold text-text" : "text-text-2"
+  }`;
+
 // 모든 화면 공통 상단 바
-export function TopBar({ viewer, project, projects = [], section, hideLogin = false }: TopBarProps) {
+// PC 프로젝트 안: 논의 · 설정 · 관리(팀원) · 이름 메뉴 · 모드. 휴대폰: 논의 · 이름 메뉴(설정 · 관리 포함) · 모드
+// 프로젝트 밖: 이름 메뉴(또는 로그인) · 모드
+export function TopBar({ viewer, project, projects = [], section, pendingCount = 0, hideLogin = false }: TopBarProps) {
   const me = viewer.kind === "member" ? viewer : undefined;
 
-  // 프로젝트 안 링크: 관리자는 관리(팀원 · 할 일 · 작업 기록 탭), 아니면 팀원 — 같은 화면이다. 그리고 설정.
+  // 프로젝트 안 링크: 설정, 그리고 관리자는 관리(팀원 · 할 일 · 작업 기록 탭), 아니면 팀원 — 같은 화면이다.
   // 좁은 화면에서는 이름 메뉴 안으로
-  const projectLinks: (MenuLink & { key: Section; strong?: boolean })[] = project
+  const projectLinks: (MenuLink & { key: Section })[] = project
     ? [
-        { key: "members", href: `/p/${project.slug}/members`, label: project.isAdmin ? "관리" : "팀원", strong: project.isAdmin },
         { key: "settings", href: `/p/${project.slug}/settings`, label: "설정" },
+        { key: "members", href: `/p/${project.slug}/members`, label: project.isAdmin ? "관리" : "팀원" },
       ]
     : [];
+  const pending = Math.max(0, Math.floor(pendingCount));
 
   return (
     <header className="nav-material sticky top-0 z-20 border-b border-panel-line">
@@ -62,35 +74,35 @@ export function TopBar({ viewer, project, projects = [], section, hideLogin = fa
           </>
         )}
 
-        <nav aria-label="주요 메뉴" className="ml-auto flex shrink-0 items-center gap-0 pl-1 sm:gap-1.5">
-          {projectLinks.length > 0 && me && (
-            <div className="hidden items-center gap-1 sm:flex">
-              {projectLinks.map((l) =>
-                l.strong ? (
-                  <Link
-                    key={l.key}
-                    href={l.href}
-                    aria-current={section === l.key ? "page" : undefined}
-                    className="btn-ghost h-10 min-h-10 px-3 aria-[current=page]:bg-panel-hover"
+        <nav aria-label="주요 메뉴" className="ml-auto flex shrink-0 items-center gap-0 pl-1 sm:gap-1">
+          {project && me && (
+            <>
+              {/* 논의: 휴대폰에서도 상단 바에. 숫자는 서버가 그려 오므로 나중에 끼어들어 밀리지 않는다 (알림 영역으로 읽지 않는다) */}
+              <Link
+                href={`/p/${project.slug}/discuss`}
+                aria-current={section === "discuss" ? "page" : undefined}
+                aria-label={pending > 0 ? `논의, 투표 기다림 ${pending}개` : undefined}
+                className={linkClass(section === "discuss")}
+              >
+                논의
+                {pending > 0 && (
+                  <span
+                    aria-hidden
+                    className="num inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-accent-bg px-[5px] text-[11px] font-bold leading-none text-white"
                   >
+                    {pending > 99 ? "99+" : pending}
+                  </span>
+                )}
+              </Link>
+              <div className="hidden items-center gap-1 sm:flex">
+                {projectLinks.map((l) => (
+                  <Link key={l.key} href={l.href} aria-current={section === l.key ? "page" : undefined} className={linkClass(section === l.key)}>
                     {l.label}
                   </Link>
-                ) : (
-                  <Link
-                    key={l.key}
-                    href={l.href}
-                    aria-current={section === l.key ? "page" : undefined}
-                    className={`inline-flex h-10 items-center rounded px-2.5 text-[13px] hover:bg-panel-hover hover:text-text ${
-                      section === l.key ? "font-semibold text-text" : "text-text-2"
-                    }`}
-                  >
-                    {l.label}
-                  </Link>
-                ),
-              )}
-            </div>
+                ))}
+              </div>
+            </>
           )}
-          <ThemeToggle />
           {viewer.kind === "guest" ? (
             !hideLogin && (
               <Link href="/login" className="btn-primary h-11 min-h-11 sm:h-10 sm:min-h-10">
@@ -112,6 +124,7 @@ export function TopBar({ viewer, project, projects = [], section, hideLogin = fa
               )}
             </>
           )}
+          <ThemeToggle />
         </nav>
       </div>
     </header>

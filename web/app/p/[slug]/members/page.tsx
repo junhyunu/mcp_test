@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import { loadAdminInvites, loadProject, loadProjects } from "@/lib/data";
+import { loadAdminInvites, loadPendingDiscussions, loadProject, loadProjects } from "@/lib/data";
 import { requireProject } from "@/lib/guard";
 import { pathWithQuery } from "@/lib/next-path";
 import { originFrom } from "@/lib/origin";
@@ -39,8 +39,9 @@ export default async function MembersPage({ params, searchParams }: PageProps<"/
   const isAdmin = me.is_admin;
   // 모르는 값 · 관리자가 아닌 사람의 tasks/logs 는 팀원 탭. 초대 창(?invite=1)은 팀원 탭에서
   const tab = manageTab(query.tab, isAdmin, query.invite === "1");
-  const [projects, invites, h] = await Promise.all([
+  const [projects, pending, invites, h] = await Promise.all([
     loadProjects(),
+    loadPendingDiscussions(project.slug),
     isAdmin ? loadAdminInvites(project.id) : Promise.resolve(null),
     headers(),
   ]);
@@ -134,6 +135,7 @@ export default async function MembersPage({ params, searchParams }: PageProps<"/
         project={{ slug: project.slug, name: project.name, isAdmin }}
         projects={projects}
         section="members"
+        pendingCount={pending.length}
       />
       <InviteProvider slug={project.slug} link={link} now={now.toISOString()} defaultOpen={query.invite === "1"}
         canInvite={isAdmin}

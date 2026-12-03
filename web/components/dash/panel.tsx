@@ -10,7 +10,7 @@ export function Panel({
   children,
 }: {
   id: string;
-  label: string;
+  label: React.ReactNode;
   aside?: React.ReactNode;
   className?: string;
   /** 제목 줄에 더할 클래스 (예: 좁은 화면에서 두 줄로 flex-wrap) */

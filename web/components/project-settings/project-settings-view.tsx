@@ -12,6 +12,7 @@ export function ProjectSettingsView({
   viewer,
   project,
   projects,
+  pendingCount,
   url,
   hasKey,
   block,
@@ -20,6 +21,8 @@ export function ProjectSettingsView({
   viewer: Extract<Viewer, { kind: "member" }>;
   project: { slug: string; name: string; description: string | null; isAdmin: boolean; role: string };
   projects: ProjectCard[];
+  /** 내가 아직 투표 안 한 논의 수 (상단 바 "논의" 숫자) */
+  pendingCount: number;
   /** 이 프로젝트 대시보드의 전체 주소 */
   url: string;
   /** 폐기하지 않은 Claude 연결 키가 있는가 */
@@ -34,6 +37,7 @@ export function ProjectSettingsView({
         project={{ slug: project.slug, name: project.name, isAdmin: project.isAdmin }}
         projects={projects}
         section="settings"
+        pendingCount={pendingCount}
       />
       <main className="mx-auto max-w-[1040px] px-4 pb-16 pt-4 sm:px-6 sm:pt-6">
         <header className="flex min-h-11 items-center">
