@@ -31,8 +31,6 @@ export default async function ProjectDashboard({ params, searchParams }: PagePro
   const activeCount = members.filter((m) => !m.left).length;
   // 갓 만든 프로젝트: 관리자에게만, 팀원이 나 혼자일 때 팀 패널 자리에 초대 안내 (2명이 되면 사라진다)
   const nudge = me.is_admin && activeCount === 1;
-  // 진행률 칸 위에 쌓는 카드: 투표 기다리는 논의(있을 때만) · 초대 안내
-  const sideStack = nudge || pending.length > 0;
 
   const todayLabel = new Intl.DateTimeFormat("ko-KR", {
     timeZone: "Asia/Seoul",
@@ -61,6 +59,9 @@ export default async function ProjectDashboard({ params, searchParams }: PagePro
           </p>
         </header>
 
+        {/* 투표 기다리는 논의: 있을 때만 격자 위 한 줄 */}
+        <PendingDiscussions slug={project.slug} items={pending} now={now} />
+
         {/* 노트북: 12칸 격자 · 태블릿: 2열 · 휴대폰: 1열 (내 오늘 → 숫자 → 팀) */}
         <div className="grid grid-cols-1 gap-2 md:grid-cols-2 lg:grid-cols-12">
           <div className="md:col-span-2 lg:col-span-5 lg:row-span-2 lg:self-stretch [&>section]:h-full">
@@ -74,10 +75,9 @@ export default async function ProjectDashboard({ params, searchParams }: PagePro
               today={today}
             />
           </div>
-          {sideStack ? (
+          {nudge ? (
             <div className="flex min-w-0 flex-col gap-2 lg:col-span-3 lg:row-span-2 [&>section:last-child]:flex-1">
-              <PendingDiscussions slug={project.slug} items={pending} now={now} />
-              {nudge && <InviteNudge slug={project.slug} />}
+              <InviteNudge slug={project.slug} />
               <KpiProgress tasks={tasks} />
             </div>
           ) : (
