@@ -130,7 +130,8 @@ const MSG = {
 /** 글자 수: DB char_length 처럼 코드 포인트로 센다 (이모지 하나 = 1) */
 const len = (s: string) => [...s].length;
 const SLACK_RE = /^https:\/\/[a-z0-9-]+\.slack\.com\//;
-const INT_MAX = 2_147_483_647;
+/** 할 일 번호는 9자리까지 (DB 고치기 함수가 ^[0-9]{1,9}$ 만 받는다) */
+export const TASK_NO_MAX = 999_999_999;
 
 export type DiscussionInput = {
   title: string;
@@ -143,6 +144,18 @@ export type DiscussionInput = {
   taskNo: number | null;
   slackUrl: string | null;
 };
+
+/** 올리기 폼에서 받은 값 그대로 (폼 다시 채우기용). 선택지는 option_1, option_2 … (1부터, 받은 순서 · 빈 칸 포함) */
+export function discussionFormValues(form: FormData): Record<string, string> {
+  const str = (k: string) => {
+    const v = form.get(k);
+    return typeof v === "string" ? v : "";
+  };
+  const values: Record<string, string> = {};
+  for (const k of ["title", "body", "kind", "due_choice", "due_date", "task_no", "slack_url"]) values[k] = str(k);
+  form.getAll("option").forEach((v, i) => (values[`option_${i + 1}`] = typeof v === "string" ? v : ""));
+  return values;
+}
 
 /**
  * 논의 올리기 폼 → 보낼 값. 규칙 · 문구는 DB(_disc_create)와 같다.
@@ -168,14 +181,8 @@ export function parseDiscussionForm(
 ):
   | { ok: true; value: DiscussionInput }
   | { ok: false; error: string; values: Record<string, string> } {
-  const str = (k: string) => {
-    const v = form.get(k);
-    return typeof v === "string" ? v : "";
-  };
   const rawOptions = form.getAll("option").map((v) => (typeof v === "string" ? v : ""));
-  const values: Record<string, string> = {};
-  for (const k of ["title", "body", "kind", "due_choice", "due_date", "task_no", "slack_url"]) values[k] = str(k);
-  rawOptions.forEach((v, i) => (values[`option_${i + 1}`] = v));
+  const values = discussionFormValues(form);
   const fail = (error: string) => ({ ok: false as const, error, values });
 
   const title = values.title.trim();
@@ -204,9 +211,9 @@ export function parseDiscussionForm(
   let taskNo: number | null = null;
   const t = values.task_no.trim();
   if (t !== "") {
-    const m = /^#?(\d{1,10})$/.exec(t);
+    const m = /^#?(\d{1,9})$/.exec(t);
     const n = m ? Number(m[1]) : NaN;
-    if (!Number.isInteger(n) || n < 1 || n > INT_MAX) return fail(MSG.taskNo);
+    if (!Number.isInteger(n) || n < 1 || n > TASK_NO_MAX) return fail(MSG.taskNo);
     taskNo = n;
   }
 

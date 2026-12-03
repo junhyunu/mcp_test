@@ -141,7 +141,9 @@ test("parse_slack_url", () => {
 test("parse_task_no", () => {
   assert.equal((r => r.ok && r.value.taskNo)(parseDiscussionForm(form({ ...base, task_no: "#03" }), TODAY)), 3);
   assert.equal((r => r.ok && r.value.taskNo)(parseDiscussionForm(form({ ...base, task_no: " " }), TODAY)), null);
-  for (const bad of ["0", "-1", "1.5", "abc", "99999999999"]) {
+  assert.equal((r => r.ok && r.value.taskNo)(parseDiscussionForm(form({ ...base, task_no: "999999999" }), TODAY)), 999999999);
+  // DB 고치기 함수가 ^[0-9]{1,9}$ 만 받으므로 10자리부터 거절
+  for (const bad of ["0", "-1", "1.5", "abc", "1000000000", "#1234567890", "99999999999"]) {
     const r = parseDiscussionForm(form({ ...base, task_no: bad }), TODAY);
     assert.equal(r.ok ? null : r.error, "할 일 번호가 올바르지 않습니다", bad);
   }
