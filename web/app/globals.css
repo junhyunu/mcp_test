@@ -313,3 +313,19 @@ dialog.sheet::backdrop {
     transform: translateY(-4px) scale(0.98);
   }
 }
+
+/* 버튼 오른쪽 끝에 붙어 여는 메뉴 (행 끝 ⋯). 위로 뒤집혀 열리면 아래에서 살짝 올라온다 */
+.menu-in-end {
+  animation: menu-in 140ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  transform-origin: top right;
+}
+.menu-in-end[data-up] {
+  animation-name: menu-in-up;
+  transform-origin: bottom right;
+}
+@keyframes menu-in-up {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+}

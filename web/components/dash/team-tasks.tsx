@@ -16,7 +16,7 @@ import {
 import { displayName, shortDate, STATUS_DOT, STATUS_LIST, taskNo } from "@/lib/ui";
 import { Empty, Panel } from "@/components/dash/panel";
 import { FilterMenu } from "@/components/dash/filter-menu";
-import { TaskRowActions } from "@/components/dash/row-actions";
+import { TaskRowMenu } from "@/components/dash/row-actions";
 import { StatusSelect, StatusText } from "@/components/dash/task-row";
 
 const FILTERS: TaskFilter[] = ["전체", ...STATUS_LIST, "마감 7일"];
@@ -131,21 +131,39 @@ export function TeamTasks({
         // 빈 상태는 넓은 표 밖에서, 화면 너비 안에 보이게
         <Empty>{empty}</Empty>
       ) : (
-        <table className="w-full min-w-[560px] border-collapse text-[13px]">
-          <thead className="sticky top-0 bg-panel">
-            <tr className="text-left text-[11px] font-semibold tracking-[0.08em] text-text-2">
-              <th scope="col" className="w-20 border-b border-panel-line px-3 py-2 font-semibold">번호</th>
-              <th scope="col" className="border-b border-panel-line px-2 py-2 font-semibold">할 일</th>
-              <th scope="col" className="w-16 border-b border-panel-line px-2 py-2 font-semibold">직군</th>
-              <th scope="col" className="w-28 border-b border-panel-line px-2 py-2 font-semibold">담당</th>
-              <th scope="col" className="w-16 border-b border-panel-line px-2 py-2 font-semibold">마감</th>
-              <th scope="col" className="w-44 border-b border-panel-line px-3 py-2 font-semibold">상태</th>
-            </tr>
-          </thead>
-          <tbody>
-            {visible.map((t) => {
+        <>
+          {/* 휴대폰(<640px): 두 줄 목록. 표는 sm 부터. 둘 중 하나만 보이고(display:none) 화면 읽기에도 하나만 읽힌다 */}
+          <ul aria-label="팀 할 일 목록" className="sm:hidden">
+            {visible.map((t) => (
+              <TaskListRow
+                key={`${t.id}|${t.status}|${t.title}|${t.due_date}`}
+                slug={slug}
+                task={t}
+                logs={logs}
+                me={me}
+                today={today}
+                assigneeName={name(t.assignee)}
+              />
+            ))}
+          </ul>
+          <table className="hidden w-full min-w-[560px] table-fixed border-collapse text-[13px] sm:table">
+            <thead className="sticky top-0 z-[1] bg-panel">
+              <tr className="text-left text-[11px] font-semibold tracking-[0.08em] text-text-2">
+                <th scope="col" className="w-20 border-b border-panel-line px-3 py-2 font-semibold">번호</th>
+                <th scope="col" className="border-b border-panel-line px-2 py-2 font-semibold">할 일</th>
+                <th scope="col" className="w-16 border-b border-panel-line px-2 py-2 font-semibold">직군</th>
+                <th scope="col" className="w-28 border-b border-panel-line px-2 py-2 font-semibold">담당</th>
+                <th scope="col" className="w-16 border-b border-panel-line px-2 py-2 font-semibold">마감</th>
+                <th scope="col" className="w-24 border-b border-panel-line px-2 py-2 font-semibold">상태</th>
+                <th scope="col" className="w-12 border-b border-panel-line py-2 pr-2">
+                  <span className="sr-only">메뉴</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {visible.map((t) => {
                 const mine = !!me && t.assignee === me;
-                const overdue = t.due_date && t.status !== "완료" && t.due_date < today;
+                const overdue = isOverdue(t, today);
                 return (
                   <tr key={`${t.id}|${t.status}|${t.title}|${t.due_date}`} className="group/row row-hover border-b border-line-3 last:border-b-0">
                     <td className="num whitespace-nowrap px-3 py-2 text-[12px] text-text-3">
@@ -169,26 +187,96 @@ export function TeamTasks({
                     <td className={`num px-2 py-2 text-[12px] ${overdue ? "font-semibold text-danger" : "text-text-2"}`}>
                       {t.due_date ? shortDate(t.due_date) : "—"}
                     </td>
-                    <td className="px-3 py-1.5">
-                      {/* 점 · 글자 시작점은 모든 줄이 같다. 내 것만 글자 뒤에 작은 화살표(고르기) + 끝에 수정 · 삭제 */}
-                      {mine ? (
-                        <span className="flex items-center gap-1">
-                          <StatusSelect slug={slug} task={t} />
-                          <span className="ml-auto">
-                            <TaskRowActions slug={slug} task={t} logs={logs} me={me!} />
-                          </span>
-                        </span>
-                      ) : (
-                        <StatusText status={t.status} />
-                      )}
+                    <td className="px-2 py-1.5">
+                      {/* 점 · 글자 시작점은 모든 줄이 같다. 내 것만 글자 뒤에 작은 화살표(고르기) */}
+                      {mine ? <StatusSelect slug={slug} task={t} /> : <StatusText status={t.status} />}
+                    </td>
+                    <td className="py-1.5 pr-2 text-right">
+                      {/* 내 것만 ⋯ (수정 · 삭제). 남의 줄은 비워 둔다 */}
+                      {mine && <TaskRowMenu slug={slug} task={t} logs={logs} me={me!} />}
                     </td>
                   </tr>
                 );
               })}
-          </tbody>
-        </table>
+            </tbody>
+          </table>
+        </>
       )}
     </Panel>
+  );
+}
+
+const isOverdue = (t: Task, today: string) => !!t.due_date && t.status !== "완료" && t.due_date < today;
+
+/*
+ * 휴대폰 한 줄 (두 줄 모양). 첫 줄: 상태 점 · 번호 · 제목(두 줄까지) · ⋯(내 것만)
+ * 둘째 줄(제목 시작점에 맞춤): 직군 · 담당 · 마감 + 끝에 상태(내 것은 고르기).
+ * 화면 읽기 순서는 제목 → 번호 → 직군 · 담당 · 마감 → 상태 → 메뉴 (격자 자리로 보이는 순서를 따로 잡는다)
+ */
+function TaskListRow({
+  slug,
+  task: t,
+  logs,
+  me,
+  today,
+  assigneeName,
+}: {
+  slug: string;
+  task: Task;
+  logs: WorkLog[];
+  me?: string;
+  today: string;
+  assigneeName: string;
+}) {
+  const mine = !!me && t.assignee === me;
+  const overdue = isOverdue(t, today);
+  return (
+    <li className="group/row row-line grid grid-cols-[2.875rem_minmax(0,1fr)_auto] items-start gap-x-1 py-2.5 pl-3 pr-3 [--inset:12px]">
+      <p className="col-start-2 row-start-1 line-clamp-2 break-keep text-[14px] font-medium leading-5 text-text [overflow-wrap:anywhere]">
+        {t.title}
+      </p>
+      <span className="num col-start-1 row-start-1 flex h-5 items-center gap-2 whitespace-nowrap text-[12px] text-text-2">
+        <span aria-hidden className={`size-1.5 shrink-0 rounded-full ${STATUS_DOT[t.status]}`} />
+        {taskNo(t.no)}
+      </span>
+      <div className="col-span-2 col-start-2 row-start-2 mt-1 flex min-h-7 items-center gap-3">
+        <p className="flex min-w-0 flex-1 items-center text-[12px] text-text-2">
+          <span className="shrink-0">
+            <span className="sr-only">직군 </span>
+            {t.role}
+          </span>
+          <Dot />
+          <span className="min-w-0 truncate">
+            <span className="sr-only">담당 </span>
+            {mine ? <span className="font-semibold text-accent">나</span> : assigneeName}
+          </span>
+          <Dot />
+          <span className={`shrink-0 whitespace-nowrap ${overdue ? "font-semibold text-danger" : ""}`}>
+            {t.due_date ? (
+              <>
+                마감 <span className="num">{shortDate(t.due_date)}</span>
+              </>
+            ) : (
+              "마감 없음"
+            )}
+          </span>
+        </p>
+        <span className="flex shrink-0 items-center">{mine ? <StatusSelect slug={slug} task={t} /> : <StatusText status={t.status} />}</span>
+      </div>
+      {mine && (
+        <span className="col-start-3 row-start-1 -mr-3 flex h-5 items-center">
+          <TaskRowMenu slug={slug} task={t} logs={logs} me={me!} />
+        </span>
+      )}
+    </li>
+  );
+}
+
+function Dot() {
+  return (
+    <span aria-hidden className="shrink-0 px-1.5 text-text-3">
+      ·
+    </span>
   );
 }
 
