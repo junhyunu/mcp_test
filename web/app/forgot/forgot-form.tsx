@@ -21,7 +21,7 @@ export function ForgotForm({ next }: { next: string }) {
 
   if (sent) {
     return (
-      <div className="flex flex-col gap-3 px-5 pb-5 pt-4">
+      <div className="flex flex-col gap-3 px-5 pb-5 pt-6">
         <div role="status" className="flex gap-2 rounded bg-fill px-3 py-2.5 text-[13px]">
           <svg aria-hidden viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" className="mt-0.5 shrink-0 text-st-done">
             <rect x="1.75" y="3.25" width="12.5" height="9.5" rx="1.5" />
@@ -52,7 +52,7 @@ export function ForgotForm({ next }: { next: string }) {
   }
 
   return (
-    <form action={action} className="flex flex-col gap-3 px-5 pb-5 pt-4">
+    <form action={action} className="flex flex-col px-5 pb-5 pt-6">
       <input type="hidden" name="next" value={next} />
       <div className="flex flex-col gap-1.5">
         <FieldLabel htmlFor="forgot-email" required>
@@ -79,13 +79,14 @@ export function ForgotForm({ next }: { next: string }) {
           </p>
         )}
       </div>
-      <p className="min-h-5 text-[13px]" role={generalError ? "alert" : "status"}>
+      {/* 알림 자리(live region)는 늘 두되, 비었으면 높이 · 여백 0. 글이 있으면 칸 ↔ 글 32 · 글 ↔ 버튼 10, 없으면 칸 ↔ 버튼 32 */}
+      <p className={`text-[13px] ${generalError ? "mt-8" : ""}`} role={generalError ? "alert" : "status"}>
         {generalError && <span className="text-danger">{generalError}</span>}
       </p>
-      <button disabled={pending} className="btn-primary h-11 w-full">
+      <button disabled={pending} className={`btn-primary h-11 w-full ${generalError ? "mt-2.5" : "mt-8"}`}>
         {pending ? "보내는 중" : "재설정 링크 보내기"}
       </button>
-      <Link href={back} className={`${textLink} self-center`}>
+      <Link href={back} className={`${textLink} mt-3 self-center`}>
         로그인으로 돌아가기
       </Link>
     </form>

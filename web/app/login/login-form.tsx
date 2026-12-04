@@ -59,12 +59,14 @@ export function LoginForm({ next, initialMode = "in", error }: Props) {
   const label = mode === "in" ? "로그인" : "가입하기";
   const fieldError = (f: string) => (state?.field === f ? state.error : undefined);
   const generalError = state?.error && !state.field ? state.error : undefined;
+  // 상태 줄에 보일 글이 있는가: 있으면 칸 묶음 ↔ 글 32 · 글 ↔ 버튼 10, 없으면 칸 묶음 ↔ 버튼 32 (빈 줄 자리는 두지 않는다)
+  const hasStatus = Boolean(generalError || state?.ok || mode === "up");
   // 가입 확인 전이라 로그인이 안 됐을 때만: 확인 메일 다시 보내기. 그 뒤 이메일을 고치면 감춘다 (다른 주소로 보내지 않게)
   const failedEmail = mode === "in" && inState?.code === "email_not_confirmed" ? inState.values?.email : undefined;
   const unconfirmed = failedEmail && failedEmail === typed.trim() ? failedEmail : undefined;
 
   return (
-    <div className="px-5 pb-5 pt-4">
+    <div className="px-5 pb-5 pt-6">
       <form action={signInWithGoogle}>
         <input type="hidden" name="next" value={next} />
         <GoogleButton describedBy={error === "oauth" ? "oauth-error" : undefined} />
@@ -109,7 +111,7 @@ export function LoginForm({ next, initialMode = "in", error }: Props) {
             role="radio"
             aria-checked={mode === m}
             onClick={() => setMode(m)}
-            className={`h-11 rounded-[3px] text-[13px] sm:h-10 font-medium transition-colors duration-150 ${
+            className={`h-11 rounded-[3px] text-[14px] sm:h-10 font-medium transition-colors duration-150 ${
               mode === m ? "bg-panel font-semibold shadow-[0_0_0_1px_var(--panel-line)]" : "text-text-2 hover:text-text"
             }`}
           >
@@ -119,48 +121,51 @@ export function LoginForm({ next, initialMode = "in", error }: Props) {
       </div>
 
       {/* 탭마다 새 폼: 칸 오류 · 보기 상태가 다른 탭으로 넘어가지 않게 */}
-      <form key={mode} action={mode === "in" ? inAction : upAction} className="mt-4 flex flex-col gap-3">
+      <form key={mode} action={mode === "in" ? inAction : upAction} className="mt-6 flex flex-col">
         <input type="hidden" name="next" value={next} />
-        <div className="flex flex-col gap-1.5">
-          <FieldLabel htmlFor="login-email" required>
-            이메일
-          </FieldLabel>
-          <input
-            id="login-email"
-            name="email"
-            type="email"
-            autoComplete="email"
-            autoCapitalize="none"
-            spellCheck={false}
-            required
-            defaultValue={typed}
-            onChange={(e) => setTyped(e.target.value)}
-            placeholder="name@example.com"
-            aria-invalid={fieldError("email") ? true : undefined}
-            aria-describedby={fieldError("email") ? "login-email-error" : undefined}
-            className="input h-11 sm:h-10"
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-1.5">
+            <FieldLabel htmlFor="login-email" required>
+              이메일
+            </FieldLabel>
+            <input
+              id="login-email"
+              name="email"
+              type="email"
+              autoComplete="email"
+              autoCapitalize="none"
+              spellCheck={false}
+              required
+              defaultValue={typed}
+              onChange={(e) => setTyped(e.target.value)}
+              placeholder="name@example.com"
+              aria-invalid={fieldError("email") ? true : undefined}
+              aria-describedby={fieldError("email") ? "login-email-error" : undefined}
+              className="input h-11 sm:h-10"
+            />
+            {fieldError("email") && (
+              <p id="login-email-error" className="text-[13px] text-danger" role="alert">
+                {fieldError("email")}
+              </p>
+            )}
+          </div>
+          <PasswordField
+            id={mode === "in" ? "login-password" : "signup-password"}
+            autoComplete={mode === "in" ? "current-password" : "new-password"}
+            hint={mode === "up" ? PASSWORD_HINT : undefined}
+            error={fieldError("password")}
+            below={
+              mode === "in" ? (
+                <Link href={forgotPath(next)} className={`${textLink} -mt-1.5 -mb-2`}>
+                  비밀번호를 잊었어요
+                </Link>
+              ) : undefined
+            }
           />
-          {fieldError("email") && (
-            <p id="login-email-error" className="text-[13px] text-danger" role="alert">
-              {fieldError("email")}
-            </p>
-          )}
         </div>
-        <PasswordField
-          id={mode === "in" ? "login-password" : "signup-password"}
-          autoComplete={mode === "in" ? "current-password" : "new-password"}
-          hint={mode === "up" ? PASSWORD_HINT : undefined}
-          error={fieldError("password")}
-          below={
-            mode === "in" ? (
-              <Link href={forgotPath(next)} className={`${textLink} -mt-1.5 -mb-2`}>
-                비밀번호를 잊었어요
-              </Link>
-            ) : undefined
-          }
-        />
 
-        <p className="min-h-5 text-[13px]" role={generalError ? "alert" : "status"}>
+        {/* 알림 자리(live region)는 늘 두되, 비었으면 높이 · 여백 0 */}
+        <p className={`text-[13px] ${hasStatus ? "mt-8" : ""}`} role={generalError ? "alert" : "status"}>
           {generalError ? (
             <span className="text-danger">{generalError}</span>
           ) : state?.ok ? (
@@ -170,7 +175,7 @@ export function LoginForm({ next, initialMode = "in", error }: Props) {
           ) : null}
         </p>
 
-        <button disabled={pending} className="btn-primary h-11 w-full">
+        <button disabled={pending} className={`btn-primary h-11 w-full ${hasStatus ? "mt-2.5" : "mt-8"}`}>
           {pending ? `${label} 중` : label}
         </button>
       </form>

@@ -35,7 +35,7 @@ export default async function WelcomePage({ searchParams }: PageProps<"/welcome"
               </p>
             )}
           </div>
-          <div className="px-5 pb-5 pt-4">
+          <div className="px-5 pb-5 pt-6">
             <RegisterForm next={next} suggestedName={viewer.suggestedName} />
           </div>
         </section>

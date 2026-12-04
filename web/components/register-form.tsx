@@ -52,57 +52,60 @@ export function RegisterForm({ next, suggestedName = "" }: { next: string; sugge
   const generalError = state?.error && !state.field ? state.error : undefined;
 
   return (
-    <form action={action} className="flex flex-col gap-4">
+    <form action={action} className="flex flex-col">
       <input type="hidden" name="next" value={next} />
-      <Field name="github_id" label="깃허브 아이디" required hint="팀원에게 보이는 아이디예요. 나중에 내 정보에서 바꿀 수 있어요." error={errorFor("github_id")}>
-        {(a11y) => (
-          <input
-            {...a11y}
-            name="github_id"
-            defaultValue={state?.values?.github_id}
-            required
-            maxLength={GITHUB_ID_MAX}
-            autoComplete="username"
-            autoCapitalize="none"
-            spellCheck={false}
-            className="input num"
-          />
-        )}
-      </Field>
-      <Field name="name" label="이름" required error={errorFor("name")}>
-        {(a11y) => (
-          <input
-            {...a11y}
-            name="name"
-            defaultValue={state?.values?.name ?? suggestedName}
-            required
-            maxLength={40}
-            autoComplete="name"
-            className="input"
-          />
-        )}
-      </Field>
-      <Field name="role" label="기본 직군" required hint="프로젝트마다 다르게 바꿀 수 있어요" error={errorFor("role")}>
-        {(a11y) => (
-          <select {...a11y} name="role" required defaultValue={state?.values?.role ?? ""} className="input">
-            <option value="" disabled>
-              고르세요
-            </option>
-            {ROLE_LIST.map((r) => (
-              <option key={r} value={r}>
-                {r}
+      <div className="flex flex-col gap-4">
+        <Field name="github_id" label="깃허브 아이디" required hint="팀원에게 보이는 아이디예요. 나중에 내 정보에서 바꿀 수 있어요." error={errorFor("github_id")}>
+          {(a11y) => (
+            <input
+              {...a11y}
+              name="github_id"
+              defaultValue={state?.values?.github_id}
+              required
+              maxLength={GITHUB_ID_MAX}
+              autoComplete="username"
+              autoCapitalize="none"
+              spellCheck={false}
+              className="input num h-11 sm:h-10"
+            />
+          )}
+        </Field>
+        <Field name="name" label="이름" required error={errorFor("name")}>
+          {(a11y) => (
+            <input
+              {...a11y}
+              name="name"
+              defaultValue={state?.values?.name ?? suggestedName}
+              required
+              maxLength={40}
+              autoComplete="name"
+              className="input h-11 sm:h-10"
+            />
+          )}
+        </Field>
+        <Field name="role" label="기본 직군" required hint="프로젝트마다 다르게 바꿀 수 있어요" error={errorFor("role")}>
+          {(a11y) => (
+            <select {...a11y} name="role" required defaultValue={state?.values?.role ?? ""} className="input h-11 sm:h-10">
+              <option value="" disabled>
+                고르세요
               </option>
-            ))}
-          </select>
-        )}
-      </Field>
+              {ROLE_LIST.map((r) => (
+                <option key={r} value={r}>
+                  {r}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+      </div>
 
+      {/* 글이 있으면 칸 묶음 ↔ 글 32 · 글 ↔ 버튼 10, 없으면 칸 묶음 ↔ 버튼 32 */}
       {generalError && (
-        <p className="text-[13px] text-danger" role="alert">
+        <p className="mt-8 text-[13px] text-danger" role="alert">
           {generalError}
         </p>
       )}
-      <button disabled={pending} className="btn-primary h-11 w-full">
+      <button disabled={pending} className={`btn-primary h-11 w-full ${generalError ? "mt-2.5" : "mt-8"}`}>
         {pending ? "등록하는 중" : "등록하고 시작하기"}
       </button>
     </form>
