@@ -20,7 +20,7 @@ export default async function ForgotPage({ searchParams }: PageProps<"/forgot">)
   return (
     <>
       <TopBar viewer={viewer} />
-      <AuthCard id="forgot-title" title="비밀번호 재설정" description="가입한 이메일을 적으면 새 비밀번호를 정하는 링크를 보내 드려요.">
+      <AuthCard id="forgot-title" title="비밀번호 재설정" description={<>가입한 이메일을 적으면<br />새 비밀번호를 정하는 링크를 보내 드려요.</>}>
         <ForgotForm next={next} />
       </AuthCard>
     </>

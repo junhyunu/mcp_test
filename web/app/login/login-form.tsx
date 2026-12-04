@@ -165,7 +165,7 @@ export function LoginForm({ next, initialMode = "in", error }: Props) {
         </div>
 
         {/* 알림 자리(live region)는 늘 두되, 비었으면 높이 · 여백 0 */}
-        <p className={`text-[13px] ${hasStatus ? "mt-8" : ""}`} role={generalError ? "alert" : "status"}>
+        <p className={`whitespace-pre-line text-[13px] ${hasStatus ? "mt-8" : ""}`} role={generalError ? "alert" : "status"}>
           {generalError ? (
             <span className="text-danger">{generalError}</span>
           ) : state?.ok ? (

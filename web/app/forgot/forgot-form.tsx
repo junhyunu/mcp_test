@@ -28,7 +28,7 @@ export function ForgotForm({ next }: { next: string }) {
             <path d="M2.5 4.5 8 8.75l5.5-4.25" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
           <div className="min-w-0">
-            <p className="font-medium text-text">{sent.ok}</p>
+            <p className="whitespace-pre-line font-medium text-text">{sent.ok}</p>
             {sent.values?.email && (
               <p className="mt-0.5 truncate text-text-2" title={sent.values.email}>
                 {sent.values.email}
@@ -37,7 +37,9 @@ export function ForgotForm({ next }: { next: string }) {
           </div>
         </div>
         <p className="text-[13px] text-text-2">
-          메일이 안 보이면 스팸함을 확인해 주세요. 링크는 이 브라우저에서 열어야 해요.
+          메일이 안 보이면 스팸함을 확인해 주세요.
+          <br />
+          링크는 이 브라우저에서 열어야 해요.
         </p>
         <div className="flex flex-wrap items-center justify-between gap-x-3">
           <Link href={back} className={textLink}>

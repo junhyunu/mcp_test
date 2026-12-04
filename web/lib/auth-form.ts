@@ -40,10 +40,10 @@ export function isRequestRateLimited(e: AuthErr): boolean {
 export const RATE_LIMIT_MESSAGE = "요청이 너무 잦아요. 1분쯤 뒤에 다시 시도해 주세요.";
 
 /** 메일이 등록돼 있든 없든 똑같이 보이는 문구 (재설정 · 확인 메일 다시 보내기) */
-export const RESET_SENT = "메일이 등록돼 있다면 재설정 링크를 보냈어요. 메일함을 확인해 주세요.";
+export const RESET_SENT = "메일이 등록돼 있다면 재설정 링크를 보냈어요.\n메일함을 확인해 주세요.";
 /** 가입 결과. 메일 보내기 제한(프로젝트 전체 한도 포함)에 걸려도 같은 문구라, 안 오면 다시 가입하라고 함께 안내한다 */
 export const SIGNUP_SENT =
-  "확인 메일을 보냈어요. 메일의 링크를 누르면 로그인돼요. 몇 분이 지나도 메일이 오지 않으면 잠시 뒤 다시 가입해 주세요.";
+  "확인 메일을 보냈어요. 메일의 링크를 누르면 로그인돼요.\n몇 분이 지나도 메일이 오지 않으면 잠시 뒤 다시 가입해 주세요.";
 export const CONFIRM_RESENT = "가입 확인이 필요한 메일이라면 확인 메일을 다시 보냈어요. 메일함을 확인해 주세요.";
 
 /**
@@ -73,7 +73,7 @@ export function updatePasswordError(e: AuthErr): { error: string; field?: string
     case "reauthentication_needed":
     case "session_not_found":
     case "session_expired":
-      return { error: "보안을 위해 재설정 링크를 새로 받아야 해요. 로그아웃한 뒤 링크를 다시 받아 주세요.", code: "reauth" };
+      return { error: "보안을 위해 재설정 링크를 새로 받아야 해요.\n로그아웃한 뒤 링크를 다시 받아 주세요.", code: "reauth" };
     default:
       return { error: "비밀번호를 바꾸지 못했어요. 잠시 뒤 다시 시도해 주세요." };
   }

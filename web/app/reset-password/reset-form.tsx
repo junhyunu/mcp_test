@@ -23,7 +23,7 @@ export function ResetForm({ next, email, notice }: { next: string; email: string
           <PasswordField id="reset-confirm" name="confirm" autoComplete="new-password" label="새 비밀번호 확인" error={fieldError("confirm")} />
         </div>
         {/* 알림 자리(live region)는 늘 두되, 비었으면 높이 · 여백 0. 글이 있으면 칸 ↔ 글 32 · 글 ↔ 버튼 10, 없으면 칸 ↔ 버튼 32 */}
-        <p className={`text-[13px] ${generalError ? "mt-8" : ""}`} role={generalError ? "alert" : "status"}>
+        <p className={`whitespace-pre-line text-[13px] ${generalError ? "mt-8" : ""}`} role={generalError ? "alert" : "status"}>
           {generalError && <span className="text-danger">{generalError}</span>}
         </p>
         <button disabled={pending} className={`btn-primary h-11 w-full ${generalError ? "mt-2.5" : "mt-8"}`}>
