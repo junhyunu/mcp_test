@@ -38,27 +38,33 @@ export function Steps() {
   );
 }
 
-/** 닫는 곳: 상자 없이 가운데에 제목 · 한 줄 설명 · 주 버튼 · 로그인 링크 */
+/** 닫는 곳: 화면 끝까지 이어지는 띠(패널 색). 안쪽은 다른 구간과 같은 폭.
+ *  md 이상은 한 줄 (왼쪽 제목과 설명 · 오른쪽 주 버튼과 로그인 줄), 휴대폰은 가운데로 쌓는다. 띠 바로 아래가 바닥글 */
 export function Closing() {
   return (
-    <section aria-labelledby="close-title" data-reveal className={`${REVEAL} pb-24 md:pb-32 lg:pb-36`}>
-      <div className="mx-auto flex max-w-[1120px] flex-col items-center px-4 text-center sm:px-8">
-        <h2 id="close-title" className="text-balance text-[24px] font-extrabold leading-[1.3] tracking-[-0.03em] md:text-[28px]">
-          지금 프로젝트를 만들어 보세요
-        </h2>
-        <p className="mt-2 text-balance text-[15px] leading-[1.6] text-text-2 md:mt-3 md:text-[16px]">가입하고 이름만 적으면 바로 시작해요</p>
-        <div className="mt-8 flex w-full flex-col sm:w-auto">
-          <StartButton />
+    <section aria-labelledby="close-title" className="bg-panel">
+      <div
+        data-reveal
+        className={`${REVEAL} mx-auto flex max-w-[1120px] flex-col items-center gap-8 px-4 py-14 text-center sm:px-8 md:flex-row md:justify-between md:gap-10 md:py-16 md:text-left lg:py-20`}
+      >
+        <div>
+          <h2 id="close-title" className="text-balance text-[24px] font-extrabold leading-[1.3] tracking-[-0.03em] md:text-[28px]">
+            지금 프로젝트를 만들어 보세요
+          </h2>
+          <p className="mt-2 text-balance text-[15px] leading-[1.6] text-text-2 md:text-[16px]">가입하고 이름만 적으면 바로 시작해요</p>
         </div>
-        <p className="mt-3 text-[14px] text-text-2">
-          이미 계정이 있나요?{" "}
-          <Link
-            href="/login"
-            className="inline-flex min-h-11 items-center rounded px-1 font-semibold text-accent underline-offset-2 hover:underline sm:min-h-10"
-          >
-            로그인
-          </Link>
-        </p>
+        <div className="flex w-full shrink-0 flex-col items-stretch md:w-auto md:items-end">
+          <StartButton />
+          <p className="mt-2 text-[14px] text-text-2">
+            이미 계정이 있나요?{" "}
+            <Link
+              href="/login"
+              className="-mr-1 inline-flex min-h-11 items-center rounded px-1 font-semibold text-accent underline-offset-2 hover:underline sm:min-h-10"
+            >
+              로그인
+            </Link>
+          </p>
+        </div>
       </div>
     </section>
   );
