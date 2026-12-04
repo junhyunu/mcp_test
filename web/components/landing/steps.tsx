@@ -17,7 +17,7 @@ const LINE =
 /** 시작하는 순서: PC 는 가운데 네 칸(동그라미 사이만 선), 휴대폰은 위아래로 (제목은 가운데, 목록은 내용 폭만큼의 블록을 가운데 두고 안은 왼쪽 정렬) */
 export function Steps() {
   return (
-    <section aria-labelledby="steps-title" data-reveal className={`${REVEAL} pb-16 pt-10 md:pb-[112px] md:pt-14`}>
+    <section aria-labelledby="steps-title" data-reveal className={`${REVEAL} py-[72px] md:py-24 lg:py-[120px]`}>
       <div className="mx-auto max-w-[1120px] px-4 sm:px-8">
         <h2 id="steps-title" className="mb-8 text-balance text-[24px] font-extrabold leading-[1.3] tracking-[-0.03em] text-center md:mb-10 md:text-[32px]">
           시작하는 순서
@@ -38,19 +38,27 @@ export function Steps() {
   );
 }
 
-/** 닫는 곳: 주 버튼을 한 번 더 */
+/** 닫는 곳: 상자 없이 가운데에 제목 · 한 줄 설명 · 주 버튼 · 로그인 링크 */
 export function Closing() {
   return (
-    <section aria-labelledby="close-title" data-reveal className={`${REVEAL} pb-16 md:pb-24`}>
-      <div className="mx-auto max-w-[1120px] px-4 sm:px-8">
-        <div className="panel flex flex-col items-stretch gap-6 rounded-[10px] p-6 sm:flex-row sm:items-center sm:p-10">
-          <h2 id="close-title" className="text-balance text-center sm:text-left text-[24px] font-extrabold leading-[1.3] tracking-[-0.03em] md:text-[28px]">
-            지금 프로젝트를 만들어 보세요
-          </h2>
-          <div className="flex flex-col sm:ml-auto">
-            <StartButton />
-          </div>
+    <section aria-labelledby="close-title" data-reveal className={`${REVEAL} pb-24 md:pb-32 lg:pb-36`}>
+      <div className="mx-auto flex max-w-[1120px] flex-col items-center px-4 text-center sm:px-8">
+        <h2 id="close-title" className="text-balance text-[24px] font-extrabold leading-[1.3] tracking-[-0.03em] md:text-[28px]">
+          지금 프로젝트를 만들어 보세요
+        </h2>
+        <p className="mt-2 text-balance text-[15px] leading-[1.6] text-text-2 md:mt-3 md:text-[16px]">가입하고 이름만 적으면 바로 시작해요</p>
+        <div className="mt-8 flex w-full flex-col sm:w-auto">
+          <StartButton />
         </div>
+        <p className="mt-3 text-[14px] text-text-2">
+          이미 계정이 있나요?{" "}
+          <Link
+            href="/login"
+            className="inline-flex min-h-11 items-center rounded px-1 font-semibold text-accent underline-offset-2 hover:underline sm:min-h-10"
+          >
+            로그인
+          </Link>
+        </p>
       </div>
     </section>
   );

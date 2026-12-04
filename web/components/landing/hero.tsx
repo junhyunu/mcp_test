@@ -45,9 +45,9 @@ export function Hero() {
   return (
     <section
       aria-labelledby="hero-title"
-      className="overflow-hidden border-b border-line-2 bg-[linear-gradient(180deg,var(--panel)_0%,var(--bg)_100%)]"
+      className="overflow-hidden bg-[linear-gradient(180deg,var(--panel)_0%,var(--bg)_100%)]"
     >
-      <div className="mx-auto grid max-w-[1120px] gap-10 px-4 pb-16 pt-10 sm:px-8 md:pt-16 lg:grid-cols-[5fr_7fr] lg:items-center lg:gap-12 lg:pb-24">
+      <div className="mx-auto grid max-w-[1120px] gap-10 px-4 pb-14 pt-10 sm:px-8 md:pb-20 md:pt-16 lg:grid-cols-[5fr_7fr] lg:items-center lg:gap-12 lg:pb-24">
         {/* 한 줄로 쌓이는 화면(lg 미만)에서는 가운데, 나란히 놓이는 PC 에서는 왼쪽 */}
         <div className="text-center lg:text-left">
           <h1
