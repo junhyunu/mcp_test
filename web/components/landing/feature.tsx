@@ -1,4 +1,5 @@
 import { ChatFragment, Inert, InviteFragment, ProjectMenuFragment } from "@/components/landing/preview";
+import { Lines } from "@/components/landing/hero";
 import { REVEAL } from "@/components/landing/reveal-class";
 import { LANDING } from "@/lib/landing-copy";
 
@@ -14,7 +15,7 @@ export function Features() {
       <h2 id="features-title" className="sr-only">
         {LANDING.featuresHeading}
       </h2>
-      <div className="mx-auto grid max-w-[1120px] gap-[var(--landing-row-gap-sm)] px-4 sm:px-8 md:gap-[var(--landing-row-gap-md)] lg:auto-rows-[var(--landing-row-fit)] lg:gap-[var(--landing-row-gap)]">
+      <div className="mx-auto grid max-w-[1120px] gap-[var(--landing-row-gap-sm)] px-4 sm:px-8 lg:pt-[var(--landing-features-top)] md:gap-[var(--landing-row-gap-md)] lg:auto-rows-[var(--landing-row-fit)] lg:gap-[var(--landing-row-gap)]">
         {LANDING.features.map((f, i) => (
           <article
             key={f.title}
@@ -23,7 +24,9 @@ export function Features() {
           >
             <div className="text-center lg:text-left">
               <h3 className="text-[length:var(--landing-section-title-size-sm)] font-bold leading-[1.3] tracking-[-0.02em] md:text-[length:var(--landing-section-title-size)] md:leading-[1.25]">{f.title}</h3>
-              <p className="mx-auto mt-2 max-w-[36ch] text-[length:var(--landing-body-size-sm)] leading-[1.6] text-text-2 md:mt-3 md:text-[length:var(--landing-body-size)] lg:mx-0">{f.desc}</p>
+              <p className="mx-auto mt-2 max-w-[324px] text-[length:var(--landing-feature-body-size-sm)] leading-[1.6] text-text-2 md:mt-3 md:max-w-[36ch] md:text-[length:var(--landing-body-size)] lg:mx-0">
+                <Lines lines={f.desc} />
+              </p>
             </div>
             <Inert label={f.alt} className="mx-auto w-full max-w-[460px] lg:mx-0 lg:max-w-none">
               {FRAGS[i]}

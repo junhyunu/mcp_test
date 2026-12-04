@@ -7,6 +7,16 @@ import { SAMPLE, SAMPLE_ME, SAMPLE_PROJECTS } from "@/lib/sample";
 
 const SIGNUP = "/login?mode=signup";
 
+/** 글 배열을 줄마다 끊어 보여 준다 (landing-copy.ts 에서 ["첫 줄", "둘째 줄"] 로 나눈 자리) */
+export function Lines({ lines }: { lines: readonly string[] }) {
+  return lines.map((line, i) => (
+    <Fragment key={i}>
+      {i > 0 && <br />}
+      {line}
+    </Fragment>
+  ));
+}
+
 /** 주 버튼 (히어로 · 닫는 곳에 두 번. 글은 landing-copy.ts) */
 export function StartButton({ label }: { label: string }) {
   return (
@@ -56,17 +66,12 @@ export function Hero() {
             id="hero-title"
             className="text-balance text-[length:var(--landing-hero-title-size-sm)] font-extrabold leading-[1.25] tracking-[-0.035em] sm:text-[length:var(--landing-hero-title-size-md)] sm:leading-[1.18] lg:text-[length:var(--landing-hero-title-size-lg)] xl:text-[length:var(--landing-hero-title-size)]"
           >
-            {LANDING.hero.titleLines.map((line, i) => (
-              <Fragment key={i}>
-                {i > 0 && <br />}
-                {line}
-              </Fragment>
-            ))}
+            <Lines lines={LANDING.hero.titleLines} />
           </h1>
           <p className="mx-auto mt-[18px] max-w-[26em] text-balance text-[length:var(--landing-hero-sub-size-sm)] lg:mx-0 lg:max-w-[34em] lg:text-wrap leading-[1.6] text-text-2 sm:text-[length:var(--landing-hero-sub-size)]">
-            {LANDING.hero.subline}
+            <Lines lines={LANDING.hero.subline} />
           </p>
-          <div className="mt-8 flex flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:justify-center lg:justify-start">
+          <div className="mt-5 flex flex-col items-stretch gap-2 sm:mt-8 sm:flex-row sm:items-center sm:justify-center lg:justify-start">
             <StartButton label={LANDING.hero.primary} />
             <Link
               href="/login"

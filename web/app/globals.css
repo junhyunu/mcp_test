@@ -10,11 +10,13 @@
   /* --- 여백 --- */
   --landing-section-gap: 120px; /* 큰 구간 사이 (첫 구간 아래 · '시작하는 순서' 위아래). PC 값 */
   --landing-section-gap-md: calc(var(--landing-section-gap) * 0.8); /* 태블릿(768~1023): 자동 계산 (지금 96) */
-  --landing-section-gap-sm: calc(var(--landing-section-gap) * 0.6); /* 휴대폰(768 미만): 자동 계산 (지금 72) */
+  --landing-section-gap-sm: 100px; /* 휴대폰(768 미만): 첫 구간 아래 · '시작하는 순서' 위 */
+  --landing-steps-end-sm: 72px; /* 휴대폰: '시작하는 순서' 아래 (마무리 띠 바로 위) */
+  --landing-features-top: 78px; /* PC(1024~): 첫 구간과 기능 구간 사이에 더 띄우는 여백 (큰 구간 사이 여백에 더해져요) */
 
   --landing-row-gap: 72px; /* 기능 구간끼리 사이. PC */
   --landing-row-gap-md: 80px; /* 기능 구간끼리 사이. 태블릿(768~1023) */
-  --landing-row-gap-sm: 56px; /* 기능 구간끼리 사이. 휴대폰 */
+  --landing-row-gap-sm: 60px; /* 기능 구간끼리 사이. 휴대폰 */
 
   /* 기능 구간 높이 맞춤 (PC 만): 1fr = 세 구간을 가장 큰 구간 높이에 맞춤 · auto = 맞추지 않음(내용만큼) */
   --landing-row-fit: 1fr;
@@ -39,7 +41,8 @@
   --landing-closing-title-size: 28px; /* 마무리 띠 제목 */
   --landing-closing-title-size-sm: 24px;
   --landing-body-size: 16px; /* 설명 글 (기능 구간 · 마무리 띠) */
-  --landing-body-size-sm: 15px;
+  --landing-body-size-sm: 15px; /* 마무리 띠 설명. 휴대폰 */
+  --landing-feature-body-size-sm: 14px; /* 기능 구간 설명. 휴대폰 */
 }
 /* ===================== 랜딩 조절판 끝 ===================== */
 

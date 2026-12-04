@@ -11,9 +11,9 @@ const LINE =
 /** 시작하는 순서: PC 는 가운데 네 칸(동그라미 사이만 선), 휴대폰은 위아래로 (제목은 가운데, 목록은 내용 폭만큼의 블록을 가운데 두고 안은 왼쪽 정렬) */
 export function Steps() {
   return (
-    <section aria-labelledby="steps-title" data-reveal className={`${REVEAL} py-[var(--landing-section-gap-sm)] md:py-[var(--landing-section-gap-md)] lg:py-[var(--landing-section-gap)]`}>
+    <section aria-labelledby="steps-title" data-reveal className={`${REVEAL} pb-[var(--landing-steps-end-sm)] pt-[var(--landing-section-gap-sm)] md:py-[var(--landing-section-gap-md)] lg:py-[var(--landing-section-gap)]`}>
       <div className="mx-auto max-w-[1120px] px-4 sm:px-8">
-        <h2 id="steps-title" className="mb-8 text-balance text-[length:var(--landing-steps-title-size-sm)] font-extrabold leading-[1.3] tracking-[-0.03em] text-center md:mb-10 md:text-[length:var(--landing-steps-title-size)]">
+        <h2 id="steps-title" className="mb-6 text-balance text-[length:var(--landing-steps-title-size-sm)] font-extrabold leading-[1.3] tracking-[-0.03em] text-center md:mb-10 md:text-[length:var(--landing-steps-title-size)]">
           {LANDING.steps.heading}
         </h2>
         <ol className="mx-auto grid w-fit max-w-[960px] md:w-auto gap-5 md:grid-cols-4 md:gap-2">
