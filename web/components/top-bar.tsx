@@ -51,7 +51,7 @@ export function TopBar({ viewer, project, projects = [], section, pendingCount =
         {/* 로고: 로그인 전이면 첫 화면(랜딩), 로그인했으면 내 프로젝트 */}
         <Link
           href={viewer.kind === "guest" ? "/" : "/projects"}
-          aria-label={project ? "dayLine 내 프로젝트" : viewer.kind === "guest" ? "dayLine 홈" : undefined}
+          aria-label={project ? "DayLine 내 프로젝트" : viewer.kind === "guest" ? "DayLine 홈" : undefined}
           /* 휴대폰: 누르는 자리 44×44 (오른쪽 여백은 음수 여백으로 상쇄해 간격은 그대로) */
           className={`flex h-11 shrink-0 items-center gap-2 rounded pl-3 text-[15px] font-semibold tracking-tight sm:h-10 sm:pl-0 ${
             project ? "max-sm:-mr-[14px] max-sm:pr-[14px]" : ""
@@ -64,7 +64,7 @@ export function TopBar({ viewer, project, projects = [], section, pendingCount =
             <rect x="9" y="9" width="6" height="6" rx="1" fill="currentColor" opacity=".3" />
           </svg>
           {/* 프로젝트 안 휴대폰 화면: 글자는 숨기고 네모 표시만 (전환기에 자리를 준다) */}
-          <span className={project ? "max-sm:sr-only" : ""}>dayLine</span>
+          <span className={project ? "max-sm:sr-only" : ""}>DayLine</span>
         </Link>
         {project && (
           <>

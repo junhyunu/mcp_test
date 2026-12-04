@@ -3,14 +3,14 @@ import { IssuesLink, LEGAL_UPDATED, LegalPage, LegalSection } from "@/components
 
 export const metadata: Metadata = {
   title: "서비스 약관",
-  description: "dayLine 을 쓸 때 지켜야 할 약속과 서비스의 책임 범위를 설명합니다.",
+  description: "DayLine 을 쓸 때 지켜야 할 약속과 서비스의 책임 범위를 설명합니다.",
 };
 
 // 로그인 없이 보는 서비스 약관 (구글 OAuth 동의 화면에 거는 주소)
 export default function TermsPage() {
   return (
     <LegalPage title="서비스 약관" other={{ href: "/privacy", label: "개인정보처리방침" }}>
-      <p>dayLine(이하 “서비스”)을 쓰면 아래 약관에 동의한 것으로 봅니다.</p>
+      <p>DayLine(이하 “서비스”)을 쓰면 아래 약관에 동의한 것으로 봅니다.</p>
 
       <LegalSection id="service" title="1. 서비스">
         <p>

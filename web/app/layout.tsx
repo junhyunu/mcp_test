@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "dayLine", template: "%s · dayLine" },
+  title: { default: "DayLine", template: "%s · DayLine" },
   description: "프로젝트마다 누가 어떤 일을 맡아 얼마나 했는지 함께 보는 곳",
 };
 

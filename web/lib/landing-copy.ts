@@ -12,13 +12,13 @@ import { SAMPLE_PROJECTS } from "./sample";
 export const LANDING = {
   // ---------- 0. 브라우저 탭 제목 · 검색 결과 설명 ----------
   meta: {
-    title: "dayLine — 팀이 오늘 한 일, 프로젝트마다 한눈에",
+    title: "DayLine — 팀이 오늘 한 일, 프로젝트마다 한눈에",
     description:
       "할 일 · 진행률 · 작업 기록을 프로젝트별 공간에 모으고, 팀원은 링크 하나로 초대해요. 코드 폴더에서 “기록해 줘”라고 하면 Claude 가 대신 기록해요.",
   },
 
   // 로고 글자 (맨 위 줄 · 바닥글 · 예시 화면 상단 바에 같이 쓰여요)
-  brand: "dayLine",
+  brand: "DayLine",
 
   // ---------- 1. 맨 위 줄 (오른쪽 버튼 두 개) ----------
   nav: {
@@ -40,7 +40,7 @@ export const LANDING = {
   // ---------- 3. 기능 세 구간 (왼쪽 제목 · 설명, 오른쪽 예시 화면) ----------
   // 순서대로 내 프로젝트 메뉴 · 초대 링크 · Claude 대화 그림과 짝이에요 (3개 그대로 두기).
   // alt 는 화면에는 안 보이고 화면 낭독기가 그림 대신 읽는 설명이에요.
-  featuresHeading: "dayLine 으로 하는 일", // 화면에는 안 보이는 구간 제목 (화면 낭독기용)
+  featuresHeading: "DayLine 으로 하는 일", // 화면에는 안 보이는 구간 제목 (화면 낭독기용)
   features: [
     {
       title: "프로젝트마다 한 공간",

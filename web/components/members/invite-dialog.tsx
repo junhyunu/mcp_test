@@ -482,7 +482,7 @@ function DirectTab({ slug }: { slug: string }) {
           </p>
         )}
         <div id={`${id}-help`} className="flex flex-col gap-0.5 text-[12px] leading-[18px] text-text-2">
-          <p>깃허브 아이디로 보내면 지금 그 아이디를 쓰는 dayLine 계정에 초대가 가요.</p>
+          <p>깃허브 아이디로 보내면 지금 그 아이디를 쓰는 DayLine 계정에 초대가 가요.</p>
           <p>아직 가입하지 않은 사람은 이메일이나 링크로 초대하세요.</p>
         </div>
       </div>

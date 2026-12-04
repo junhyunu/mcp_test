@@ -1,4 +1,4 @@
-"""dayLine 내 기록 MCP 서버 (mylog).
+"""DayLine 내 기록 MCP 서버 (mylog).
 
 Claude 가 '나'로서 내 할 일 · 작업 기록을 추가 · 수정 · 삭제하고, 논의를 올리고 투표 · 댓글 · 닫기를 한다.
 팀 현황 페이지(내 정보 > Claude 연결 키)에서 발급한 개인 키로 DB 함수(mylog_*)를 부르고,
@@ -36,7 +36,7 @@ DISCUSSION_KINDS = ("의견", "찬반", "하나", "여러개")
 server = MCPServer(
     name="mylog",
     instructions=(
-        "dayLine 팀 현황에 '나'의 할 일과 작업 기록을 남기는 도구입니다. 본인 것만 다룰 수 있습니다. "
+        "DayLine 팀 현황에 '나'의 할 일과 작업 기록을 남기는 도구입니다. 본인 것만 다룰 수 있습니다. "
         "모든 것은 프로젝트에 속합니다. 어느 프로젝트인지는 project 인자 → 폴더의 .dayline.json → "
         "환경변수 DAYLINE_PROJECT → 내 프로젝트가 하나뿐이면 그것 순서로 정합니다. "
         "사용자가 다른 프로젝트를 말했을 때만 project 를 넘기세요(my_projects 로 주소 확인). "

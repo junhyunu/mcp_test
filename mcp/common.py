@@ -1,4 +1,4 @@
-"""dayLine MCP 서버 공통 도우미 (team · mylog).
+"""DayLine MCP 서버 공통 도우미 (team · mylog).
 
 개인 키(DAYLINE_KEY)로 Supabase DB 함수를 부른다.
 키는 요청 본문의 p_key 로만 보내고, 주소 · 오류 문구에는 넣지 않는다.

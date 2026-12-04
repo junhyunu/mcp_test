@@ -20,7 +20,7 @@ export async function generateMetadata({ params }: PageProps<"/p/[slug]/discuss/
   if (!data || no === null) return { title: "논의" };
   const d = await loadDiscussion(slug, no).catch(() => null);
   if (!d) return { title: `논의 · ${data.project.name}` };
-  // 레이아웃 템플릿("%s · dayLine")을 거쳐: D4 배포 요일 정하기 — dayLine 팀 · dayLine
+  // 레이아웃 템플릿("%s · DayLine")을 거쳐: D4 배포 요일 정하기 — DayLine 팀 · DayLine
   return { title: `${discNo(d.no)} ${d.title} — ${data.project.name}` };
 }
 

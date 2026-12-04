@@ -36,7 +36,7 @@ export async function LegalPage({
           </Link>
           <span aria-hidden>·</span>
           <Link href="/" className="inline-flex min-h-11 items-center rounded px-2 hover:text-text sm:min-h-10">
-            dayLine 처음으로
+            DayLine 처음으로
           </Link>
         </nav>
       </main>

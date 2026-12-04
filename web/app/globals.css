@@ -44,7 +44,7 @@
 /* ===================== 랜딩 조절판 끝 ===================== */
 
 /*
- * dayLine 디자인 토큰
+ * DayLine 디자인 토큰
  * 애플 시스템(글꼴 · 시스템 컬러 계열 · 다크 모드 규칙) 위에 팔란티어식 촘촘한 패널.
  * 모드: <html data-theme="light|dark">, 없으면 OS 설정을 따른다 (layout.tsx 의 인라인 스크립트가 설정).
  * 대비 검사: node --test scripts/contrast.test.mjs

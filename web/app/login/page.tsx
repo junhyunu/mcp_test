@@ -22,7 +22,7 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
       <TopBar viewer={viewer} hideLogin />
       <AuthCard
         id="login-title"
-        title="dayLine 에 로그인"
+        title="DayLine 에 로그인"
         description="로그인하면 내 프로젝트의 할 일과 작업 기록을 관리할 수 있어요."
         footer={
           <nav aria-label="약관" className="mt-3 flex items-center justify-center text-[12px] text-text-2">

@@ -62,7 +62,7 @@ export async function inviteMember(slug: string, _: FormState, form: FormData): 
     return { error: friendlyError(error), field, values };
   }
   refresh(slug);
-  return { ok: "초대를 보냈어요. 상대가 dayLine 에 가입돼 있으면 초대가 보여요. 메일은 보내지 않아요." };
+  return { ok: "초대를 보냈어요. 상대가 DayLine 에 가입돼 있으면 초대가 보여요. 메일은 보내지 않아요." };
 }
 
 export async function cancelInvitation(slug: string, id: number): Promise<FormState> {

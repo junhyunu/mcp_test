@@ -3,7 +3,7 @@ import { IssuesLink, LegalPage, LegalSection } from "@/components/legal-page";
 
 export const metadata: Metadata = {
   title: "개인정보처리방침",
-  description: "dayLine 이 어떤 정보를 왜 모으고, 누가 볼 수 있으며, 어디에 얼마나 보관하는지 설명합니다.",
+  description: "DayLine 이 어떤 정보를 왜 모으고, 누가 볼 수 있으며, 어디에 얼마나 보관하는지 설명합니다.",
 };
 
 // 로그인 없이 보는 개인정보처리방침 (구글 OAuth 동의 화면에 거는 주소)
@@ -11,14 +11,14 @@ export default function PrivacyPage() {
   return (
     <LegalPage title="개인정보처리방침" other={{ href: "/terms", label: "서비스 약관" }}>
       <p>
-        dayLine(이하 “서비스”)은 팀이 프로젝트마다 할 일과 작업 기록을 함께 보는 도구입니다. 이 방침은 서비스가 어떤 정보를
+        DayLine(이하 “서비스”)은 팀이 프로젝트마다 할 일과 작업 기록을 함께 보는 도구입니다. 이 방침은 서비스가 어떤 정보를
         왜 모으고, 누가 볼 수 있으며, 어디에 얼마나 보관하는지 설명합니다.
       </p>
 
       <LegalSection id="collect" title="1. 수집하는 정보">
         <ul>
           <li>
-            <strong>로그인 정보</strong>: 이메일 주소. 비밀번호는 인증 서비스(Supabase Auth)가 처리하며, dayLine 은 비밀번호를
+            <strong>로그인 정보</strong>: 이메일 주소. 비밀번호는 인증 서비스(Supabase Auth)가 처리하며, DayLine 은 비밀번호를
             평문으로 저장하지 않습니다.
           </li>
           <li>
