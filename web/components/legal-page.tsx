@@ -22,7 +22,7 @@ export async function LegalPage({
       <TopBar viewer={viewer} />
       <main className="mx-auto max-w-[68ch] px-4 pb-16 pt-10 sm:px-6 md:pt-14">
         <article aria-labelledby="legal-title" className="text-[15px] leading-[1.75]">
-          <h1 id="legal-title" className="text-balance text-[26px] font-extrabold leading-[1.3] tracking-[-0.03em] md:text-[30px]">
+          <h1 id="legal-title" className="text-balance text-[26px] font-bold leading-[1.3] tracking-[-0.03em] md:text-[30px]">
             {title}
           </h1>
           <p className="mt-2 text-[13px] text-text-2">

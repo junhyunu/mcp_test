@@ -64,7 +64,7 @@ export function Hero() {
         <div className="text-center lg:text-left">
           <h1
             id="hero-title"
-            className="text-balance text-[length:var(--landing-hero-title-size-sm)] font-extrabold leading-[1.25] tracking-[-0.035em] sm:text-[length:var(--landing-hero-title-size-md)] sm:leading-[1.18] lg:text-[length:var(--landing-hero-title-size-lg)] xl:text-[length:var(--landing-hero-title-size)]"
+            className="text-balance text-[length:var(--landing-hero-title-size-sm)] font-bold leading-[1.25] tracking-[-0.035em] sm:text-[length:var(--landing-hero-title-size-md)] sm:leading-[1.18] lg:text-[length:var(--landing-hero-title-size-lg)] xl:text-[length:var(--landing-hero-title-size)]"
           >
             <Lines lines={LANDING.hero.titleLines} />
           </h1>

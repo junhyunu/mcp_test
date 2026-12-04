@@ -14,7 +14,7 @@ export function Steps() {
     <section aria-labelledby="steps-title" data-reveal className={`${REVEAL} pb-[var(--landing-steps-end-sm)] pt-[var(--landing-section-gap-sm)] md:py-[var(--landing-section-gap-md)] lg:py-[var(--landing-section-gap)]`}>
       {/* 휴대폰: 제목과 목록을 내용 폭만큼의 한 블록으로 가운데 두고, 제목은 목록 왼쪽 끝에 맞춘다(피그마). md 이상은 제목 가운데 */}
       <div className="mx-auto w-fit max-w-full px-4 sm:px-8 md:w-auto md:max-w-[1120px]">
-        <h2 id="steps-title" className="mb-6 text-balance text-left text-[length:var(--landing-steps-title-size-sm)] font-extrabold leading-[1.3] tracking-[-0.03em] md:mb-10 md:text-center md:text-[length:var(--landing-steps-title-size)]">
+        <h2 id="steps-title" className="mb-6 text-balance text-left text-[length:var(--landing-steps-title-size-sm)] font-bold leading-[1.3] tracking-[-0.03em] md:mb-10 md:text-center md:text-[length:var(--landing-steps-title-size)]">
           {LANDING.steps.heading}
         </h2>
         <ol className="mx-auto grid w-fit max-w-[960px] gap-4 md:w-auto md:grid-cols-4 md:gap-2">
@@ -43,7 +43,7 @@ export function Closing() {
         className={`${REVEAL} mx-auto flex max-w-[1120px] flex-col items-center gap-8 px-4 py-[var(--landing-band-pad-sm)] text-center sm:px-8 md:flex-row md:justify-between md:gap-10 md:py-[var(--landing-band-pad-md)] md:text-left lg:py-[var(--landing-band-pad)]`}
       >
         <div>
-          <h2 id="close-title" className="text-balance text-[length:var(--landing-closing-title-size-sm)] font-extrabold leading-[1.3] tracking-[-0.03em] md:text-[length:var(--landing-closing-title-size)]">
+          <h2 id="close-title" className="text-balance text-[length:var(--landing-closing-title-size-sm)] font-bold leading-[1.3] tracking-[-0.03em] md:text-[length:var(--landing-closing-title-size)]">
             {LANDING.closing.heading}
           </h2>
           <p className="mt-2 text-balance text-[length:var(--landing-body-size-sm)] leading-[1.6] text-text-2 md:text-[length:var(--landing-body-size)]">{LANDING.closing.subline}</p>
