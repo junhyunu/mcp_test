@@ -64,11 +64,11 @@ export function Hero() {
         <div className="text-center lg:text-left">
           <h1
             id="hero-title"
-            className="text-balance text-[length:var(--landing-hero-title-size-sm)] font-bold leading-[1.25] tracking-[-0.035em] sm:text-[length:var(--landing-hero-title-size-md)] sm:leading-[1.18] lg:text-[length:var(--landing-hero-title-size-lg)] xl:text-[length:var(--landing-hero-title-size)]"
+            className="text-balance text-[length:var(--landing-hero-title-size-sm)] font-bold leading-[1.25] lg:font-semibold tracking-[-0.035em] sm:text-[length:var(--landing-hero-title-size-md)] sm:leading-[1.18] lg:text-[length:var(--landing-hero-title-size-lg)] xl:text-[length:var(--landing-hero-title-size)]"
           >
             <Lines lines={LANDING.hero.titleLines} />
           </h1>
-          <p className="mx-auto mt-[18px] max-w-[26em] text-balance text-[length:var(--landing-hero-sub-size-sm)] lg:mx-0 lg:max-w-[34em] lg:text-wrap leading-[1.6] text-text-2 sm:text-[length:var(--landing-hero-sub-size)]">
+          <p className="mx-auto mt-3 max-w-[26em] text-balance text-[length:var(--landing-hero-sub-size-sm)] lg:mx-0 lg:max-w-[34em] lg:text-wrap leading-[1.6] text-text-2 sm:text-[length:var(--landing-hero-sub-size)]">
             <Lines lines={LANDING.hero.subline} />
           </p>
           <div className="mt-5 flex flex-col items-stretch gap-2 sm:mt-8 sm:flex-row sm:items-center sm:justify-center lg:justify-start">
