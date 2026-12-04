@@ -23,9 +23,10 @@ export default async function ResetPasswordPage({ searchParams }: PageProps<"/re
       <AuthCard
         id="reset-title"
         title="새 비밀번호 정하기"
+        descriptionGap={8}
         description={
           <>
-            <span className="block truncate font-medium text-text" title={viewer.email}>
+            <span className="mb-1 block truncate font-medium text-text" title={viewer.email}>
               {viewer.email}
             </span>
             이 계정에서 쓸 새 비밀번호를 적어 주세요.

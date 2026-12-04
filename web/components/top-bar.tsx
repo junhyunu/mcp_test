@@ -74,7 +74,7 @@ export function TopBar({ viewer, project, projects = [], section, pendingCount =
           </>
         )}
 
-        <nav aria-label="주요 메뉴" className="ml-auto flex shrink-0 items-center gap-0 pl-1 sm:gap-1">
+        <nav aria-label="주요 메뉴" className="ml-auto flex shrink-0 items-center gap-2 pl-1">
           {project && me && (
             <>
               {/* 논의: 휴대폰에서도 상단 바에. 숫자는 서버가 그려 오므로 나중에 끼어들어 밀리지 않는다 (알림 영역으로 읽지 않는다) */}
@@ -94,7 +94,7 @@ export function TopBar({ viewer, project, projects = [], section, pendingCount =
                   </span>
                 )}
               </Link>
-              <div className="hidden items-center gap-1 sm:flex">
+              <div className="hidden items-center gap-2 sm:flex">
                 {projectLinks.map((l) => (
                   <Link key={l.key} href={l.href} aria-current={section === l.key ? "page" : undefined} className={linkClass(section === l.key)}>
                     {l.label}

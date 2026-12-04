@@ -26,11 +26,11 @@ export default async function WelcomePage({ searchParams }: PageProps<"/welcome"
             <h1 id="welcome-title" className="text-[18px] font-semibold">
               프로필을 등록해 주세요
             </h1>
-            <p className="mt-1 text-[13px] text-text-2">
+            <p className="mt-2 text-[13px] text-text-2">
               팀원에게 보일 이름과 아이디예요. 등록하면 바로 시작할 수 있어요.
             </p>
             {viewer.email && (
-              <p className="mt-2 truncate text-[12px] text-text-3" title={viewer.email}>
+              <p className="mt-1 truncate text-[12px] text-text-3" title={viewer.email}>
                 {viewer.email} 로 로그인했어요
               </p>
             )}
