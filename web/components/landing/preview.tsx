@@ -4,6 +4,7 @@
 import { KpiDue, KpiProgress } from "@/components/dash/team-panels";
 import { Panel } from "@/components/dash/panel";
 import { myToday, shortTime } from "@/lib/dashboard";
+import { LANDING } from "@/lib/landing-copy";
 import { SAMPLE, SAMPLE_ME, SAMPLE_PROJECTS } from "@/lib/sample";
 import { displayName, shortDate, STATUS_DOT, STATUS_TEXT, taskNo } from "@/lib/ui";
 import type { Task } from "@/lib/data";
@@ -29,7 +30,7 @@ export function Logo({ className = "" }: { className?: string }) {
         <rect x="1" y="9" width="6" height="6" rx="1" fill="currentColor" opacity=".55" />
         <rect x="9" y="9" width="6" height="6" rx="1" fill="currentColor" opacity=".3" />
       </svg>
-      dayLine
+      {LANDING.brand}
     </span>
   );
 }

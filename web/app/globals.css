@@ -1,5 +1,48 @@
 @import "tailwindcss";
 
+/* ===================== 랜딩 조절판 (여기 숫자만 바꾸면 돼요) =====================
+ * 로그인 전 첫 화면(랜딩)의 여백 · 높이 · 띠 색 · 글자 크기. 저장하면 localhost 화면에 바로 반영돼요.
+ * 글(문구)은 lib/landing-copy.ts 에서 고쳐요.
+ * 화면 폭 구분: 휴대폰 < 640px ≤ 태블릿(sm) < 768px(md) < 1024px(lg, PC) < 1280px(xl, 넓은 PC)
+ * "-sm" 이 붙은 값 = 휴대폰 값, 안 붙은 값 = PC 값.
+ */
+:root {
+  /* --- 여백 --- */
+  --landing-section-gap: 120px; /* 큰 구간 사이 (첫 구간 아래 · '시작하는 순서' 위아래). PC 값 */
+  --landing-section-gap-md: calc(var(--landing-section-gap) * 0.8); /* 태블릿(768~1023): 자동 계산 (지금 96) */
+  --landing-section-gap-sm: calc(var(--landing-section-gap) * 0.6); /* 휴대폰(768 미만): 자동 계산 (지금 72) */
+
+  --landing-row-gap: 72px; /* 기능 구간끼리 사이. PC */
+  --landing-row-gap-md: 80px; /* 기능 구간끼리 사이. 태블릿(768~1023) */
+  --landing-row-gap-sm: 56px; /* 기능 구간끼리 사이. 휴대폰 */
+
+  /* 기능 구간 높이 맞춤 (PC 만): 1fr = 세 구간을 가장 큰 구간 높이에 맞춤 · auto = 맞추지 않음(내용만큼) */
+  --landing-row-fit: 1fr;
+
+  --landing-band-pad: 80px; /* 마무리 띠 위아래 안쪽 여백. PC */
+  --landing-band-pad-md: calc(var(--landing-band-pad) * 0.8); /* 태블릿: 자동 계산 (지금 64) */
+  --landing-band-pad-sm: calc(var(--landing-band-pad) * 0.7); /* 휴대폰: 자동 계산 (지금 56) */
+  --landing-band-bg: var(--panel); /* 마무리 띠 색 (기본: 패널 색. 밝게/어둡게 모드를 따라가요) */
+
+  /* --- 글자 크기 --- */
+  --landing-hero-title-size: 46px; /* 첫 구간 큰 제목. 넓은 PC(1280~) */
+  --landing-hero-title-size-lg: 40px; /* 〃 좁은 PC(1024~1279, 오른쪽 그림과 나란히라 조금 작게) */
+  --landing-hero-title-size-md: 44px; /* 〃 태블릿(640~1023) */
+  --landing-hero-title-size-sm: 32px; /* 〃 휴대폰 */
+  --landing-hero-sub-size: 17px; /* 첫 구간 설명 글. 640px 이상 */
+  --landing-hero-sub-size-sm: 15px; /* 〃 휴대폰 */
+
+  --landing-section-title-size: 28px; /* 기능 구간 제목 */
+  --landing-section-title-size-sm: 22px;
+  --landing-steps-title-size: 32px; /* '시작하는 순서' 제목 */
+  --landing-steps-title-size-sm: 24px;
+  --landing-closing-title-size: 28px; /* 마무리 띠 제목 */
+  --landing-closing-title-size-sm: 24px;
+  --landing-body-size: 16px; /* 설명 글 (기능 구간 · 마무리 띠) */
+  --landing-body-size-sm: 15px;
+}
+/* ===================== 랜딩 조절판 끝 ===================== */
+
 /*
  * dayLine 디자인 토큰
  * 애플 시스템(글꼴 · 시스템 컬러 계열 · 다크 모드 규칙) 위에 팔란티어식 촘촘한 패널.
